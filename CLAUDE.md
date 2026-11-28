@@ -45,3 +45,27 @@ A Claude validou a **primeira etapa** da Agenda em checkout local isolado no HEA
 
 ## 20/10/2026 — AGENDA E PAUTA PUBLICADAS: ESTADO FINAL CONFIRMADO
 A versão de sistema da Agenda/Pauta foi publicada na Vercel PRODUCTION, deployment `dpl_7BZUuoRTtNr7xDZ5uS3tjvYPwLgY`, commit de código `46c0f17595f4404f9874a6b1a9fbb518b74730b9`, status READY, domínio `controle.altnix.com.br` confirmado. Staging READY `dpl_2PoV84isbHBgpqQuXkWjemzseMgK` do mesmo commit. Três migrations foram APLICADAS com sucesso no projeto Supabase `site-system-ir` na seguinte ordem e com as versões reais do ledger: `20261020204050_agenda_team_permissions_progress_audit_20261020`, `20261020204121_agenda_pauta_unified_source_20261020`, `20261020204306_agenda_internal_trigger_exec_hardening_20261020`. Os arquivos SQL do GitHub foram renomeados para os mesmos nomes/versões reais neste commit para evitar reexecução inadvertida. NUNCA reaplicar estes SQLs no projeto remoto; conferir sempre o ledger primeiro. A primeira e segunda migrations foram também verificadas juntas em transação com ROLLBACK, com testes reversíveis de criação de pauta, conclusão individual, reabertura, edição, sincronização e auditoria; dados de teste não persistiram. A produção tinha 0 pautas/0 agendas antes da publicação e manteve 0 ao fim das migrations. Realtime habilitado nas 3 tabelas. Execução direta das três funções de trigger foi revogada para `anon` e `authenticated`, verificado por `has_function_privilege`. Build Next.js e TypeScript aprovados no staging e produção. Sem testes com múltiplos usuários ou celulares reais autenticados. Claude deve FAZER FETCH da branch para incorporar renomeação e documentação e preservar a branch Android v.00.03 e stash; não executar migration/deploy adicionais sem autorização. Auditoria de todos os módulos, notificações pessoais e app administrativo ainda pendentes.
+
+
+## Proteção permanente de deploy Vercel (2026-11-28) — conta correta e sem deploy entre contas
+
+**Conta oficial:** `suportealtnix@gmail.com`, escopo `suportealtnix-5004`, time `team_ZOEjrZL5CvliWPx1SWvMYykJ`.
+**Conta ANTIGA, proibida para estes projetos:** time `cristians-projects-34074cc3` / `team_ZeE622FeA1dvTu7aFLQwxpLF` (plano hobby, bloqueado por fair use; contém cópias antigas dos projetos). Não apagar projetos/domínios antigos nem transferir recursos.
+
+| Aplicação | Projeto | Project ID | Domínios |
+|---|---|---|---|
+| Altnix Informativo (`dashboard-next/`) | `altnix-informativo` | `prj_HLZnpRNtpP0ynBMCWS6sCULPDcwR` | painel.altnix.com.br, cliente.altnix.com.br |
+| Jornal IR Sistema (`apps/sistema`) | `jornalir-sistema` | `prj_feFmo15MHIg709l6QFW27LLnJhpU` | controle.altnix.com.br |
+| Jornal IR Portal (`apps/site`) | `jornalir` | `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV` | só implantar com decisão específica |
+
+**Invariante obrigatório antes de QUALQUER deploy (se qualquer igualdade falhar: `STOP_DEPLOYMENT`):**
+
+    authenticated_team_id == expected_team_id          # `vercel api /v2/user` + `/v2/teams/<id>` com o token em uso
+    linked_project_id     == expected_project_id       # `.vercel/project.json` e `/v9/projects/<id>` no time esperado
+    target_application    == expected_application      # raiz/app do commit corresponde ao projeto da tabela
+    authorized_git_commit == release_commit            # `git rev-parse HEAD` limpo == commit autorizado/enviado ao GitHub
+
+- Nunca identificar o alvo só pelo nome do projeto: sempre `--scope suportealtnix-5004` e vínculo `.vercel/project.json` com `orgId=team_ZOEjrZL5CvliWPx1SWvMYykJ` e o `projectId` da tabela.
+- **Não cair automaticamente para outra conta**: se a autenticação não for da conta oficial (ou `VERCEL_TOKEN` de ambiente apontar para a conta antiga), parar e pedir a ação do proprietário. Não usar `vercel link` sem `--scope` explícito (ele também grava `.env.local` e altera `.gitignore`: reverter).
+- Sequência: validar conta → projeto → commit → variáveis de produção → `vercel build --prod` local → verificar saída → `vercel deploy --prebuilt --prod --skip-domain` → smoke no URL do deployment → `vercel promote`. Não trocar silenciosamente para build remoto; não criar previews extras; não repetir builds bem-sucedidos.
+- Manter deploy automático por Git desligado (`git.deploymentEnabled=false` / ignored build step) e evitar GitHub Actions (usar `[skip ci]` em commits de documentação). Sem upgrade, pagamento ou infraestrutura paga.
