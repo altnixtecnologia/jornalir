@@ -338,3 +338,20 @@ Cada arquivo rodou em transação única pela Management API, com registro no le
 10. **`api-flask/.env`:** `SUPABASE_SERVICE_ROLE_KEY` de 26 caracteres (provável placeholder).
 11. **Token do bot da agenda** (Jornal): identidade não verificável daqui (variável sensível); validar se desejarem.
 12. **Externos:** certificado digital da NFS-e; credenciais Asaas de produção já em uso (nenhuma ação); decisão sobre a migration `20261012150100` (monitor de leituras de apresentação, nunca agendado) e conciliação do ledger de migrations.
+
+
+## 28/11/2026 — Rodada de homologação consolidada (sem push, deploy, migration ou ativação)
+
+**Credenciais/ambiente:** par vigente do R2 de edições (`0fdb2c…`) sincronizado nas duas cópias antigas do Jornal (`ir-controle`, `ir-controle-release`); valores antigos guardados fora do Git e do OneDrive (`%LOCALAPPDATA%\AltnixSecretsBackup`, ACL restrita). `api-flask` é backend legado sem referência de deploy no repositório (a API atual é `/apk` no Next): credencial não alterada. Token do monitor validado (`getMe`) e atualizado na Vercel; segue valendo só após o próximo deploy do Informativo. Bots separados (monitoramento, agenda, financeiro/contratos) preservados.
+
+**Disco:** cache de build e imagens Docker sem uso há mais de 60 dias removidos (10 GB dentro do Docker; contêineres, volumes e projetos intactos). O Windows **não** recuperou o espaço (o VHDX do Docker não encolhe sozinho; compactar exige parar o n8n e a ponte do WhatsApp). Livre: ~17 GB.
+
+**Asaas sandbox (simulado, banco local Supabase com as migrations, transação revertida):** `tests/security/payment-charge-sandbox-assertions.sql` (Pix integral, reentrega idempotente do webhook, cartão parcelado 3x com excedente virando um único crédito, baixa parcial, cobrança cancelada não confirma, constraints de método/parcelas, exclusão de relatório) e `tests/security/purchase-allocation-sandbox-assertions.sql` (compra com 2 serviços e 3 parcelas, alocação proporcional em centavos e idempotente, suspensão por serviço, tolerância individual, restauração ao pagar, título de teste sem restrição, revogação da exportação). Ambos passam. **Não exercitado:** `restructure_receivables` no banco (coberto só por teste unitário) e chamadas reais ao Asaas (aguardam a chave de sandbox).
+
+**Meta/WhatsApp:** pacote de submissão dos 6 templates em `docs/operacao/whatsapp-templates-meta-pacote-submissao-20261128.md` (texto, categoria UTILITY, pt_BR, variáveis, exemplos, sem botões). Corrigido o texto de `recibo_disponivel_ir` no código: placeholders estavam fora de ordem (`{{1}},{{3}},{{2}},{{4}}`) e agora seguem a ordem do payload. Nada foi submetido à Meta. Testes de notificação: 24/24.
+
+**Ledger:** `docs/operacao/conciliacao-ledger-migrations-20261128.md`. Por conteúdo SQL: todas as divergências de nome são migrations já aplicadas sob outra versão, exceto `20261012150100` (presentation-readings-monitor), a única genuinamente ausente. Avaliada e **não** aplicada (ativaria 288 chamadas/dia e alertas Telegram novos; relação com o silêncio do monitor de telas: nenhuma).
+
+**Operação (somente leitura em produção):** contrato permanente Informativo Regional íntegro (ativo, comodato, R$ 0, sem fim); 3 telas com playlist; 1 mídia compartilhada em 2+ playlists; 0 solicitações de troca de mídia registradas (fluxo ainda sem uso real, depende de homologação). Registros ambíguos de teste e o ajuste de R$ 111,00 **não** foram classificados.
+
+**Limitações:** sem chave sandbox do Asaas; Meta sem os 6 templates; OTP real sem destinatário aprovado; classificação dos registros de teste pendente (a flag `JORNALIR_NOTIFICATION_TEST_CLASSIFICATION_DONE` depende dela).

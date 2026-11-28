@@ -48,7 +48,9 @@ export const TEMPLATE_DEFINITIONS: Record<NotificationEvent, TemplateDefinition>
   },
   receipt_available: {
     event: "receipt_available", envVar: "WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE", proposedName: "recibo_disponivel_ir", existingApproved: false,
-    body: "Olá, {{1}}. O recibo do pagamento de {{3}} referente a {{2}} já está disponível no portal do cliente: {{4}}. Jornal Informativo Regional.",
+    // Variáveis na ORDEM de aparição ({{1}},{{2}},{{3}},{{4}}), igual à ordem do payload (buildTemplateParams): a Meta
+    // pode recusar corpo com placeholders fora de sequência.
+    body: "Olá, {{1}}. O recibo referente a {{2}}, no valor pago de {{3}}, já está disponível no portal do cliente: {{4}}. Jornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor pago", "endereço do portal do cliente"],
     purpose: "Recibo existente e autorizado disponível no portal (também usada no envio manual de recibo).",
   },
