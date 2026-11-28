@@ -309,3 +309,32 @@ Cada arquivo rodou em transação única pela Management API, com registro no le
 - **Método:** build e upload pré-compilados (`vercel build --prod`, `deploy --prebuilt --prod --skip-domain`, `promote`) dentro de contêiner Linux a partir do commit exato (`git archive`): no Windows o upload falha por causa dos symlinks das funções e a cópia sem symlinks estoura o limite de 12 funções do plano Hobby. Sem build remoto, sem previews.
 - **`PORTAL_OTP_PEPPER`:** estava ausente no projeto novo; criado como variável sensível (Production), valor não exibido.
 - **Flags:** `JORNALIR_OPERATIONAL_DELIVERY_ENABLED=false` e `JORNALIR_SERVICE_FINANCE_WORKER_ENABLED=false` mantidos; nada comercial novo ativado.
+
+
+## 28/11/2026 — Consolidação pré-publicação (sem deploy) e LISTA ÚNICA DO PROPRIETÁRIO
+
+**Estado:** o token do monitor foi corrigido (validado com `getMe`) e atualizado na Vercel (`altnix-informativo`, conta `suportealtnix-5004`); só vale após o **próximo deploy do Informativo**, que ainda NÃO foi autorizado. Mudança de código pendente de publicação (Informativo): o monitor de telas passa a devolver `notifications_pending` (alertas não entregues na execução), para uma falha de Telegram não ficar invisível.
+
+**R2 (leitura somente leitura):** par vigente das edições é o de `migracao-vercel`/`captura-visual` (HeadBucket e List OK em `jornal-ir-edicoes`); o par das cópias `ir-controle`/`ir-controle-release` é rejeitado (403) e está obsoleto. Imagens (`jornalir-media`) e NFS-e (`jornal-ir-nfse`) autenticam. Não foi lido o valor da Vercel (variável sensível).
+
+**Bots Telegram (separação preservada):** monitoramento = Informativo `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` (mesmo par também envia pagamento confirmado, troca de mídia, feriados, código de exclusão); agenda = Jornal `AGENDA_TELEGRAM_*` (existe em produção); financeiro/contratos = Jornal `CONTRACTS_TELEGRAM_*` (não configurado em produção; o financeiro notifica por WhatsApp).
+
+**Asaas Sandbox:** preparado sem tocar a produção — `docs/operacao/homologacao-asaas-sandbox.md` e `apps/sistema/.env.sandbox.local` (local, ignorado, sem valores). O ambiente do provedor é global (`billing_provider_settings`): o sandbox roda fora da produção, com banco de testes.
+
+**Registros de teste:** `docs/operacao/registros-teste-para-classificacao-20261128.md` (lista para aprovação; nada alterado).
+
+**WhatsApp/Meta (leitura):** `autenticacao` (OTP) APROVADO; manuais aprovados (`fatura_disponivel`, `confirmacao_pagamento_ir`). **Os 6 modelos automáticos do Jornal NÃO existem na Meta** (`nova_cobranca_ir`, `lembrete_vencimento_ir`, `cobranca_em_atraso_ir`, `recibo_disponivel_ir`, `servico_suspenso_ir`, `servico_restabelecido_ir`; há `lembrete_vencimento`/`aviso_atraso` com outros nomes e textos). Edge Function `enviar-whatsapp` v4 publicada no Informativo.
+
+### Pendências que dependem exclusivamente do proprietário
+1. **Autorizar a publicação** (um deploy do Informativo; Jornal só se houver mudança de código).
+2. **Chat do monitor:** confirmar que `TELEGRAM_CHAT_ID` (chat privado) é o destino desejado, ou informar o grupo; o valor na Vercel não foi lido.
+3. **Chave sandbox do Asaas** e token de webhook de sandbox; decidir o banco de testes (Docker local ou projeto de homologação).
+4. **Destinatário aprovado para um teste real de OTP** (único cliente vinculado com WhatsApp: `feae8adc-011b-4bc0-942a-2d39c8c45982`).
+5. **Os 3 clientes vinculados sem WhatsApp canônico no Jornal** (`9280c306…`, `99852272…`, `9dd71898…`): cadastrar o número se quiserem OTP.
+6. **Submeter/aprovar na Meta** os 6 modelos automáticos (ou autorizar reaproveitar `lembrete_vencimento`/`aviso_atraso` com adaptação do código).
+7. **Aprovar a lista de registros de teste** (Jornal: 1 recebível + 2 cobranças; Informativo: 13 faturas/4 pagamentos do tenant principal, incl. ajuste manual de R$ 111,00) e o mecanismo de marcação no Informativo.
+8. **Equipamentos:** BOX002 e TB20-001 sem sinal desde 28/11 02:28 UTC; Box Painel 001 desde 21/10 (verificação física).
+9. **Disco local em 99%:** autorizar a limpeza de imagens Docker não usadas (≈ 60 GB reclamáveis) ou liberar espaço.
+10. **`api-flask/.env`:** `SUPABASE_SERVICE_ROLE_KEY` de 26 caracteres (provável placeholder).
+11. **Token do bot da agenda** (Jornal): identidade não verificável daqui (variável sensível); validar se desejarem.
+12. **Externos:** certificado digital da NFS-e; credenciais Asaas de produção já em uso (nenhuma ação); decisão sobre a migration `20261012150100` (monitor de leituras de apresentação, nunca agendado) e conciliação do ledger de migrations.
