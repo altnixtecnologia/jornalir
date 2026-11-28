@@ -299,3 +299,13 @@ Cada arquivo rodou em transação única pela Management API, com registro no le
 
 ### Próximos passos (sem execução nesta rodada)
 1. Resolver o bloqueio da Vercel (titular). 2. Criar `PORTAL_OTP_PEPPER`. 3. Deploy do Informativo, depois do Jornal sistema (um por aplicação). 4. Smoke técnico (status, domínio, login existente, navegação, APIs críticas, ausência de erro). 5. Homologações comerciais do §3 do handoff (Asaas sandbox, piloto de baixo valor, WhatsApp/OTP, troca de mídia e aparelho offline, suspensão/restauração por serviço, mídia compartilhada nos APKs, contrato permanente, consumo real). 6. Conciliação do ledger e decisão sobre `20261012150100`. NFS-e: certificado pendente. Rotação remota de telas: fora do escopo.
+
+
+### 28/11/2026 — PUBLICADO na conta oficial (suportealtnix-5004 / team_ZOEjrZL5CvliWPx1SWvMYykJ)
+- **Autenticação:** CLI autenticado como `suportealtnix-5004`; `VERCEL_TOKEN` herdado (conta antiga) removido só do ambiente dos processos de execução (a variável permanente do Windows foi preservada). Team ID e Project IDs validados pela API antes do deploy.
+- **Informativo:** `altnix-informativo` `prj_HLZnpRNtpP0ynBMCWS6sCULPDcwR`, commit `a6b38519`, deployment `dpl_FsdxMu4xgewGyZp8kCiUX6mwB3ak` (READY), promovido a painel.altnix.com.br e cliente.altnix.com.br. Smoke: `/` 200, `cliente.` 200, manifesto de dispositivo 401 (sem token), `central-finance` 400 (rota nova), demais rotas iguais às da versão anterior.
+- **Jornal sistema:** `jornalir-sistema` `prj_feFmo15MHIg709l6QFW27LLnJhpU`, commit `dff14c5d`, deployment `dpl_CVmdxoTszTQM917Gvsfow2jHAdgk` (READY), promovido a controle.altnix.com.br. Smoke: rotas idênticas às anteriores (307/401).
+- **Portal `jornalir`** (`prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`): não implantado.
+- **Método:** build e upload pré-compilados (`vercel build --prod`, `deploy --prebuilt --prod --skip-domain`, `promote`) dentro de contêiner Linux a partir do commit exato (`git archive`): no Windows o upload falha por causa dos symlinks das funções e a cópia sem symlinks estoura o limite de 12 funções do plano Hobby. Sem build remoto, sem previews.
+- **`PORTAL_OTP_PEPPER`:** estava ausente no projeto novo; criado como variável sensível (Production), valor não exibido.
+- **Flags:** `JORNALIR_OPERATIONAL_DELIVERY_ENABLED=false` e `JORNALIR_SERVICE_FINANCE_WORKER_ENABLED=false` mantidos; nada comercial novo ativado.
