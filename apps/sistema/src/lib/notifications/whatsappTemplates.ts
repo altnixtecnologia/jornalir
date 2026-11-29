@@ -182,3 +182,26 @@ export function buildTemplateParams(event: NotificationEvent, ctx: ParamContext)
 export const EXPECTED_PARAM_COUNT: Record<NotificationEvent, number> = Object.fromEntries(
   (Object.keys(TEMPLATE_DEFINITIONS) as NotificationEvent[]).map((event) => [event, TEMPLATE_DEFINITIONS[event].parameters.length]),
 ) as Record<NotificationEvent, number>;
+
+/**
+ * Reuso de modelos JÁ APROVADOS na Meta no lugar dos modelos novos propostos. Só entra aqui a combinação cujo texto aprovado
+ * descreve exatamente o evento e cujas variáveis a aplicação consegue preencher sem inventar dado:
+ *  - nova obrigação -> `fatura_disponivel` ("Sua fatura ... referente a {{2}} já está disponível, no valor de {{3}}, com
+ *    vencimento em {{4}}. Acesse seu portal ...: {{5}}"): 5 variáveis = nome, referência, valor, vencimento, endereço do portal.
+ * Não reutilizados de propósito (texto aprovado não corresponde ao evento): `lembrete_vencimento` diz "vence hoje" (o lembrete
+ * antecipado é de N dias); `aviso_atraso` afirma que a divulgação foi SUSPENSA (atraso em tolerância não está suspenso);
+ * `pagamento_confirmado*` confirmam pagamento, não disponibilizam recibo. Esses eventos seguem exigindo os modelos novos.
+ */
+export type ReuseProfile = { count: number; build: (ctx: ParamContext) => string[] };
+const REUSE_PROFILES: Record<string, ReuseProfile> = {
+  "new_obligation:fatura_disponivel": {
+    count: 5,
+    build: (ctx) => {
+      const s = (v: string | undefined, max?: number) => sanitizeTemplateParam(v ?? "", max);
+      return [s(firstName(ctx.name), 60), s(ctx.reference), brl(ctx.amount ?? 0), ctx.dueDate ? brDate(ctx.dueDate) : "-", s(ctx.portalUrl, 160)];
+    },
+  },
+};
+export function reuseProfileFor(event: NotificationEvent, templateName: string): ReuseProfile | null {
+  return REUSE_PROFILES[`${event}:${templateName}`] ?? null;
+}

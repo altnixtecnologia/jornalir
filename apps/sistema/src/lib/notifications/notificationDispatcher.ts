@@ -1,7 +1,7 @@
 import { resolveClientWhatsappRecipient } from "@ir/core";
 import { failureKind } from "./whatsappErrors";
 import {
-  buildTemplateParams, EXPECTED_PARAM_COUNT,
+  buildTemplateParams, EXPECTED_PARAM_COUNT, reuseProfileFor,
   type AutomaticEvent, type NotificationConfig, type NotificationEvent,
 } from "./whatsappTemplates";
 
@@ -56,11 +56,14 @@ export function planDispatchRows(candidates: Array<FinanceCandidate | ServiceCan
       continue;
     }
     const finance = candidate as FinanceCandidate;
-    const params = buildTemplateParams(event, {
+    const paramContext = {
       name: candidate.client_name, reference: finance.reference ?? undefined, amount: Number(finance.amount ?? 0),
       dueDate: finance.due_date ?? undefined, portalUrl: config.portalUrl,
-    });
-    if (params.length !== EXPECTED_PARAM_COUNT[event]) continue; // proteção contra divergência com o template aprovado
+    };
+    // Modelo já aprovado reutilizado (ex.: fatura_disponivel para nova obrigação) tem contagem/ordem próprias.
+    const reuse = reuseProfileFor(event, template);
+    const params = reuse ? reuse.build(paramContext) : buildTemplateParams(event, paramContext);
+    if (params.length !== (reuse ? reuse.count : EXPECTED_PARAM_COUNT[event])) continue; // proteção contra divergência com o template aprovado
     rows.push({ ...base, to_phone: recipient.e164, params, status: "pending", status_reason: null });
   }
   return rows;
