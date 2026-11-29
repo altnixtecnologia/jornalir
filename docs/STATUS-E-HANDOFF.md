@@ -1,5 +1,10 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 29/11/2026 — Resumo financeiro em lote (somente leitura) e diretriz de simplificação
+
+- Nova migration **necessária** (não aplicada): `20261129090000_altnix_finance_portfolio_summary.sql` (função set-based, `service_role`) e rota `POST /api/integrations/altnix/finance-portfolio` (mesmas travas do finance-preview). Testada em PostgreSQL descartável com 200 clientes sintéticos (7 testes) + 12 testes de contrato; `tsc` limpo. Ordem de publicação: migration → Jornal → Informativo.
+- A regra "pessoa física não tem nome fantasia" é do Jornal (CHECK em `clients`, desde 20261014110000) e **não foi alterada**.
+- Diretriz definitiva registrada em CLAUDE.md/AGENTS.md: simplicidade, reutilização e preservação.
 ## 27/11/2026 — Escrita publicada, financeiro legado bloqueado e assinatura teste encerrada
 
 - Deploys production READY e promovidos sem rebuild adicional, receptor primeiro: Informativo dpl_FxXHJa5i1G2Enu3YsUGZWMWchobH (painel e cliente), Jornal dpl_48bML2noh5Ky1FWVM7kByBv7tWeA (controle). Aliases conferidos. Escrita configurada true em ambos, entrega e worker continuam false; não confundir configuração publicada com homologação de eventos. Navegador conectado segue indisponível. Comunicação autenticada anterior aprovada pelo proprietário. Zero serviços/vínculos/eventos antes do corte.

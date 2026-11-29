@@ -69,3 +69,14 @@ A versão de sistema da Agenda/Pauta foi publicada na Vercel PRODUCTION, deploym
 - **Não cair automaticamente para outra conta**: se a autenticação não for da conta oficial (ou `VERCEL_TOKEN` de ambiente apontar para a conta antiga), parar e pedir a ação do proprietário. Não usar `vercel link` sem `--scope` explícito (ele também grava `.env.local` e altera `.gitignore`: reverter).
 - Sequência: validar conta → projeto → commit → variáveis de produção → `vercel build --prod` local → verificar saída → `vercel deploy --prebuilt --prod --skip-domain` → smoke no URL do deployment → `vercel promote`. Não trocar silenciosamente para build remoto; não criar previews extras; não repetir builds bem-sucedidos.
 - Manter deploy automático por Git desligado (`git.deploymentEnabled=false` / ignored build step) e evitar GitHub Actions (usar `[skip ci]` em commits de documentação). Sem upgrade, pagamento ou infraestrutura paga.
+
+## Diretriz definitiva (2026-11-29): simplicidade, reutilização e preservação
+
+Substitui decisões anteriores que tenham aumentado a complexidade ou descaracterizado interfaces.
+
+- **Cadastro:** o Jornal IR é a fonte oficial; CPF/CNPJ identificam o cliente (sem duplicar), usando os IDs e vínculos existentes. Alterou no Jornal → aparece no Informativo; alterou no Informativo → grava no cadastro do Jornal. Preservar as validações originais do Jornal (nada de restrições novas) e **não alterar a estrutura fiscal** por causa de apresentação de campos. Tenants independentes preservados.
+- **Financeiro:** Jornal IR = cadastro financeiro, vendas, contratos, serviços, cobranças, contas a receber, pagamentos, recibos, negociações e Asaas. Informativo administrativo = **somente consulta e apresentação** (sem gerenciamento paralelo). Portal do cliente = ver cobranças, pagar, acompanhar confirmação e recibos, sempre com o Jornal como autoridade. Não reativar o financeiro legado do tenant principal.
+- **Layout:** a mudança é na **fonte dos dados**, não na aparência. Restaurar a interface imediatamente anterior à centralização (Git) sem reverter o repositório. Só são desejadas: menos espaço em branco, melhor distribuição, cabeçalhos/filtros/linhas compactos e responsividade. Sem nova identidade visual; não remover informação porque a origem mudou.
+- **Consumo:** consultas simples, diretas, paginadas e em lote; sem requisição por item, sem polling, sem novos crons ou infraestrutura, sem duplicar dados financeiros.
+- **Publicação:** consolidar localmente; uma rodada por aplicação; sem push, deploy, migration de produção, GitHub Actions ou ativação sem autorização; apenas a conta Vercel oficial Suporte Altnix.
+- **Regra permanente:** SIMPLICIDADE, REUTILIZAÇÃO E PRESERVAÇÃO. Não criar problemas para justificar soluções, não ampliar escopo, não reabrir decisões do proprietário. Diante de impedimento real: causa comprovada, impacto e solução mínima.
