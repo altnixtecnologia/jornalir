@@ -17,6 +17,7 @@ import { CompanySignaturePanel } from "../../../../../features/contratos/Company
 import { loadCompanySignaturePanel } from "../../../../../lib/signatures/companySigningServer";
 import { listReceivablesForCommercialSalesSupabase } from "../../../../../providers/supabase/receivableRepository.supabase";
 import { loadRestructurableReceivables, loadSaleBillingComposition } from "../../../../../providers/supabase/saleBillingComposition.supabase";
+import { CommercialContractWaiverPanel, type ServiceFormalizationView, type WaiverEventView } from "../../../../../features/comercial/CommercialContractWaiverPanel";
 import { PurchaseBillingPanel } from "../../../../../features/financeiro/PurchaseBillingPanel";
 import { todayInSaoPauloISO } from "../../../../../lib/date/saoPauloDate";
 
@@ -42,14 +43,24 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
     sale.proposalId ? getCommercialProposalService(supabase).getById(sale.proposalId).catch(() => null) : Promise.resolve(null),
   ]);
 
-  const [contractResult, canPrepare, canReview] = await Promise.all([
+  const [contractWide, canPrepare, canReview] = await Promise.all([
     supabase.from("commercial_contract_packages")
-      .select("id,document_mode,status")
+      .select("id,document_mode,status,formalization,waived_by,waived_at,waiver_reason")
       .eq("commercial_sale_id", sale.id).maybeSingle(),
     supabase.rpc("staff_can_module_action", { p_module: "publicidade", p_action: "contratos_preparar" }),
     supabase.rpc("staff_can_module_action", { p_module: "publicidade", p_action: "contratos_revisar" }),
   ]);
-  const pkg = contractResult.data;
+  // Enquanto a migration da dispensa (20261130100000) não existir no banco (42703), segue como antes: tudo "formal".
+  const contractResult = contractWide.error?.code === "42703"
+    ? await supabase.from("commercial_contract_packages").select("id,document_mode,status")
+      .eq("commercial_sale_id", sale.id).maybeSingle()
+    : contractWide;
+  const pkgRow = contractResult.data as unknown as {
+    id: string; document_mode: string; status: string;
+    formalization?: "formal" | "waived"; waived_by?: string | null; waived_at?: string | null; waiver_reason?: string | null;
+  } | null;
+  const pkg = pkgRow;
+  const waived = pkgRow?.formalization === "waived";
   const termsResult = pkg
     ? await supabase.from("commercial_contract_services")
       .select("id,item_ordinal,source_snapshot,service_channel,service_title,starts_on,ends_on,service_location,service_scope,execution_conditions")
@@ -86,6 +97,23 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
       .select("id,original_document_id,addendum_number,title,reason,legal_text,status,last_return_note,commercial_contract_addendum_events(id,event_type,note,created_at)")
       .eq("package_id",pkg.id).order("created_at",{ascending:false})
     : null;
+  // Formalização por serviço e histórico de dispensas (somente quem prepara/revisa; leitura direta, sem polling).
+  const formalizationResult = pkg && (canReview.data === true || canPrepare.data === true) && contractWide.error?.code !== "42703"
+    ? await supabase.from("commercial_contract_service_formalization")
+      .select("service_id,service_title,formalization_status").eq("package_id", pkg.id).order("service_title")
+    : null;
+  const waiverEventsResult = pkg && canReview.data === true && contractWide.error?.code !== "42703"
+    ? await supabase.from("commercial_contract_waiver_events")
+      .select("id,event_type,reason,occurred_at,actor_id").eq("package_id", pkg.id).order("occurred_at", { ascending: false })
+    : null;
+  const waiverActorIds = [...new Set([
+    ...(waiverEventsResult?.data ?? []).map((event) => event.actor_id as string),
+    ...(pkgRow?.waived_by ? [pkgRow.waived_by] : []),
+  ])];
+  const waiverActors = waiverActorIds.length
+    ? await supabase.from("profiles").select("id,name").in("id", waiverActorIds)
+    : null;
+  const actorName = (id: string | null | undefined): string => (waiverActors?.data ?? []).find((p) => p.id === id)?.name ?? "usuário do sistema";
   const reviewEventsResult = pkg && canReview.data === true
     ? await supabase.from("commercial_contract_review_events")
       .select("id,event_type,note,occurred_at")
@@ -160,6 +188,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         } : null}
         canPrepare={canPrepare.data === true}
         canReview={canReview.data === true}
+        waived={waived}
         issuedDocuments={(issuedDocumentsResult?.data ?? []).filter(doc=>!doc.addendum_id)}
         reviewEvents={reviewEventsResult?.data ?? []}
         templateOptions={templates.map(({id,title,category,version,variables})=>({
@@ -172,6 +201,24 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         }))}
         loadError={contractLoadError ?? issuedDocumentsResult?.error?.message ?? reviewEventsResult?.error?.message}
       />
+      {pkg && !contractLoadError ? (
+        <CommercialContractWaiverPanel
+          saleId={sale.id}
+          packageId={pkg.id}
+          formalization={waived ? "waived" : "formal"}
+          packageStatus={pkg.status as "draft" | "pending_legal_review" | "legal_approved"}
+          waivedAt={pkgRow?.waived_at ?? null}
+          waivedByName={pkgRow?.waived_by ? actorName(pkgRow.waived_by) : null}
+          waiverReason={pkgRow?.waiver_reason ?? null}
+          hasIssuedDocuments={(issuedDocumentsResult?.data ?? []).some(doc => !doc.addendum_id)}
+          canReview={canReview.data === true}
+          services={(formalizationResult?.data ?? []) as ServiceFormalizationView[]}
+          events={(waiverEventsResult?.data ?? []).map((event) => ({
+            id: event.id as string, event_type: event.event_type as "waived" | "restored", reason: event.reason as string,
+            occurred_at: event.occurred_at as string, actor_name: actorName(event.actor_id as string),
+          })) as WaiverEventView[]}
+        />
+      ) : null}
       <CommercialAddendaPanel
         saleId={sale.id}
         originalDocuments={(issuedDocumentsResult?.data??[])

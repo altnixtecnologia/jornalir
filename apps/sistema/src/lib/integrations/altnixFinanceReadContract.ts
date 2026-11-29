@@ -103,6 +103,8 @@ export type JornalCommercialContractPreview = {
   saleId: string;
   documentMode: "combined" | "separate";
   status: "draft" | "pending_legal_review" | "legal_approved";
+  /** "waived": formalização dispensada por decisão justificada (não é cancelamento). Ausente em versões anteriores. */
+  formalization?: "formal" | "waived";
   services: Array<{id:string; serviceChannel:string; itemOrdinal:number; startsOn:string|null; endsOn:string|null}>;
 };
 export type JornalFinancePreviewResponse = {

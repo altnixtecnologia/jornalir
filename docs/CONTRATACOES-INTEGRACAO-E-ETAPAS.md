@@ -689,3 +689,8 @@ arquivo público de edições no Cloudflare R2 (100 MiB no aplicativo).
   emissão→assinatura de aditivo com usuário preparador e revisor distintos.
 - O texto jurídico precisa de revisão responsável; regex e CI não
   constituem aprovação legal. Nenhuma emissão/assinatura real autorizada.
+
+
+## 29/11/2026 — Dispensar contrato (formalização) e Voltar único [local, não aplicada em produção]
+
+Reaproveita o pacote de contratação e a identidade de serviço existentes; não cria venda, cadastro, assinador ou financeiro. Migration local `20261130100000_commercial_contract_waiver.sql`. A dispensa exige permissão de revisão, confirmação, justificativa (20–1000), condições completas dos serviços, e é recusada com documento emitido ou aprovação jurídica ativa; registra responsável, data/hora e motivo (histórico imutável), não cancela venda/serviços/financeiro e é reversível com justificativa. A visão `commercial_contract_service_formalization` identifica serviços com contrato formal, em preparação ou dispensados. Testes: `tests/security/commercial-contract-waiver-assertions.sql` (schema completo, ROLLBACK) e `apps/sistema/test/commercial-contract-waiver.test.ts`. Ver `docs/STATUS-E-HANDOFF.md`.

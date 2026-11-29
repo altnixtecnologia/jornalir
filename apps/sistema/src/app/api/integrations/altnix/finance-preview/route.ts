@@ -151,20 +151,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     let contracts: JornalFinancePreviewResponse["contracts"] = [];
     let contractsComplete = saleCount === sales.length;
     if (sales.length) {
-      const {data: packages,error: packageError,count: packageCount}=await db.from("commercial_contract_packages")
-        .select("id,commercial_sale_id,document_mode,status",{count:"exact"})
+      // "formalization" vem da migration 20261130100000; sem ela (42703) segue como antes (tudo "formal").
+      const packageQuery=(columns:string)=>db.from("commercial_contract_packages")
+        .select(columns,{count:"exact"})
         .eq("client_id",id).in("commercial_sale_id",sales.map(s=>s.id)).order("id").limit(FINANCE_PAGE_SIZE);
+      let packageResult=await packageQuery("id,commercial_sale_id,document_mode,status,formalization");
+      if(packageResult.error?.code==="42703") packageResult=await packageQuery("id,commercial_sale_id,document_mode,status");
+      const {error: packageError,count: packageCount}=packageResult;
+      const packages=(packageResult.data??[]) as unknown as Array<{id:string;commercial_sale_id:string;document_mode:"combined"|"separate";status:"draft"|"pending_legal_review"|"legal_approved";formalization?:"formal"|"waived"}>;
       if(packageError||packageCount===null) return respond({error:"Consulta temporariamente indisponível."},503);
-      contractsComplete=contractsComplete && packageCount===(packages??[]).length;
-      const packageIds=(packages??[]).map(p=>p.id);
+      contractsComplete=contractsComplete && packageCount===packages.length;
+      const packageIds=packages.map(p=>p.id);
       if(packageIds.length){
         const {data: serviceRows,error: serviceError,count: serviceCount}=await db.from("commercial_contract_services")
           .select("id,package_id,item_ordinal,service_channel,starts_on,ends_on",{count:"exact"})
           .in("package_id",packageIds).order("id").limit(500);
         if(serviceError||serviceCount===null) return respond({error:"Consulta temporariamente indisponível."},503);
         contractsComplete=contractsComplete && serviceCount===(serviceRows??[]).length;
-        contracts=(packages??[]).map(p=>({
+        contracts=packages.map(p=>({
           id:p.id,saleId:p.commercial_sale_id,documentMode:p.document_mode,status:p.status,
+          ...(p.formalization?{formalization:p.formalization}:{}),
           services:(serviceRows??[]).filter(service=>service.package_id===p.id).map(service=>({
             id:service.id,serviceChannel:service.service_channel,itemOrdinal:service.item_ordinal,
             startsOn:service.starts_on,endsOn:service.ends_on,

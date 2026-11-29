@@ -127,7 +127,7 @@ function currency(value: unknown): string {
 }
 
 export function CommercialContractPreparationPanel({
-  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
+  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
 }: {
   saleId: string;
   clientId: string;
@@ -138,6 +138,8 @@ export function CommercialContractPreparationPanel({
   pkg: CommercialContractPackageView | null;
   canPrepare: boolean;
   canReview: boolean;
+  /** Formalização dispensada: sem revisão jurídica nem emissão de documento (ver painel de formalização). */
+  waived?: boolean;
   templateOptions: CommercialTemplateOption[];
   templateAssignments: CommercialTemplateBinding[];
   issuedDocuments: CommercialIssuedDocumentView[];
@@ -222,7 +224,7 @@ export function CommercialContractPreparationPanel({
       ) : (
         <div className="inline-form">
           <p>
-            <strong>{pkg.status === "draft" ? "Rascunho em preparação" : pkg.status === "legal_approved" ? "Conferência jurídica aprovada" : "Aguardando revisão jurídica"}</strong>
+            <strong>{waived ? "Formalização dispensada (sem documento formal)" : pkg.status === "draft" ? "Rascunho em preparação" : pkg.status === "legal_approved" ? "Conferência jurídica aprovada" : "Aguardando revisão jurídica"}</strong>
             {" · "}
             {modeNames[pkg.document_mode]}
           </p>
@@ -348,7 +350,7 @@ export function CommercialContractPreparationPanel({
               </form>
             );
           })}
-          {canReview ? (
+          {canReview && !waived ? (
             <div className="form-actions">
               {pkg.status === "draft" ? (
                 <button type="button" disabled={pending} onClick={() =>
