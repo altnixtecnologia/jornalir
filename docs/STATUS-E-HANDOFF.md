@@ -1,5 +1,16 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 29/11/2026 (5) — PUBLICADO (Jornal IR e depois Informativo)
+
+- **Migration:** `20261129090000_altnix_finance_portfolio_summary.sql` aplicada (ver nota anterior). RPC validado em produção, somente leitura: 4 clientes no escopo, 111–299 ms; filtro e validação de status corretos.
+- **GitHub (fast-forward, sem force, sem workflows disparados):** Informativo `main` até `d82cfc3f`; Jornal `solicitacoes-financeiro-contratos-irc-20261031` até `90318c13`.
+- **Vercel (conta suportealtnix@gmail.com, team_ZOEjrZL5CvliWPx1SWvMYykJ; build e upload pré-compilados em contêiner Linux, `--skip-domain`, smoke, `promote`):**
+  - Jornal `jornalir-sistema` (prj_feFmo15MHIg709l6QFW27LLnJhpU): `dpl_3sdLs4AA38MG59mfuP2SiTgaCSrE`, commit `90318c13`, `controle.altnix.com.br`. Rollback: `dpl_CVmdxoTszTQM917Gvsfow2jHAdgk`. Rota nova do resumo financeiro: 401 sem credencial.
+  - Informativo `altnix-informativo` (prj_HLZnpRNtpP0ynBMCWS6sCULPDcwR): `dpl_4Mvnv1v694oBVMcX5L52DDRc7yce`, commit `d82cfc3f`, `painel` e `cliente`. Rollback: `dpl_FsdxMu4xgewGyZp8kCiUX6mwB3ak`. Páginas 200; rota nova do Financeiro 401 sem sessão (era 404).
+  - Observação de build: as variáveis `NEXT_PUBLIC_SUPABASE_*` do Informativo são `sensitive` e o `vercel pull` as traz vazias; o prerender de `/atividade` falhou até injetar só as públicas no build (valores públicos, projeto vzrywxsslnrusiucshva). Portal `jornalir` não publicado.
+- **WhatsApp:** um OTP real (modelo `autenticacao`) solicitado pelo portal publicado para o único cadastro do Cristian Adam Berão; destinatário resolvido pelo WhatsApp canônico do Jornal IR; linha OTP criada e válida por 10 min. Recebimento e digitação do código no portal dependem do proprietário. Nenhum outro cliente, nenhuma cobrança.
+- **Pendente:** confirmação humana do OTP; desempenho real da lista e layout 390 px na sessão autenticada; decisão sobre nome fantasia de pessoa física (regra do Jornal, inalterada); NovaStar e ALT-CPU-001 fora desta publicação; Asaas real adiado.
+
 ## 29/11/2026 (2) — Publicação consolidada autorizada: migration aplicada
 
 - **Migration aplicada** no projeto Supabase do Jornal IR (`iqnzrpdccecgalqboeyf`), exclusivamente `20261129090000_altnix_finance_portfolio_summary.sql`, em transação única, sem `db push`. Ledger conferido antes (máx. `20261128100000`, 275 versões, versão alvo e função ausentes; todas as tabelas/colunas usadas existiam) e depois (276 versões; função `STABLE`, `SECURITY INVOKER`; EXECUTE negado a `anon` e `authenticated`, concedido a `service_role`). Nenhum dado financeiro ou histórico foi lido além do catálogo nem alterado.
