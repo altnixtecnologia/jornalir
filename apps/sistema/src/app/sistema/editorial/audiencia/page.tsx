@@ -47,7 +47,6 @@ export default async function AudiencePage(props:{
       eyebrow="EDITORIAL / MATÉRIAS / AUDIÊNCIA"
       title="Audiência do portal"
       description="Visualizações e leitores do Informativo Regional, com dados do Google Analytics 4."
-      action={<Link href="/sistema/editorial/materias" className="secondary-link">Voltar às matérias</Link>}
     />
     <section className="form-section form-section--first">
       <h2>Período</h2>

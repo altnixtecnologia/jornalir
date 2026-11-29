@@ -52,14 +52,6 @@ export default async function ImportCandidateDetailPage(
         eyebrow="EDITORIAL / IMPORTAÇÃO"
         title={candidate.suggestedTitle ?? "Candidato sem título"}
         description={`${edition?.title ?? "Edição não encontrada"}${candidate.pageNumber ? ` · página ${candidate.pageNumber}` : ""}`}
-        action={
-          <Link
-            className="secondary-link"
-            href={`/sistema/editorial/importar-pdf?edicao=${candidate.editionId}`}
-          >
-            Voltar aos candidatos
-          </Link>
-        }
       />
       <ImportFlowSteps current={currentStep} />
       <ImportCandidateReview

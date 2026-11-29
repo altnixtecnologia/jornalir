@@ -76,11 +76,6 @@ export default async function RelatorioRecebimentosPage(
         eyebrow="FINANCEIRO / RELATÓRIOS / RECEBIMENTOS"
         title="Relatório de recebimentos"
         description="Uma linha por recebimento válido — conferência diária/mensal de caixa."
-        action={
-          <Link className="secondary-link" href="/sistema/financeiro/relatorios">
-            Voltar para relatórios
-          </Link>
-        }
       />
 
       <ReportFiltersToggle activeFilterCount={activeFilterCount}>

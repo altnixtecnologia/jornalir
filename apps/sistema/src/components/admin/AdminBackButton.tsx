@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { recordAdminRoute, resolveAdminBackFallback } from "../../lib/adminBackNavigation";
+import { ADMIN_BEFORE_BACK_EVENT, recordAdminRoute, resolveAdminBackFallback } from "../../lib/adminBackNavigation";
 
 /** Uma camada aberta tem prioridade sobre voltar a página, como no portal. */
 function dismissTopLayer(): boolean {
@@ -66,6 +66,8 @@ export function AdminBackButton(): JSX.Element | null {
     window.setTimeout(() => { busyRef.current = false; }, 280);
 
     if (dismissTopLayer()) return;
+    // Páginas com proteção própria (ex.: matéria com alterações não salvas) assumem o fluxo de saída.
+    if (!window.dispatchEvent(new CustomEvent(ADMIN_BEFORE_BACK_EVENT, { cancelable: true }))) return;
     if (routeStackRef.current.length > 1) {
       router.back();
       return;

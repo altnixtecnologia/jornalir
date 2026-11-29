@@ -5,6 +5,9 @@
  * diretamente (atalho, notificações, atualização da aba) o destino será uma
  * página interna segura, nunca a saída do aplicativo nem uma rota inexistente.
  */
+/** Evento cancelável disparado pelo Voltar global; quem chamar preventDefault() assume a navegação de saída. */
+export const ADMIN_BEFORE_BACK_EVENT = "admin:before-back";
+
 export function recordAdminRoute(
   stack: readonly string[],
   route: string,
@@ -37,6 +40,8 @@ export function resolveAdminBackFallback(pathname: string): string {
     case "editorial":
       // O editorial não tem página índice em /sistema/editorial.
       return segments[2] === "materias" ? "/sistema" : "/sistema/editorial/materias";
+    case "configuracoes":
+      return "/sistema/configuracoes";
     case "financeiro":
       return "/sistema/financeiro";
     case "publicidade":

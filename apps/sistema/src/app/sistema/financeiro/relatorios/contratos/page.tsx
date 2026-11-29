@@ -111,11 +111,6 @@ export default async function RelatorioContratosPage(
         eyebrow="FINANCEIRO / RELATÓRIOS / CONTRATOS"
         title="Relatório de contratos institucionais"
         description="Vigência, valor vigente, lançado, recebido, saldo contratual e saldo financeiro — por contrato."
-        action={
-          <Link className="secondary-link" href="/sistema/financeiro/relatorios">
-            Voltar para relatórios
-          </Link>
-        }
       />
 
       <ReportFiltersToggle activeFilterCount={activeFilterCount}>

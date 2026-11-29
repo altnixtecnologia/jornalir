@@ -66,11 +66,6 @@ export default async function RelatorioCreditosPage(
         eyebrow="FINANCEIRO / RELATÓRIOS / CRÉDITOS"
         title="Relatório de créditos do cliente"
         description="Créditos gerados por pagamento acima do devido — origem, aplicações e saldo disponível."
-        action={
-          <Link className="secondary-link" href="/sistema/financeiro/relatorios">
-            Voltar para relatórios
-          </Link>
-        }
       />
 
       <ReportFiltersToggle activeFilterCount={activeFilterCount}>

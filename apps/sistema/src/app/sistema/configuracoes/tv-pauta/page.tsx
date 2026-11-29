@@ -33,7 +33,6 @@ export default async function TvPautaSettingsPage({
   <ModuleHeader eyebrow="CONFIGURAÇÕES / TV PAUTA" title="TV Pauta"
     description="Autorize e gerencie as TVs que exibem o fechamento do jornal. Nenhum usuário ou senha é necessário no aparelho."/>
   <section className="form-section form-section--first" style={{display:"grid",gap:16}}>
-   <Link href="/sistema/configuracoes">← Voltar às Configurações</Link>
    {problem?<p role="alert" style={{color:"#a42b2b"}}>{problem}</p>:null}
    {success?<p role="status" style={{color:"#11603d"}}>{success}</p>:null}
    {error?<p role="alert">Não foi possível consultar os aparelhos. {error.message}</p>:null}

@@ -58,11 +58,6 @@ export default async function RelatorioAbatimentosPage(
         eyebrow="FINANCEIRO / RELATÓRIOS / ABATIMENTOS"
         title="Relatório de abatimentos"
         description="Uma linha por abatimento válido — descontos, bonificações e quitações com diferença."
-        action={
-          <Link className="secondary-link" href="/sistema/financeiro/relatorios">
-            Voltar para relatórios
-          </Link>
-        }
       />
 
       <ReportFiltersToggle activeFilterCount={activeFilterCount}>

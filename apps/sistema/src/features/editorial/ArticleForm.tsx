@@ -1,5 +1,6 @@
 "use client";
 
+import { ADMIN_BEFORE_BACK_EVENT } from "../../lib/adminBackNavigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -250,6 +251,17 @@ export function ArticleForm({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
+  const handleBackRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    // O Voltar global do painel delega aqui: mantém a confirmação de "sair sem salvar" e o destino da listagem.
+    function onBeforeBack(event: Event): void {
+      event.preventDefault();
+      void handleBackRef.current();
+    }
+    window.addEventListener(ADMIN_BEFORE_BACK_EVENT, onBeforeBack);
+    return () => window.removeEventListener(ADMIN_BEFORE_BACK_EVENT, onBeforeBack);
+  }, []);
+
   async function handleBack(): Promise<void> {
     if (
       isDirty &&
@@ -272,6 +284,8 @@ export function ArticleForm({
     router.push(LIST_HREF);
     router.refresh();
   }
+
+  handleBackRef.current = handleBack;
 
   function handleAction(intent: ArticleFormIntent, returnTab?: ArticleEditorTab): void {
     const payload = buildPayload();
@@ -368,10 +382,6 @@ export function ArticleForm({
 
   return (
     <div className="article-form">
-      <button type="button" className="form-back-link" onClick={handleBack}>
-        ← Voltar às matérias
-      </button>
-
       <nav className="article-tabs" aria-label="Etapas da matéria">
         {tabs.map((tab) => {
           const disabled = mode === "create" && tab.id !== "conteudo";
