@@ -1,5 +1,9 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 29/11/2026 (2) — Publicação consolidada autorizada: migration aplicada
+
+- **Migration aplicada** no projeto Supabase do Jornal IR (`iqnzrpdccecgalqboeyf`), exclusivamente `20261129090000_altnix_finance_portfolio_summary.sql`, em transação única, sem `db push`. Ledger conferido antes (máx. `20261128100000`, 275 versões, versão alvo e função ausentes; todas as tabelas/colunas usadas existiam) e depois (276 versões; função `STABLE`, `SECURITY INVOKER`; EXECUTE negado a `anon` e `authenticated`, concedido a `service_role`). Nenhum dado financeiro ou histórico foi lido além do catálogo nem alterado.
+
 ## 29/11/2026 — Resumo financeiro em lote (somente leitura) e diretriz de simplificação
 
 - Nova migration **necessária** (não aplicada): `20261129090000_altnix_finance_portfolio_summary.sql` (função set-based, `service_role`) e rota `POST /api/integrations/altnix/finance-portfolio` (mesmas travas do finance-preview). Testada em PostgreSQL descartável com 200 clientes sintéticos (7 testes) + 12 testes de contrato; `tsc` limpo. Ordem de publicação: migration → Jornal → Informativo.
