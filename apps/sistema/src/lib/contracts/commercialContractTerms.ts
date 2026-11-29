@@ -48,7 +48,7 @@ export const OWNER_DEFAULT_TERMS: ContractTerms = {
   unavailabilityCompensation:
     "compensação proporcional ao período de indisponibilidade, na forma acordada entre as partes e sem prejuízo dos direitos do CONTRATANTE previstos em lei",
   partialCancellationRule:
-    "o valor é recalculado conforme as condições previamente acordadas entre as partes, constantes da cláusula 2 e da proposta comercial, mantendo-se os serviços não cancelados",
+    "preservam-se os valores individuais acordados para os serviços mantidos, salvo condição específica prevista na proposta comercial",
 };
 
 /** Chaves de variável que o sistema preenche a partir das condições acordadas (não são pedidas ao operador). */

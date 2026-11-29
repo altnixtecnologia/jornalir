@@ -20,7 +20,7 @@ const toForm = (t: ContractTerms): Form => ({
   suspensionGraceDays: String(t.suspensionGraceDays), cancellationNoticeDays: String(t.cancellationNoticeDays),
   materialLeadHours: String(t.materialLeadHours), jurisdiction: t.jurisdiction, autoRenewal: t.autoRenewal ? "yes" : "no",
   unavailabilityCompensation: t.unavailabilityCompensation, partialCancellationRule: t.partialCancellationRule,
-  rentalDeposit: t.rentalDeposit ?? "", rentalLateDailyFee: t.rentalLateDailyFee ?? "", rentalLogistics: t.rentalLogistics ?? "",
+  rentalDeposit: t.rentalDeposit ?? "R$ 0,00", rentalLateDailyFee: t.rentalLateDailyFee ?? "R$ 0,00", rentalLogistics: t.rentalLogistics ?? "",
 });
 const payload = (f: Form): Record<string, unknown> => ({ ...f, autoRenewal: f.autoRenewal === "yes" });
 

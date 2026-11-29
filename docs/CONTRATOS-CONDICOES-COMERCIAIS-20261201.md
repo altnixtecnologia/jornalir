@@ -17,9 +17,9 @@ Tabela única `commercial_contract_default_terms` (migration local `202612011000
 | Foro | Santa Rosa do Sul – SC, respeitada a legislação aplicável |
 | Renovação automática | desativada |
 | Indisponibilidade técnica | compensação proporcional, sem prejuízo dos direitos do CONTRATANTE |
-| Cancelamento parcial de pacote | recalculado conforme as condições previamente acordadas |
-| Locação (caução, diária de atraso, logística) | definidas na contratação (sem padrão) |
-| Permuta, comodato, cortesia | modalidades já existentes da venda (descrição da venda) |
+| Cancelamento parcial de pacote | preservam-se os valores individuais acordados dos serviços mantidos, salvo condição específica na proposta |
+| Locação (caução, diária de atraso) | iniciam em R$ 0,00 e são editáveis na revisão da contratação; logística definida na contratação |
+| Permuta, comodato, cortesia | campos e modalidades já existentes da venda (aprovado) |
 
 - Só **administrador/proprietário** altera (RLS repete; auditado em `audit_events`, sem dado pessoal). Quem prepara/revisa lê por função estreita.
 - Limites no banco: percentuais 0–100, tolerância 0–30, aviso 0–365, material 0–720 h.
@@ -79,11 +79,11 @@ Versões anteriores (v1 de produção) preservadas; v2 não chegou a nenhum banc
 suspensão/restabelecimento; responsabilidade; LGPD; assinatura eletrônica; texto da assinatura impressa (rescisão "sem multa, com devolução proporcional" herdada da v1);
 **se "Santa Rosa do Sul – SC" corresponde à comarca competente** (o modelo diz "foro de …"); texto da renovação automática caso seja ativada.
 
-**Decisões do proprietário que sobraram**
-1. Regra concreta de recálculo do pacote no cancelamento parcial (hoje: "conforme as condições previamente acordadas", exigindo que estejam na proposta/cláusula 2).
-2. Permuta, comodato e cortesia: hoje só a descrição da venda; confirmar se bastam ou se precisam de campos próprios (bem trocado, prazo, devolução).
-3. Locação: caução e diária são digitadas por contratação; decidir se haverá valores sugeridos.
-4. Suspensão operacional: ativar (ou não) a política opt-in com tolerância de 10 dias para os serviços LED vinculados; para site, jornal e demais serviços **não há mecanismo automático**, apenas manual.
+**Decisões do proprietário: todas fechadas (módulo encerrado em 01/12/2026)**
+1. Cancelamento parcial de pacote: preservar os valores individuais acordados, salvo condição específica na proposta. (Aplicado no padrão.)
+2. Permuta, comodato e cortesia: usar os campos existentes. (Nenhuma alteração necessária.)
+3. Caução e diária de atraso: iniciam zeradas (R$ 0,00), editáveis na revisão. (Aplicado.)
+4. Suspensão automática: **somente painéis LED**, exclusivamente por inadimplência após a tolerância contratual (início 10 dias), restabelecimento automático após a regularização confirmada pelo Jornal IR, só do serviço do débito; demais modalidades seguem manuais. O código já cumpre isso (seção 3); **a ativação em produção não foi feita**: depende de, na publicação autorizada, (a) aplicar as migrations, (b) definir o padrão operacional com `altnix_configure_finance_default(<ator>, 10)` e (c) marcar cada serviço LED vinculado em modo `inherit` (`altnix_configure_service_finance_mode`), reaproveitando as telas/ações existentes de autorização operacional. Notificações de suspensão e restabelecimento já existem (`service_suspended`/`service_restored`) e dependem de modelos/flags próprios, também não ativados.
 
 **Publicação (nada feito; só com autorização)**
 - Aplicar no Jornal IR, nesta ordem: `20261130100000`, `20261130110000`, `20261201100000` (sem a última, o botão "Revisar condições" não grava e a emissão fica bloqueada).

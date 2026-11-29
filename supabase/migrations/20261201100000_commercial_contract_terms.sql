@@ -18,7 +18,7 @@ create table public.commercial_contract_default_terms (
   auto_renewal boolean not null default false,
   unavailability_compensation text not null default 'compensação proporcional ao período de indisponibilidade, na forma acordada entre as partes e sem prejuízo dos direitos do CONTRATANTE previstos em lei'
     check (length(btrim(unavailability_compensation)) between 1 and 1000),
-  partial_cancellation_rule text not null default 'o valor é recalculado conforme as condições previamente acordadas entre as partes, constantes da cláusula 2 e da proposta comercial, mantendo-se os serviços não cancelados'
+  partial_cancellation_rule text not null default 'preservam-se os valores individuais acordados para os serviços mantidos, salvo condição específica prevista na proposta comercial'
     check (length(btrim(partial_cancellation_rule)) between 1 and 1000),
   updated_by uuid references auth.users(id) on delete set null,
   updated_at timestamptz not null default now()

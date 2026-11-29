@@ -212,3 +212,21 @@ test("suspensão automática: mecanismo existente inalterado (opt-in, por servi�
   // o Informativo Regional (contrato permanente) não é um serviço de venda: não tem vínculo operacional (service_binding)
   assert.doesNotMatch(read("../src/lib/contracts/commercialContractTerms.ts"), /service_binding/);
 });
+
+test("decisões finais: cancelamento parcial preserva valores acordados; caução e diária iniciam em R$ 0,00 e são editáveis; suspensão LED só por inadimplência", () => {
+  assert.match(OWNER_DEFAULT_TERMS.partialCancellationRule, /preservam-se os valores individuais acordados/);
+  assert.match(OWNER_DEFAULT_TERMS.partialCancellationRule, /salvo condição específica prevista na proposta/);
+  assert.match(MIGRATION, /preservam-se os valores individuais acordados/);
+  const review = read("../src/features/comercial/CommercialTermsReview.tsx");
+  assert.match(review, /rentalDeposit: t\.rentalDeposit \?\? "R\$ 0,00"/);
+  assert.match(review, /rentalLateDailyFee: t\.rentalLateDailyFee \?\? "R\$ 0,00"/);
+  assert.match(review, /field\("rentalDeposit"/);
+  // mecanismo existente reaproveitado: política padrão, modo por serviço e notificações; nada novo criado
+  const alloc = read("../../../supabase/migrations/20261127200000_purchase_billing_allocation_restructuring.sql");
+  assert.match(alloc, /altnix_configure_finance_default/);
+  assert.match(alloc, /altnix_configure_service_finance_mode/);
+  const notif = read("../../../supabase/migrations/20261127170000_customer_notification_dispatch.sql");
+  assert.match(notif, /service_suspended/);
+  assert.match(notif, /service_restored/);
+  assert.doesNotMatch(MIGRATION, /altnix_operational|cron\.|financial_grace_days/);
+});

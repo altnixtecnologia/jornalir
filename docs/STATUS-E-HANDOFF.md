@@ -1,5 +1,11 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (11) — Decisões comerciais finais; módulo de contratos ENCERRADO (SOMENTE LOCAL; nada publicado, automação não ativada)
+
+- Cancelamento parcial de pacote: padrão passa a "preservam-se os valores individuais acordados, salvo condição específica na proposta". Caução e diária de atraso da locação iniciam em R$ 0,00 e são editáveis na revisão. Permuta/comodato/cortesia: campos existentes, sem alteração.
+- Suspensão automática (somente LED, só por inadimplência após a tolerância, restabelecimento após regularização confirmada, só o serviço do débito; manual preservada; Informativo Regional fora; demais modalidades manuais): já coberta pelo mecanismo existente (avaliação financeira, política padrão, modo por serviço, outbox, notificações). Nenhum código novo, cron ou polling. **Não ativada**: passos de ativação na seção 6 de `docs/CONTRATOS-CONDICOES-COMERCIAIS-20261201.md`.
+- Testes: 38 TS direcionados passam (+1 novo) e `tsc` limpo. Pendências restantes: aprovação jurídica das 7 minutas, publicação/migrations (`20261130100000` → `20261130110000` → `20261201100000`) e ativação operacional, todas sujeitas a autorização.
+
 ## 01/12/2026 (10) — Condições comerciais dos contratos: padrões, etapa de revisão e modelos (SOMENTE LOCAL; nada publicado, nenhuma migration aplicada em produção)
 
 - **Documento completo:** `docs/CONTRATOS-CONDICOES-COMERCIAIS-20261201.md` (substitui a seção 4.1 do documento de 30/11).
