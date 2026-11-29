@@ -65,3 +65,6 @@ Ao verificar a integração pedida no item 3, a investigação encontrou que o s
 4. Momento de ativação da assinatura vs. confirmação de pagamento/contrato (já registrado no Bloco 2, reafirmado aqui sem mudança).
 5. Decidir se "Publicidade digital" deve virar dois modelos (`commercial_website` + `commercial_social_media`) em vez de um só.
 6. Depois da revisão jurídica, alguém com acesso precisa ativar cada modelo (`set_contract_template_active`) — hoje qualquer funcionário ativo pode fazer esse toggle (não é restrito a admin/owner); fica registrado como observação, sem alteração, pois mudar essa permissão não foi pedido.
+
+
+> **Atualização 30/11/2026:** a revisão consolidada (versão 2 dos seis modelos, novo modelo genérico, preenchimento automático e a lista única de pendências) está em `docs/CONTRATOS-MODELOS-REVISAO-CONSOLIDADA-20261130.md`. As versões 1 deste bloco foram preservadas.

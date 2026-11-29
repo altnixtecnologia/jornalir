@@ -20,6 +20,7 @@ import { loadRestructurableReceivables, loadSaleBillingComposition } from "../..
 import { CommercialContractWaiverPanel, type ServiceFormalizationView, type WaiverEventView } from "../../../../../features/comercial/CommercialContractWaiverPanel";
 import { PurchaseBillingPanel } from "../../../../../features/financeiro/PurchaseBillingPanel";
 import { todayInSaoPauloISO } from "../../../../../lib/date/saoPauloDate";
+import { loadContractorProfile } from "../../../../../lib/contracts/contractorProfileLoader";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -87,6 +88,10 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
     ?? assignmentResult?.error?.message ?? templateResult?.error?.message
     ?? canPrepare.error?.message ?? canReview.error?.message;
 
+  // CONTRATADA cadastrada em Configurações: os campos contratada.* do modelo não são pedidos de novo ao operador.
+  const contractorConfigured = pkg && (canReview.data === true || canPrepare.data === true)
+    ? await loadContractorProfile(supabase, todayInSaoPauloISO()).then(profile => profile.configured, () => false)
+    : false;
   const issuedDocumentsResult = pkg && (canReview.data === true || canPrepare.data === true)
     ? await supabase.from("commercial_contract_documents")
       .select("id,service_id,title,template_version,sha256,issued_at,addendum_id")
@@ -189,6 +194,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         canPrepare={canPrepare.data === true}
         canReview={canReview.data === true}
         waived={waived}
+        contractorConfigured={contractorConfigured}
         issuedDocuments={(issuedDocumentsResult?.data ?? []).filter(doc=>!doc.addendum_id)}
         reviewEvents={reviewEventsResult?.data ?? []}
         templateOptions={templates.map(({id,title,category,version,variables})=>({

@@ -134,11 +134,15 @@ test("carregador da CONTRATADA tolera migrations não aplicadas (não quebra o f
 
 test("emissão oficial: CONTRATADA da Etapa 1 só entra quando cadastrada; cláusulas 2.x e cabeçalho das partes são aditivos", () => {
   const issuance = withoutComments(read("apps/sistema/src/lib/contracts/commercialIssuance.ts"));
-  assert.match(issuance, /loadContractorProfile\(supabase,/);
-  assert.match(issuance, /\.\.\.\(contractor\.configured \? contractor\.variables : \{\}\)/);
+  assert.match(issuance, /loadCommercialTemplateContext\(supabase, sale\)/);
+  assert.match(issuance, /commercialPredefinedVariables\(/);
   assert.match(issuance, /parties:contractor\.configured/);
-  assert.match(issuance, /numberedClauses:clauses\(slot\.index\)/);
-  assert.match(issuance, /servicesFromSaleSnapshots\(scoped\)/);
+  assert.match(issuance, /numberedClauses:commercialNumberedClauses\(pkg\.document_mode,entries,slot\.index\)/);
+  const context = withoutComments(read("apps/sistema/src/lib/contracts/commercialTemplateContext.ts"));
+  assert.match(context, /loadContractorProfile\(supabase,/);
+  const variables = withoutComments(read("apps/sistema/src/lib/contracts/commercialTemplateVariables.ts"));
+  assert.match(variables, /\.\.\.\(input\.contractor\.configured \? input\.contractor\.variables : \{\}\)/);
+  assert.match(variables, /servicesFromSaleSnapshots\(scoped\)/);
   const draft = withoutComments(read("apps/sistema/src/lib/contracts/commercialLegalDraft.ts"));
   assert.match(draft, /numberedClauses\?: string/);
   assert.match(draft, /"servicos\.clausulas": input\.numberedClauses\.trim\(\)/);

@@ -9,9 +9,9 @@ import {
 } from "./commercialContractPreview";
 import { renderCommercialLegalDraft } from "./commercialLegalDraft";
 import { CONTRACTOR_FIELDS, missingCommercialLegalParties } from "./commercialPartyRequirements";
-import { loadContractorProfile } from "./contractorProfileLoader";
+import { loadCommercialTemplateContext } from "./commercialTemplateContext";
+import { commercialNumberedClauses, commercialPredefinedVariables } from "./commercialTemplateVariables";
 import { buildContracteeHeaderLines } from "./contractorProfile";
-import { buildNumberedServiceClauses, servicesFromSaleSnapshots } from "./contractComposition";
 import type { ContractPartiesBlock } from "./contractTemplatePdf";
 
 export interface IssuableCommercialDocument {
@@ -98,15 +98,9 @@ export async function compileCommercialDocuments(
   // CONTRATADA vinda de Configurações → Dados da empresa (Etapa 1). Quando
   // cadastrada, prevalece sobre o texto digitado por documento; sem cadastro
   // (ou antes das migrations da Etapa 1) o fluxo anterior segue idêntico.
-  const contractor = await loadContractorProfile(supabase, new Date().toISOString().slice(0, 10), sale.contractorRepresentativeId);
-  // Representante ESCOLHIDO na contratação: vigência e poderes são revalidados AQUI, na emissão.
-  // Nunca há troca silenciosa pelo padrão.
-  if (contractor.preferredInvalid) throw new Error(contractor.preferredInvalid);
-  const clauses = (docIndex: number): string | undefined => {
-    const scoped = pkg.document_mode === "combined" ? entries : [entries[docIndex]];
-    if (scoped.some((item) => !item)) return undefined;
-    return buildNumberedServiceClauses(servicesFromSaleSnapshots(scoped));
-  };
+  // Representante ESCOLHIDO na contratação: vigência e poderes são revalidados AQUI, na emissão (nunca há troca
+  // silenciosa pelo padrão). O plano de pagamento vem dos títulos já emitidos no Financeiro central.
+  const { contractor, schedule } = await loadCommercialTemplateContext(supabase, sale);
   // A qualificação da prestadora deve ser declarada expressamente pelo
   // modelo e conferida por pessoa autorizada; nunca presumir CNPJ/endereço.
   const contractorKeys = [...CONTRACTOR_FIELDS];
@@ -133,8 +127,11 @@ export async function compileCommercialDocuments(
       clientName:qualification.variables["cliente.nome"],
       totalPrice:slot.price.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),
       document:preview.documents[slot.index],
-      qualification:{...qualification.variables,...(contractor.configured ? contractor.variables : {})},
-      numberedClauses:clauses(slot.index),
+      qualification:commercialPredefinedVariables({
+        qualification:qualification.variables,contractor,sale,schedule,
+        mode:pkg.document_mode,entries,docIndex:slot.index,
+      }),
+      numberedClauses:commercialNumberedClauses(pkg.document_mode,entries,slot.index),
       values:(slot.binding!.custom_values??{}) as Record<string,string>,
       requiredVariables:[...variables,...contractorKeys.map(key=>({key,label:key,required:true}))],
       final:true,

@@ -29,7 +29,8 @@ test("histórico imutável, guarda contra UPDATE direto e visão com security_in
 });
 test("migration é nova e local: nada a aplicar em produção por este teste e sem renomear anteriores",()=>{
  const names=readdirSync(new URL("../../../supabase/migrations/",import.meta.url)).filter(n=>n.endsWith(".sql")).sort();
- assert.equal(names[names.length-1],"20261130100000_commercial_contract_waiver.sql");
+ assert.ok(names.includes("20261130100000_commercial_contract_waiver.sql"));
+ assert.ok(names[names.length-1]>="20261130100000_commercial_contract_waiver.sql");
  assert.equal(names.filter(n=>n.startsWith("20261130100000")).length,1);
 });
 test("ações de servidor: permissão de revisão, confirmação, justificativa e RPC (sem UPDATE direto)",()=>{

@@ -10,6 +10,10 @@ import { getCommercialSaleService } from "../../../../../composition/comercial";
 import { clientDisplayName } from "@ir/types";
 import { qualifyCommercialClient } from "../../../../../lib/contracts/commercialQualification";
 import { renderCommercialLegalDraft } from "../../../../../lib/contracts/commercialLegalDraft";
+import { CONTRACTOR_FIELDS } from "../../../../../lib/contracts/commercialPartyRequirements";
+import { loadCommercialTemplateContext } from "../../../../../lib/contracts/commercialTemplateContext";
+import { commercialNumberedClauses, commercialPredefinedVariables } from "../../../../../lib/contracts/commercialTemplateVariables";
+import type { SaleServiceSnapshotInput } from "../../../../../lib/contracts/contractComposition";
 import { commercialDocumentAmount } from "../../../../../lib/contracts/commercialDocumentAmount";
 import {
   buildCommercialContractPreview, type CommercialPreviewResult,
@@ -197,6 +201,10 @@ export async function reviewCommercialContractAction(
         throw new Error(modelError?.message ?? "Um modelo jurídico não está disponível.");
       }
       const models = new Map((modelRows ?? []).map(model => [model.id, model]));
+      // MESMOS campos automáticos da emissão (contratada, cláusulas por serviço, pagamento e vigência): o operador
+      // não digita de novo o que já está cadastrado, e a verificação não diverge da emissão.
+      const { contractor, schedule } = await loadCommercialTemplateContext(client, sale);
+      const entries = (items ?? []) as unknown as SaleServiceSnapshotInput[];
       const groupIds = [...new Set((modelRows ?? []).map(model => model.group_id))];
       const { data: versions, error: versionError } = await client.from("contract_templates")
         .select("group_id,version").in("group_id", groupIds);
@@ -218,10 +226,16 @@ export async function reviewCommercialContractAction(
           clientName: qualification.variables["cliente.nome"],
           totalPrice: slot.price.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),
           document: preview.documents[slot.index],
-          qualification: qualification.variables,
+          qualification: commercialPredefinedVariables({
+            qualification: qualification.variables, contractor, sale, schedule,
+            mode: pkg.document_mode as "combined" | "separate", entries, docIndex: slot.index,
+          }),
+          numberedClauses: commercialNumberedClauses(pkg.document_mode as "combined" | "separate", entries, slot.index),
           values: (slot.binding!.custom_values ?? {}) as Record<string,string>,
-          requiredVariables: Array.isArray(model.variables)
-            ? model.variables as Array<{key:string;label:string;required:boolean}> : [],
+          requiredVariables: [
+            ...(Array.isArray(model.variables) ? model.variables as Array<{key:string;label:string;required:boolean}> : []),
+            ...CONTRACTOR_FIELDS.map(key => ({ key, label: key, required: true })),
+          ],
         });
         if (draft.missing.length) {
           throw new Error("Modelo " + model.title + ": preencha " + draft.missing.join(", ") + ".");

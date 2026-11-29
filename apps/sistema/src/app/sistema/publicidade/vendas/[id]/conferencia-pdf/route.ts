@@ -11,6 +11,10 @@ import {
 import { renderCommercialLegalDraft } from "../../../../../../lib/contracts/commercialLegalDraft";
 import { qualifyCommercialClient } from "../../../../../../lib/contracts/commercialQualification";
 import { commercialDocumentAmount } from "../../../../../../lib/contracts/commercialDocumentAmount";
+import { CONTRACTOR_FIELDS } from "../../../../../../lib/contracts/commercialPartyRequirements";
+import { loadCommercialTemplateContext } from "../../../../../../lib/contracts/commercialTemplateContext";
+import { commercialNumberedClauses, commercialPredefinedVariables } from "../../../../../../lib/contracts/commercialTemplateVariables";
+import type { SaleServiceSnapshotInput } from "../../../../../../lib/contracts/contractComposition";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -101,16 +105,26 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     const document = preview.documents[serviceIndex];
     if (!document) return fail("Nenhum documento correspondente ao serviço.",422);
 
+    // Mesmos campos automáticos da emissão (contratada, cláusulas por serviço, pagamento e vigência).
+    const { contractor, schedule } = await loadCommercialTemplateContext(supabase, sale);
+    const snapshotEntries = entries as unknown as SaleServiceSnapshotInput[];
     const text = renderCommercialLegalDraft({
       templateText:template.content, reference:sale.reference,
       clientName:clientDisplayName(client),
       totalPrice:commercialDocumentAmount(mode,sale.amount,entries[serviceIndex]?.source_snapshot)
         .toLocaleString("pt-BR",{style:"currency",currency:"BRL"}),
       document,
-      qualification:qualification.variables,
+      qualification:commercialPredefinedVariables({
+        qualification:qualification.variables,contractor,sale,schedule,
+        mode,entries:snapshotEntries,docIndex:serviceIndex,
+      }),
+      numberedClauses:commercialNumberedClauses(mode,snapshotEntries,serviceIndex),
       values:(selected.custom_values ?? {}) as Record<string,string>,
-      requiredVariables:Array.isArray(template.variables)
-        ? template.variables as Array<{key:string;label:string;required:boolean}> : [],
+      requiredVariables:[
+        ...(Array.isArray(template.variables)
+          ? template.variables as Array<{key:string;label:string;required:boolean}> : []),
+        ...CONTRACTOR_FIELDS.map(key=>({key,label:key,required:true})),
+      ],
     });
     if (text.missing.length) {
       return fail("Há campos no modelo que precisam ser preenchidos: " + text.missing.join(", "),422);

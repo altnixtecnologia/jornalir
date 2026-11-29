@@ -218,8 +218,10 @@ test("proposta → venda → pacote: preferências e tabela/justificativa seguem
   assert.match(panel, /const \[choice, setChoice\] = useState\(selected \|\| suggestedOption\)/);
   assert.match(code(read("apps/sistema/src/app/sistema/publicidade/vendas/[id]/page.tsx")), /preferredTemplateId=\{sale\.contractTemplateId\}/);
   const issuance = code(read("apps/sistema/src/lib/contracts/commercialIssuance.ts"));
-  assert.match(issuance, /loadContractorProfile\(supabase, [\s\S]*?sale\.contractorRepresentativeId\)/);
-  assert.match(issuance, /if \(contractor\.preferredInvalid\) throw new Error\(contractor\.preferredInvalid\)/);
+  assert.match(issuance, /loadCommercialTemplateContext\(supabase, sale\)/);
+  const context = code(read("apps/sistema/src/lib/contracts/commercialTemplateContext.ts"));
+  assert.match(context, /loadContractorProfile\(supabase, [\s\S]*?sale\.contractorRepresentativeId\)/);
+  assert.match(context, /if \(contractor\.preferredInvalid\) throw new Error\(contractor\.preferredInvalid\)/);
   assert.match(issuance, /!model\.active/, "a emissão continua exigindo modelo ativo: minuta de teste nunca vira documento real");
 });
 

@@ -67,8 +67,10 @@ const AUTO_FIELDS = new Set([
   "venda.referencia", "venda.valor", "servicos.resumo",
 ]);
 function TemplateChoice({
-  heading, options, selected, suggested, initialValues, disabled, onSave,
+  heading, options, selected, suggested, initialValues, disabled, onSave, contractorConfigured,
 }: {
+  /** Dados da empresa cadastrados: os campos contratada.* vêm sozinhos e não são pedidos de novo. */
+  contractorConfigured?: boolean;
   heading: string; options: CommercialTemplateOption[]; selected: string;
   /** Modelo escolhido na montagem de contratação — só PRÉ-SELECIONA (nada é gravado até clicar em salvar; o banco ainda exige modelo ativo). */
   suggested?: string;
@@ -79,7 +81,7 @@ function TemplateChoice({
   const [choice, setChoice] = useState(selected || suggestedOption);
   const [values, setValues] = useState<Record<string,string>>({...initialValues});
   const template = options.find(o => o.id === choice);
-  const variables = template?.variables.filter(v => !AUTO_FIELDS.has(v.key)) ?? [];
+  const variables = template?.variables.filter(v => !AUTO_FIELDS.has(v.key) && !(contractorConfigured && v.key.startsWith("contratada."))) ?? [];
   const same = choice === selected && JSON.stringify(values) === JSON.stringify(initialValues);
   return (
     <div className="inline-form">
@@ -127,7 +129,7 @@ function currency(value: unknown): string {
 }
 
 export function CommercialContractPreparationPanel({
-  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
+  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, contractorConfigured = false, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
 }: {
   saleId: string;
   clientId: string;
@@ -140,6 +142,8 @@ export function CommercialContractPreparationPanel({
   canReview: boolean;
   /** Formalização dispensada: sem revisão jurídica nem emissão de documento (ver painel de formalização). */
   waived?: boolean;
+  /** Há Dados da empresa cadastrados (Configurações): a CONTRATADA é preenchida automaticamente. */
+  contractorConfigured?: boolean;
   templateOptions: CommercialTemplateOption[];
   templateAssignments: CommercialTemplateBinding[];
   issuedDocuments: CommercialIssuedDocumentView[];
@@ -249,6 +253,7 @@ export function CommercialContractPreparationPanel({
             <TemplateChoice
               key={"combined-" + (templateAssignments.find(b => b.serviceId === null)?.templateId ?? "")}
               heading="Modelo jurídico do contrato único"
+              contractorConfigured={contractorConfigured}
               suggested={preferredTemplateId}
               options={templateOptions.filter(t => t.category.toLowerCase() === "commercial_combined")}
               selected={templateAssignments.find(b => b.serviceId === null)?.templateId ?? ""}
@@ -298,6 +303,7 @@ export function CommercialContractPreparationPanel({
                   <TemplateChoice
                     key={service.id + "-" + (templateAssignments.find(b => b.serviceId === service.id)?.templateId ?? "")}
                     heading="Modelo jurídico para este serviço"
+                    contractorConfigured={contractorConfigured}
                     suggested={preferredTemplateId}
                     options={templateOptions.filter(t =>
                       ["commercial_generic", "commercial_" + service.service_channel.toLowerCase()].includes(t.category.toLowerCase())
