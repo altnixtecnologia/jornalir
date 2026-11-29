@@ -1,5 +1,9 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 29/11/2026 (6) — Financeiro individual no Informativo/Portal/Platform (somente local; Jornal IR sem alteração)
+
+- Nenhuma mudança de código, migration ou deploy no Jornal IR nesta rodada. O Informativo (ficha do cliente e portal) e a área administrativa do Platform passam a exibir contratos, serviços, cobranças, pagamentos e recibos a partir da **mesma** rota `finance-preview` já publicada; a gestão financeira continua exclusiva do Jornal IR (links para ficha do cliente, venda e título). Detalhes em `STATUS-ATUAL-ALTNIX-INFORMATIVO.md`.
+
 ## 29/11/2026 (5) — PUBLICADO (Jornal IR e depois Informativo)
 
 - **Migration:** `20261129090000_altnix_finance_portfolio_summary.sql` aplicada (ver nota anterior). RPC validado em produção, somente leitura: 4 clientes no escopo, 111–299 ms; filtro e validação de status corretos.
