@@ -7,6 +7,8 @@ import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { checkFinanceAction } from "../../../../lib/permissions/checkFinanceAction";
 import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
 import { ContractCompositionBuilder } from "../../../../features/contratacao/ContractCompositionBuilder";
+import { loadDefaultContractTerms } from "../../../../lib/contracts/commercialContractTermsStore";
+import { contractTermVariables } from "../../../../lib/contracts/commercialContractTerms";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -58,6 +60,15 @@ export default async function ContractCompositionPage(
       : Promise.resolve(null),
   ]);
 
+  // Padrões contratuais (Configurações) só PRÉ-PREENCHEM variáveis de condições do modelo; falha de leitura não bloqueia.
+  const defaults = await loadDefaultContractTerms(supabase).catch(() => null);
+  const baseTerms = defaults ? contractTermVariables(defaults.terms) : {};
+  const termDefaults: Record<string, string> = {
+    ...baseTerms,
+    ...(baseTerms.regra_renovacao ? { condicao_renovacao: baseTerms.regra_renovacao } : {}),
+    ...(baseTerms.prazo_cancelamento_dias ? { aviso_rescisao_dias: baseTerms.prazo_cancelamento_dias } : {}),
+  };
+
   return (
     <>
       <ModuleHeader
@@ -73,6 +84,7 @@ export default async function ContractCompositionPage(
         canInstitutional={canInstitutional}
         canCreateProposal={proposalDenied === null}
         canNegotiate={negotiateDenied === null}
+        termDefaults={termDefaults}
       />
     </>
   );

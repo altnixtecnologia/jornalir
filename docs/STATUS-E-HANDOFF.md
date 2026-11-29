@@ -1,5 +1,15 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (10) — Condições comerciais dos contratos: padrões, etapa de revisão e modelos (SOMENTE LOCAL; nada publicado, nenhuma migration aplicada em produção)
+
+- **Documento completo:** `docs/CONTRATOS-CONDICOES-COMERCIAIS-20261201.md` (substitui a seção 4.1 do documento de 30/11).
+- **Padrões administrativos:** Configurações → Condições contratuais padrão (admin/proprietário; auditado): multa 0%, juros 0%, tolerância 10 dias, aviso 30 dias, material 48 h, foro Santa Rosa do Sul – SC, renovação automática desativada, compensação proporcional, cancelamento parcial conforme acordado; locação (caução/diária) por contratação. Migration local `20261201100000_commercial_contract_terms.sql`.
+- **Etapa de revisão da contratação:** bloco "Condições da contratação" no painel atual (Voltar, Prévia do contrato, Finalizar), só campos pertinentes aos serviços; grava o snapshot das condições acordadas (`commercial_contract_package_terms`), imutável após a revisão e independente de mudanças futuras nos padrões. "Encaminhar para revisão jurídica" e a emissão exigem condições finalizadas. Dispensar contrato preservado.
+- **Modelos:** v2 regenerada (ainda local) com as variáveis de condições preenchidas automaticamente; multa/juros 0% não geram encargo; material em horas; suspensão só por cobrança vencida do próprio serviço. Versões anteriores, assinador, PDFs e aprovação jurídica intactos; nada ativado.
+- **Suspensão automática:** conferida e **não alterada** (opt-in por serviço, só LED do Informativo, ignora cancelado/teste/não monetário/venda multiproduto, suspensão manual preservada, Informativo Regional fora). Sem crons, polling ou ativação.
+- **Testes:** 127 TypeScript passam (novo `commercial-contract-terms.test.ts`) e `tsc` limpo; SQL em schema completo real (rollback) `commercial-contract-terms-assertions.sql` + reexecução de `templates-v2` e `waiver`: OK. Não houve verificação visual autenticada da tela nova.
+- **Para publicar (nada feito):** migrations `20261130100000` → `20261130110000` → `20261201100000`; publicar Jornal IR → Informativo → Platform; aprovação/ativação jurídica; decisões restantes na seção 6 do documento.
+
 ## 30/11/2026 (9) — Modelos de contratos comerciais: revisão consolidada (SOMENTE LOCAL; nada publicado, nenhuma migration aplicada em produção)
 
 - **Documento completo:** `docs/CONTRATOS-MODELOS-REVISAO-CONSOLIDADA-20261130.md` (modelos, cláusulas, fluxo de aprovação e a lista única de pendências).

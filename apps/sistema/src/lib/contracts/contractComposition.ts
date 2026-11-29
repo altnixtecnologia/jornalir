@@ -195,7 +195,7 @@ function quantityText(value: number): string {
  * vigência, entrega, renovação e encerramento PRÓPRIOS. Acaba com a cláusula
  * de independência: cancelar/encerrar um serviço não cancela os demais.
  */
-export function buildNumberedServiceClauses(services: CompositionServiceInput[]): string {
+export function buildNumberedServiceClauses(services: CompositionServiceInput[], options?: { defaultRenewal?: string }): string {
   const blocks = services.map((service, index) => {
     const totals = computeServiceTotals(service);
     const channel = service.channel ? CHANNEL_LABELS[service.channel] ?? service.channel : SERVICE_KIND_LABELS[service.kind];
@@ -214,7 +214,7 @@ export function buildNumberedServiceClauses(services: CompositionServiceInput[])
       ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
       `Vigência: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
       `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
-      `Renovação: ${service.renewalNote ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
+      `Renovação: ${service.renewalNote ?? options?.defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
       `Encerramento: ${service.terminationNote ?? "Ao término da vigência acima ou por aditivo escrito entre as partes."}`,
     ];
     return lines.join("\n");

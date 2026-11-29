@@ -1,3 +1,4 @@
+import { contractTermVariables, renewalRuleText, type ContractTerms } from "./commercialContractTerms";
 import {
   buildNumberedServiceClauses, formatDateBr, formatMoney, servicesFromSaleSnapshots,
   type SaleServiceSnapshotInput,
@@ -74,11 +75,12 @@ export function buildCommercialTermVariables(
 
 /** Cláusula 2 numerada: documento único recebe todos os serviços; documento individual, apenas o seu. */
 export function commercialNumberedClauses(
-  mode: "combined" | "separate", entries: SaleServiceSnapshotInput[], docIndex: number,
+  mode: "combined" | "separate", entries: SaleServiceSnapshotInput[], docIndex: number, terms?: ContractTerms | null,
 ): string | undefined {
   const scoped = mode === "combined" ? entries : [entries[docIndex]];
   if (scoped.some((item) => !item)) return undefined;
-  return buildNumberedServiceClauses(servicesFromSaleSnapshots(scoped));
+  // Renovação padrão do serviço segue as condições acordadas (renovação automática desativada por padrão).
+  return buildNumberedServiceClauses(servicesFromSaleSnapshots(scoped), terms ? { defaultRenewal: renewalRuleText(terms) } : undefined);
 }
 
 /**
@@ -94,6 +96,8 @@ export function commercialPredefinedVariables(input: {
   mode: "combined" | "separate";
   entries: Array<SaleServiceSnapshotInput>;
   docIndex: number;
+  /** Condições ACORDADAS da contratação (snapshot). Ausentes => as variáveis de condições ficam pendentes. */
+  terms?: ContractTerms | null;
 }): Record<string, string> {
   const scoped = input.mode === "combined" ? input.entries : [input.entries[input.docIndex]].filter(Boolean);
   return {
@@ -104,6 +108,7 @@ export function commercialPredefinedVariables(input: {
       separateDocument: input.mode === "separate" && input.entries.length > 1,
     }),
     ...buildCommercialTermVariables(input.sale, scoped),
+    ...contractTermVariables(input.terms),
     ...(input.contractor.configured ? input.contractor.variables : {}),
   };
 }

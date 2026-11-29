@@ -58,7 +58,9 @@ fixo: tudo isso é variável nomeada (abaixo).
 
 ## 4. LISTA ÚNICA de pendências (proprietário e jurídico)
 
-### 4.1 Decisões comerciais do proprietário (viram texto fixo numa nova versão do modelo ou são digitadas por documento)
+> **ATUALIZAÇÃO 01/12/2026:** o proprietário definiu as condições; ver `CONTRATOS-CONDICOES-COMERCIAIS-20261201.md` (seção 6 traz as pendências que restam). A tabela abaixo é histórica; `prazo_material_dias` virou `prazo_material_horas`.
+
+### 4.1 Decisões comerciais do proprietário (HISTÓRICO) (viram texto fixo numa nova versão do modelo ou são digitadas por documento)
 | # | Decisão | Variável | Modelos |
 |---|---|---|---|
 | 1 | Encargos por atraso (multa e juros) | `encargos_inadimplencia` | todos |

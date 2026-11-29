@@ -59,7 +59,10 @@ export function ContractCompositionBuilder({
   canInstitutional,
   canCreateProposal,
   canNegotiate,
+  termDefaults = {},
 }: {
+  /** Condições contratuais padrão (Configurações) que pré-preenchem as variáveis de condições do modelo; editáveis. */
+  termDefaults?: Record<string, string>;
   templates: ContractTemplate[];
   products: CommercialProduct[];
   initialClient: ClientSearchResult | null;
@@ -200,7 +203,13 @@ export function ContractCompositionBuilder({
           </label>
           <label className="form-field">
             <span className="field-label">Modelo</span>
-            <select value={templateId} onChange={(e) => { setTemplateId(e.target.value); setCustomValues({}); setResult(null); }}>
+            <select value={templateId} onChange={(e) => {
+              setTemplateId(e.target.value);
+              const picked = templates.find((item) => item.id === e.target.value);
+              const prefill: Record<string, string> = {};
+              for (const variable of manualVariables(picked)) if (termDefaults[variable.key]) prefill[variable.key] = termDefaults[variable.key];
+              setCustomValues(prefill); setResult(null);
+            }}>
               <option value="">Selecione na lista…</option>
               {modalityTemplates.map((item) => {
                 const check = checkTemplateForComposition(item, modality);

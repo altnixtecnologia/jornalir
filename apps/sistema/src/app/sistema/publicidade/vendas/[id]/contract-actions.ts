@@ -203,7 +203,10 @@ export async function reviewCommercialContractAction(
       const models = new Map((modelRows ?? []).map(model => [model.id, model]));
       // MESMOS campos automáticos da emissão (contratada, cláusulas por serviço, pagamento e vigência): o operador
       // não digita de novo o que já está cadastrado, e a verificação não diverge da emissão.
-      const { contractor, schedule } = await loadCommercialTemplateContext(client, sale);
+      const { contractor, schedule, terms, termsConfirmed } = await loadCommercialTemplateContext(client, sale, pkg.id);
+      if (!terms || !termsConfirmed) {
+        throw new Error("Revise e finalize as condições da contratação (multa, juros, suspensão, cancelamento, foro) antes de encaminhar à revisão jurídica.");
+      }
       const entries = (items ?? []) as unknown as SaleServiceSnapshotInput[];
       const groupIds = [...new Set((modelRows ?? []).map(model => model.group_id))];
       const { data: versions, error: versionError } = await client.from("contract_templates")
@@ -228,9 +231,9 @@ export async function reviewCommercialContractAction(
           document: preview.documents[slot.index],
           qualification: commercialPredefinedVariables({
             qualification: qualification.variables, contractor, sale, schedule,
-            mode: pkg.document_mode as "combined" | "separate", entries, docIndex: slot.index,
+            mode: pkg.document_mode as "combined" | "separate", entries, docIndex: slot.index, terms,
           }),
-          numberedClauses: commercialNumberedClauses(pkg.document_mode as "combined" | "separate", entries, slot.index),
+          numberedClauses: commercialNumberedClauses(pkg.document_mode as "combined" | "separate", entries, slot.index, terms),
           values: (slot.binding!.custom_values ?? {}) as Record<string,string>,
           requiredVariables: [
             ...(Array.isArray(model.variables) ? model.variables as Array<{key:string;label:string;required:boolean}> : []),

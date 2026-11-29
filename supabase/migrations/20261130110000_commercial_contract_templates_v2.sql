@@ -11,17 +11,20 @@
 -- Preenchimento: os textos usam {{servicos.clausulas}} (cláusula 2 por serviço: valor individual e total, vigência,
 -- local, entrega, renovação, encerramento e independência), {{pagamento.condicao}}/{{pagamento.vencimentos}}
 -- (venda + títulos do Financeiro), {{venda.vigencia}}, {{venda.descricao}}, {{cliente.qualificacao}} e
--- {{contratada.*}} (Dados da empresa). Nenhuma multa, percentual, prazo ou obrigação comercial foi inventada:
--- tudo o que depende de decisão do proprietário é variável nomeada (encargos_inadimplencia,
--- tolerancia_inadimplencia_dias, prazo_cancelamento_dias, prazo_material_dias, criterio_compensacao,
--- comarca_foro, valor_diaria_atraso, condicao_renovacao, aviso_rescisao_dias) e fica pendente até ele decidir;
--- depois da decisão basta publicar uma nova versão com o texto fixo.
+-- {{contratada.*}} (Dados da empresa). Nenhuma multa, percentual, prazo ou obrigação comercial é fixa no texto:
+-- as condições (encargos_inadimplencia, tolerancia_inadimplencia_dias, prazo_cancelamento_dias, prazo_material_horas,
+-- criterio_compensacao, comarca_foro, regra_renovacao, cancelamento_parcial_pacote, e na locação valor_caucao,
+-- valor_diaria_atraso e logistica_retirada_entrega) vêm das CONDIÇÕES ACORDADAS da contratação
+-- (commercial_contract_package_terms, snapshot da revisão), preenchidas a partir dos padrões configuráveis
+-- (commercial_contract_default_terms, migration 20261201100000). Multa e juros em 0% resultam em texto sem encargo.
+-- Esta versão 2 ainda não foi aplicada em nenhum banco compartilhado; por isso foi ajustada no lugar (a v1 de produção
+-- permanece intacta).
 --
 -- Idempotente (on conflict do nothing). Não altera dados existentes.
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  '5465fe55-5587-470c-9dd6-9c9c166659f4', 'aa5ffd76-06f4-477c-9ee1-1423a5c074fe', 2,
+  '185205bd-59d3-4bbf-b1f2-7dcd3e0a54e2', 'aa5ffd76-06f4-477c-9ee1-1423a5c074fe', 2,
   'Assinatura anual do jornal impresso (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026). Mecanismo institucional: preenche cliente e contrato automaticamente; a CONTRATADA vem do cabeçalho gerado pelos Dados da empresa. Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação.',
   'assinaturas',
@@ -37,7 +40,7 @@ Contrato: {{contrato.referencia}}.
 
 2. VALOR, PAGAMENTO E INADIMPLÊNCIA
 2.1 Valor: {{contrato.valor}}, pagável conforme {{forma_pagamento}}.
-2.2 O atraso no pagamento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
+2.2 {{encargos_inadimplencia}}
 2.3 Persistindo o inadimplemento por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a entrega do jornal até a regularização do pagamento, restabelecendo-a em seguida.
 
 3. VIGÊNCIA E RENOVAÇÃO
@@ -62,7 +65,7 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 Este contrato é firmado por assinatura eletrônica, por meio da plataforma de assinatura utilizada pela CONTRATADA, que registra data, hora e demais evidências técnicas de cada assinatura. As partes reconhecem a assinatura eletrônica como forma válida de comprovar a autoria e a integridade do documento, nos termos da legislação aplicável.
 
 10. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: {{data.hoje}}.
 
@@ -81,27 +84,27 @@ CONTRATANTE                             CONTRATADA$content$,
   },
   {
     "key": "condicao_renovacao",
-    "label": "Condição de renovação da assinatura (decisão do proprietário: automática com aviso de X dias, ou sem renovação automática)",
+    "label": "Condição de renovação da assinatura (padrão: sem renovação automática)",
     "required": true
   },
   {
     "key": "aviso_rescisao_dias",
-    "label": "Antecedência (dias) para rescisão sem multa (decisão do proprietário)",
+    "label": "Antecedência (dias) do aviso prévio de rescisão (padrão: aviso de cancelamento)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -111,7 +114,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  'b76047ae-086e-4d32-b9b5-80f3efccc360', '90d20f4d-d50f-4bb2-a393-e705b00c0e5e', 2,
+  '6b088cde-75fd-454b-a101-136c15126509', '90d20f4d-d50f-4bb2-a393-e705b00c0e5e', 2,
   'Publicidade no jornal impresso (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026): usa os dados já cadastrados (cliente, empresa, venda, serviços e financeiro). Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação. Selecionável automaticamente para vendas com canal newspaper.',
   'commercial_newspaper',
@@ -135,21 +138,22 @@ Veiculação de publicidade em edição(ões) impressa(s) do Jornal Informativo 
 3.4 Os títulos de cobrança de cada vencimento são emitidos pela CONTRATADA no seu sistema financeiro.
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
-4.1 O atraso no pagamento de qualquer vencimento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
-4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato.
-4.3 Regularizado o pagamento, a CONTRATADA restabelecerá o serviço suspenso.
-4.4 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
+4.1 {{encargos_inadimplencia}}
+4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato nem serviços não relacionados ao débito.
+4.3 A suspensão decorre apenas de cobrança vencida e devida do próprio serviço; não decorre de cobrança cancelada, indevida ou de teste.
+4.4 Confirmada a regularização financeira, a CONTRATADA restabelecerá o serviço suspenso.
+4.5 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
 
 5. MATERIAL PUBLICITÁRIO
-5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_dias}} dias da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
+5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_horas}} horas da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
 5.2 O CONTRATANTE declara ser titular ou licenciado dos direitos sobre o material e responde pelo seu conteúdo, inclusive perante terceiros e autoridades.
 5.3 A CONTRATADA não responde por atraso ou falha decorrente de material entregue fora do prazo ou em desacordo com as especificações.
 
 6. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
 7. CANCELAMENTO E RESCISÃO
-7.1 O CONTRATANTE pode solicitar o cancelamento de um serviço com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de início da veiculação ou do fechamento da edição; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
+7.1 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
 7.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
 7.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
 
@@ -168,7 +172,7 @@ Este contrato é firmado por assinatura eletrônica, por meio da plataforma de a
 11.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
 12. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -196,28 +200,33 @@ CONTRATANTE                             CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "prazo_material_dias",
-    "label": "Antecedência (dias) para entrega do material publicitário (decisão do proprietário)",
+    "key": "prazo_material_horas",
+    "label": "Antecedência (horas) para entrega do material publicitário (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -227,7 +236,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  'ac091587-3af2-4f44-8074-70265d546ce6', 'ef6e4d9f-fc3d-4358-8700-d7986f6bd0b7', 2,
+  'efa255a5-8d28-4ac4-ba2f-6cd295f4fe89', 'ef6e4d9f-fc3d-4358-8700-d7986f6bd0b7', 2,
   'Publicidade digital — site (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026): usa os dados já cadastrados (cliente, empresa, venda, serviços e financeiro). Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação. Selecionável automaticamente para vendas com canal website.',
   'commercial_website',
@@ -251,13 +260,14 @@ Veiculação de publicidade digital no site do Jornal Informativo Regional. Os s
 3.4 Os títulos de cobrança de cada vencimento são emitidos pela CONTRATADA no seu sistema financeiro.
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
-4.1 O atraso no pagamento de qualquer vencimento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
-4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato.
-4.3 Regularizado o pagamento, a CONTRATADA restabelecerá o serviço suspenso.
-4.4 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
+4.1 {{encargos_inadimplencia}}
+4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato nem serviços não relacionados ao débito.
+4.3 A suspensão decorre apenas de cobrança vencida e devida do próprio serviço; não decorre de cobrança cancelada, indevida ou de teste.
+4.4 Confirmada a regularização financeira, a CONTRATADA restabelecerá o serviço suspenso.
+4.5 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
 
 5. MATERIAL PUBLICITÁRIO
-5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_dias}} dias da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
+5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_horas}} horas da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
 5.2 O CONTRATANTE declara ser titular ou licenciado dos direitos sobre o material e responde pelo seu conteúdo, inclusive perante terceiros e autoridades.
 5.3 A CONTRATADA não responde por atraso ou falha decorrente de material entregue fora do prazo ou em desacordo com as especificações.
 
@@ -265,10 +275,10 @@ Veiculação de publicidade digital no site do Jornal Informativo Regional. Os s
 {{metricas_acordadas}}. A CONTRATADA não garante resultado comercial, apenas a exibição conforme especificado.
 
 7. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
 8. CANCELAMENTO E RESCISÃO
-8.1 O CONTRATANTE pode solicitar o cancelamento de um serviço com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de início da veiculação ou do fechamento da edição; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
+8.1 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
 8.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
 8.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
 
@@ -290,7 +300,7 @@ Este contrato é firmado por assinatura eletrônica, por meio da plataforma de a
 13.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
 14. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -318,8 +328,8 @@ CONTRATANTE                             CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "prazo_material_dias",
-    "label": "Antecedência (dias) para entrega do material publicitário (decisão do proprietário)",
+    "key": "prazo_material_horas",
+    "label": "Antecedência (horas) para entrega do material publicitário (condições acordadas)",
     "required": true
   },
   {
@@ -329,27 +339,32 @@ CONTRATANTE                             CONTRATADA$content$,
   },
   {
     "key": "criterio_compensacao",
-    "label": "Critério de compensação por indisponibilidade técnica (decisão do proprietário)",
+    "label": "Compensação por indisponibilidade técnica (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -359,7 +374,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  '8393411c-5f00-4825-b31c-dd8048764002', '34400bd0-6642-4d02-b79a-263b134ac239', 2,
+  '20d4fd90-4268-4d41-b1fd-f9ce94c17470', '34400bd0-6642-4d02-b79a-263b134ac239', 2,
   'Publicidade em painel LED (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026): usa os dados já cadastrados (cliente, empresa, venda, serviços e financeiro). Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação. Selecionável automaticamente para vendas com canal led_panel; o local de cada painel vem das condições do serviço.',
   'commercial_led_panel',
@@ -383,21 +398,22 @@ Exibição de conteúdo publicitário em painel LED, nos locais e períodos indi
 3.4 Os títulos de cobrança de cada vencimento são emitidos pela CONTRATADA no seu sistema financeiro.
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
-4.1 O atraso no pagamento de qualquer vencimento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
-4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato.
-4.3 Regularizado o pagamento, a CONTRATADA restabelecerá o serviço suspenso.
-4.4 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
+4.1 {{encargos_inadimplencia}}
+4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato nem serviços não relacionados ao débito.
+4.3 A suspensão decorre apenas de cobrança vencida e devida do próprio serviço; não decorre de cobrança cancelada, indevida ou de teste.
+4.4 Confirmada a regularização financeira, a CONTRATADA restabelecerá o serviço suspenso.
+4.5 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
 
 5. MATERIAL PUBLICITÁRIO
-5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_dias}} dias da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
+5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_horas}} horas da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
 5.2 O CONTRATANTE declara ser titular ou licenciado dos direitos sobre o material e responde pelo seu conteúdo, inclusive perante terceiros e autoridades.
 5.3 A CONTRATADA não responde por atraso ou falha decorrente de material entregue fora do prazo ou em desacordo com as especificações.
 
 6. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
 7. CANCELAMENTO E RESCISÃO
-7.1 O CONTRATANTE pode solicitar o cancelamento de um serviço com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de início da veiculação ou do fechamento da edição; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
+7.1 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
 7.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
 7.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
 
@@ -419,7 +435,7 @@ Este contrato é firmado por assinatura eletrônica, por meio da plataforma de a
 12.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
 13. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -447,33 +463,38 @@ CONTRATANTE                             CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "prazo_material_dias",
-    "label": "Antecedência (dias) para entrega do material publicitário (decisão do proprietário)",
+    "key": "prazo_material_horas",
+    "label": "Antecedência (horas) para entrega do material publicitário (condições acordadas)",
     "required": true
   },
   {
     "key": "criterio_compensacao",
-    "label": "Critério de compensação por indisponibilidade técnica (decisão do proprietário)",
+    "label": "Compensação por indisponibilidade técnica (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -483,7 +504,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  'd03255d6-c3e0-411c-a167-87a9463004a7', 'a93bebd6-5275-4ab3-8c61-d094d0231dfc', 2,
+  'dbd1f9e6-d752-4353-920e-96cd6c76d5cc', 'a93bebd6-5275-4ab3-8c61-d094d0231dfc', 2,
   'Contratação combinada de vários serviços (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026): usa os dados já cadastrados (cliente, empresa, venda, serviços e financeiro). Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação. Selecionável automaticamente quando a contratação usa documento único (document_mode combined); cada serviço mantém suas condições na cláusula 2.',
   'commercial_combined',
@@ -507,24 +528,26 @@ Contratação combinada dos serviços detalhados na cláusula 2, que formam um �
 3.4 Os títulos de cobrança de cada vencimento são emitidos pela CONTRATADA no seu sistema financeiro.
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
-4.1 O atraso no pagamento de qualquer vencimento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
-4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato.
-4.3 Regularizado o pagamento, a CONTRATADA restabelecerá o serviço suspenso.
-4.4 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
+4.1 {{encargos_inadimplencia}}
+4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato nem serviços não relacionados ao débito.
+4.3 A suspensão decorre apenas de cobrança vencida e devida do próprio serviço; não decorre de cobrança cancelada, indevida ou de teste.
+4.4 Confirmada a regularização financeira, a CONTRATADA restabelecerá o serviço suspenso.
+4.5 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
 
 5. CONDIÇÕES ESPECÍFICAS DE CADA SERVIÇO
-Aplicam-se a cada serviço as condições técnicas e operacionais da cláusula 2 e do Anexo Operacional. O valor do pacote representa a contratação conjunta e pode refletir condição comercial diferenciada em relação à soma dos serviços contratados separadamente.
+5.1 Aplicam-se a cada serviço as condições técnicas e operacionais da cláusula 2 e do Anexo Operacional. O valor do pacote representa a contratação conjunta e pode refletir condição comercial diferenciada em relação à soma dos serviços contratados separadamente.
+5.2 Em caso de cancelamento parcial, {{cancelamento_parcial_pacote}}.
 
 6. MATERIAL PUBLICITÁRIO
-6.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_dias}} dias da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
+6.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem ou vídeo) com antecedência mínima de {{prazo_material_horas}} horas da data de início da veiculação ou do fechamento da edição, nas especificações técnicas informadas pela equipe comercial da CONTRATADA.
 6.2 O CONTRATANTE declara ser titular ou licenciado dos direitos sobre o material e responde pelo seu conteúdo, inclusive perante terceiros e autoridades.
 6.3 A CONTRATADA não responde por atraso ou falha decorrente de material entregue fora do prazo ou em desacordo com as especificações.
 
 7. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
 8. CANCELAMENTO E RESCISÃO
-8.1 O CONTRATANTE pode solicitar o cancelamento de um serviço com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de início da veiculação ou do fechamento da edição; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
+8.1 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
 8.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
 8.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
 
@@ -546,7 +569,7 @@ Este contrato é firmado por assinatura eletrônica, por meio da plataforma de a
 13.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
 14. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -574,33 +597,43 @@ CONTRATANTE                             CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "prazo_material_dias",
-    "label": "Antecedência (dias) para entrega do material publicitário (decisão do proprietário)",
+    "key": "prazo_material_horas",
+    "label": "Antecedência (horas) para entrega do material publicitário (condições acordadas)",
     "required": true
   },
   {
     "key": "criterio_compensacao",
-    "label": "Critério de compensação por indisponibilidade técnica (decisão do proprietário)",
+    "label": "Compensação por indisponibilidade técnica (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "cancelamento_parcial_pacote",
+    "label": "Cancelamento parcial de pacote (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -610,7 +643,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  'fa292bb9-33f2-48ff-8c93-4b48d1aaed23', 'fa292bb9-33f2-48ff-8c93-4b48d1aaed23', 1,
+  'def38939-cbf2-4234-88cf-4526e1a8052d', 'def38939-cbf2-4234-88cf-4526e1a8052d', 1,
   'Serviços de publicidade e divulgação — modelo genérico (MINUTA v1)',
   'Novo modelo genérico (30/11/2026) para serviços sem modelo próprio: redes sociais, pacotes e demais serviços cadastrados (canais social_media, package e other). Usado só em documentos individuais. Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação.',
   'commercial_generic',
@@ -634,43 +667,47 @@ Prestação do serviço descrito na cláusula 2 e na descrição da contrataçã
 3.4 Os títulos de cobrança de cada vencimento são emitidos pela CONTRATADA no seu sistema financeiro.
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
-4.1 O atraso no pagamento de qualquer vencimento sujeita o CONTRATANTE a {{encargos_inadimplencia}}.
-4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato.
-4.3 Regularizado o pagamento, a CONTRATADA restabelecerá o serviço suspenso.
-4.4 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
+4.1 {{encargos_inadimplencia}}
+4.2 Persistindo o inadimplemento de um título por mais de {{tolerancia_inadimplencia_dias}} dias após o vencimento, a CONTRATADA poderá suspender a prestação do serviço a que o título se refere, sem afetar os demais serviços deste contrato nem serviços não relacionados ao débito.
+4.3 A suspensão decorre apenas de cobrança vencida e devida do próprio serviço; não decorre de cobrança cancelada, indevida ou de teste.
+4.4 Confirmada a regularização financeira, a CONTRATADA restabelecerá o serviço suspenso.
+4.5 A suspensão por inadimplemento não extingue as obrigações financeiras já assumidas.
 
 5. MATERIAL E INFORMAÇÕES DO CONTRATANTE
-5.1 Quando o serviço depender de material ou informações do CONTRATANTE, ele os fornecerá com antecedência mínima de {{prazo_material_dias}} dias da data de início do serviço, nas especificações informadas pela CONTRATADA.
+5.1 Quando o serviço depender de material ou informações do CONTRATANTE, ele os fornecerá com antecedência mínima de {{prazo_material_horas}} horas da data de início do serviço, nas especificações informadas pela CONTRATADA.
 5.2 O CONTRATANTE declara ser titular ou licenciado dos direitos sobre o material que fornecer e responde pelo seu conteúdo, inclusive perante terceiros e autoridades.
 5.3 A CONTRATADA não responde por atraso ou falha decorrente de material ou informações fornecidos fora do prazo ou em desacordo com as especificações.
 
-6. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+6. PACOTES E CANCELAMENTO PARCIAL
+Tratando-se de pacote, em caso de cancelamento parcial, {{cancelamento_parcial_pacote}}.
 
-7. CANCELAMENTO E RESCISÃO
-7.1 O CONTRATANTE pode solicitar o cancelamento de um serviço com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de início da veiculação ou do fechamento da edição; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
-7.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
-7.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
+7. VIGÊNCIA E RENOVAÇÃO
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
-8. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
+8. CANCELAMENTO E RESCISÃO
+8.1 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
+8.2 O cancelamento ou o encerramento de um serviço não cancela os demais.
+8.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
+
+9. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
 Havendo indisponibilidade técnica que impeça a exibição ou veiculação contratada, por causa imputável à CONTRATADA, aplica-se o seguinte critério de compensação: {{criterio_compensacao}}.
 
-9. RESPONSABILIDADES
+10. RESPONSABILIDADES
 A CONTRATADA presta os serviços com diligência, conforme descritos na cláusula 2, e responde pelos danos diretos comprovadamente causados por falha na sua prestação, nos termos da lei. Nenhuma das partes responde por caso fortuito ou força maior.
 
-10. PROTEÇÃO DE DADOS
+11. PROTEÇÃO DE DADOS
 As partes tratarão os dados pessoais a que tiverem acesso em razão deste contrato exclusivamente para a sua execução e para o cumprimento de obrigações legais, observada a Lei nº 13.709/2018 (LGPD) e adotando medidas de segurança adequadas. Cada parte responde pelo tratamento que realizar.
 
-11. ASSINATURA ELETRÔNICA
+12. ASSINATURA ELETRÔNICA
 Este contrato é firmado por assinatura eletrônica, por meio da plataforma de assinatura utilizada pela CONTRATADA, que registra data, hora e demais evidências técnicas de cada assinatura. As partes reconhecem a assinatura eletrônica como forma válida de comprovar a autoria e a integridade do documento, nos termos da legislação aplicável.
 
-12. DISPOSIÇÕES GERAIS
-12.1 O Anexo Operacional, com os dados da venda {{venda.referencia}} e de cada serviço, integra este contrato.
-12.2 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-12.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+13. DISPOSIÇÕES GERAIS
+13.1 O Anexo Operacional, com os dados da venda {{venda.referencia}} e de cada serviço, integra este contrato.
+13.2 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
+13.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
-13. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+14. FORO
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -698,33 +735,43 @@ CONTRATANTE                             CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "prazo_material_dias",
-    "label": "Antecedência (dias) para entrega do material publicitário (decisão do proprietário)",
+    "key": "prazo_material_horas",
+    "label": "Antecedência (horas) para entrega do material publicitário (condições acordadas)",
     "required": true
   },
   {
     "key": "criterio_compensacao",
-    "label": "Critério de compensação por indisponibilidade técnica (decisão do proprietário)",
+    "label": "Compensação por indisponibilidade técnica (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "cancelamento_parcial_pacote",
+    "label": "Cancelamento parcial de pacote (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "tolerancia_inadimplencia_dias",
-    "label": "Dias de tolerância após o vencimento antes de suspender o serviço (decisão do proprietário, 0 a 30)",
+    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,
@@ -734,7 +781,7 @@ on conflict (group_id, version) do nothing;
 
 insert into public.contract_templates (id, group_id, version, title, description, category, modality, content, variables, active)
 values (
-  '700e9e9c-cf3a-4a8d-8536-c4ec2e4358a4', 'e1e1ec1a-c2ab-4af0-907a-755e7bbd8a53', 2,
+  '2a5fff19-b3a0-422f-ab36-2d9651a10f42', 'e1e1ec1a-c2ab-4af0-907a-755e7bbd8a53', 2,
   'Locação de equipamentos (MINUTA v2)',
   'Versão 2 (revisão consolidada, 30/11/2026): usa os dados já cadastrados (cliente, empresa, venda, serviços e financeiro). Minuta pendente de aprovação jurídica; não ativar sem registro de aprovação. Selecionável automaticamente para vendas com canal equipment_rental; o inventário e a vistoria continuam no módulo de locações.',
   'commercial_equipment_rental',
@@ -756,7 +803,7 @@ Locação de equipamento(s) da LOCADORA ao LOCATÁRIO. Os serviços, quantidades
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Caução: {{valor_caucao}}.
-3.5 O atraso no pagamento de qualquer vencimento sujeita o LOCATÁRIO a {{encargos_inadimplencia}}.
+3.5 {{encargos_inadimplencia}}
 
 4. LOGÍSTICA
 {{logistica_retirada_entrega}}
@@ -771,10 +818,10 @@ O LOCATÁRIO responde por danos ou perda do equipamento durante o período de lo
 A devolução fora do prazo acordado gera cobrança adicional de {{valor_diaria_atraso}} por dia de atraso.
 
 8. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. Salvo disposição diversa no campo "Renovação" do próprio serviço, não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.
+A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
 
 9. CANCELAMENTO E RESCISÃO
-9.1 O LOCATÁRIO pode solicitar o cancelamento da locação com antecedência mínima de {{prazo_cancelamento_dias}} dias da data de retirada ou entrega; solicitações feitas em prazo menor não geram restituição proporcional do valor do período.
+9.1 O cancelamento da locação depende de aviso prévio escrito do LOCATÁRIO de {{prazo_cancelamento_dias}} dias; os valores relativos ao período do aviso e aos serviços já executados permanecem devidos.
 9.2 O cancelamento ou o encerramento de um item não cancela os demais.
 9.3 Em caso de descumprimento de obrigação contratual pela outra parte, a parte inocente pode rescindir o item afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
 
@@ -790,7 +837,7 @@ Este contrato é firmado por assinatura eletrônica, por meio da plataforma de a
 12.3 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 
 13. FORO
-Fica eleito o foro da comarca de {{comarca_foro}} para dirimir controvérsias deste contrato.
+Fica eleito o foro de {{comarca_foro}}, respeitada a legislação aplicável, para dirimir controvérsias deste contrato.
 
 Local e data: conforme registro da assinatura eletrônica.
 
@@ -819,32 +866,37 @@ LOCATÁRIO                             LOCADORA$content$,
   },
   {
     "key": "valor_caucao",
-    "label": "Valor da caução (informe \"Não se aplica\" se não houver)",
+    "label": "Caução (definida na contratação; \"Não se aplica\" se não houver)",
     "required": true
   },
   {
     "key": "logistica_retirada_entrega",
-    "label": "Logística de retirada e entrega",
+    "label": "Logística de retirada e entrega (definida na contratação)",
     "required": true
   },
   {
     "key": "valor_diaria_atraso",
-    "label": "Valor da diária de atraso na devolução (decisão do proprietário)",
+    "label": "Diária de atraso na devolução (definida na contratação)",
     "required": true
   },
   {
     "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso no pagamento (decisão do proprietário: multa e juros que ele definir)",
+    "label": "Encargos por atraso (multa e juros das condições acordadas; 0% = sem encargo)",
     "required": true
   },
   {
     "key": "prazo_cancelamento_dias",
-    "label": "Antecedência mínima (dias) para cancelamento sem perda de valor (decisão do proprietário)",
+    "label": "Aviso prévio (dias) para cancelamento (condições acordadas)",
+    "required": true
+  },
+  {
+    "key": "regra_renovacao",
+    "label": "Regra de renovação (condições acordadas; automática desativada por padrão)",
     "required": true
   },
   {
     "key": "comarca_foro",
-    "label": "Comarca do foro eleito (decisão do proprietário)",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   }
 ]'::jsonb,

@@ -21,6 +21,7 @@ import { CommercialContractWaiverPanel, type ServiceFormalizationView, type Waiv
 import { PurchaseBillingPanel } from "../../../../../features/financeiro/PurchaseBillingPanel";
 import { todayInSaoPauloISO } from "../../../../../lib/date/saoPauloDate";
 import { loadContractorProfile } from "../../../../../lib/contracts/contractorProfileLoader";
+import { loadCommercialTermsReview } from "../../../../../lib/contracts/commercialTermsReview";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -92,6 +93,16 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
   const contractorConfigured = pkg && (canReview.data === true || canPrepare.data === true)
     ? await loadContractorProfile(supabase, todayInSaoPauloISO()).then(profile => profile.configured, () => false)
     : false;
+  // Etapa de revisão das condições: leitura estreita (padrões + condições acordadas); nada é gravado nem enviado.
+  const termsReview = pkg && !waived && (canReview.data === true || canPrepare.data === true) && !contractLoadError
+    ? await loadCommercialTermsReview(supabase, {
+      packageId: pkg.id, mode: pkg.document_mode as "combined" | "separate",
+      sale: { id: sale.id, contractorRepresentativeId: sale.contractorRepresentativeId, description: sale.description,
+        commercialCondition: sale.commercialCondition, installmentsCount: sale.installmentsCount, amount: sale.amount },
+      clientName: clientDisplayName(client),
+      services: (termsResult?.data ?? []) as unknown as Array<{ service_title: string; service_channel: string; source_snapshot: Record<string, unknown>; starts_on: string | null; ends_on: string | null }>,
+    }).catch(() => null)
+    : null;
   const issuedDocumentsResult = pkg && (canReview.data === true || canPrepare.data === true)
     ? await supabase.from("commercial_contract_documents")
       .select("id,service_id,title,template_version,sha256,issued_at,addendum_id")
@@ -195,6 +206,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         canReview={canReview.data === true}
         waived={waived}
         contractorConfigured={contractorConfigured}
+        termsReview={termsReview}
         issuedDocuments={(issuedDocumentsResult?.data ?? []).filter(doc=>!doc.addendum_id)}
         reviewEvents={reviewEventsResult?.data ?? []}
         templateOptions={templates.map(({id,title,category,version,variables})=>({

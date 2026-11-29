@@ -15,6 +15,8 @@ import {
   reopenCommercialLegalReviewAction,
 } from "../../app/sistema/publicidade/vendas/[id]/commercial-issuance-actions";
 import { notify } from "../../lib/feedback/notify";
+import { isTermVariableKey } from "../../lib/contracts/commercialContractTerms";
+import { CommercialTermsReview, type CommercialTermsReviewView } from "./CommercialTermsReview";
 
 export interface CommercialContractServiceView {
   id: string;
@@ -81,7 +83,7 @@ function TemplateChoice({
   const [choice, setChoice] = useState(selected || suggestedOption);
   const [values, setValues] = useState<Record<string,string>>({...initialValues});
   const template = options.find(o => o.id === choice);
-  const variables = template?.variables.filter(v => !AUTO_FIELDS.has(v.key) && !(contractorConfigured && v.key.startsWith("contratada."))) ?? [];
+  const variables = template?.variables.filter(v => !AUTO_FIELDS.has(v.key) && !(contractorConfigured && v.key.startsWith("contratada.")) && !isTermVariableKey(v.key)) ?? [];
   const same = choice === selected && JSON.stringify(values) === JSON.stringify(initialValues);
   return (
     <div className="inline-form">
@@ -129,7 +131,7 @@ function currency(value: unknown): string {
 }
 
 export function CommercialContractPreparationPanel({
-  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, contractorConfigured = false, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
+  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, contractorConfigured = false, termsReview = null, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
 }: {
   saleId: string;
   clientId: string;
@@ -144,6 +146,8 @@ export function CommercialContractPreparationPanel({
   waived?: boolean;
   /** Há Dados da empresa cadastrados (Configurações): a CONTRATADA é preenchida automaticamente. */
   contractorConfigured?: boolean;
+  /** Revisão das condições (multa, juros, suspensão, cancelamento, foro...); null quando indisponível. */
+  termsReview?: CommercialTermsReviewView | null;
   templateOptions: CommercialTemplateOption[];
   templateAssignments: CommercialTemplateBinding[];
   issuedDocuments: CommercialIssuedDocumentView[];
@@ -158,6 +162,8 @@ export function CommercialContractPreparationPanel({
   const [legalChecked, setLegalChecked] = useState(false);
   const [legalNote, setLegalNote] = useState("");
   const [reopenNote, setReopenNote] = useState("");
+  const [termsOpen, setTermsOpen] = useState(false);
+  const termsFinal = Boolean(termsReview?.confirmedAt);
 
   async function showPreview(): Promise<void> {
     if (!pkg || previewBusy) return;
@@ -356,10 +362,43 @@ export function CommercialContractPreparationPanel({
               </form>
             );
           })}
+          {termsReview && !waived ? (
+            <div className="form-section">
+              <h3>Condições da contratação</h3>
+              {termsOpen ? (
+                <CommercialTermsReview
+                  key={String(termsReview.confirmedAt) + String(termsReview.saved)}
+                  saleId={saleId} packageId={pkg.id} view={termsReview}
+                  editable={canPrepare && pkg.status === "draft"}
+                  previewLinks={pkg.document_mode === "combined"
+                    ? (templateAssignments.some(b => b.serviceId === null)
+                      ? [{ label: "Contrato único", href: "/sistema/publicidade/vendas/" + saleId + "/conferencia-pdf" }] : [])
+                    : pkg.services.filter(s => templateAssignments.some(b => b.serviceId === s.id)).map(s => ({
+                      label: s.service_title,
+                      href: "/sistema/publicidade/vendas/" + saleId + "/conferencia-pdf?service=" + encodeURIComponent(s.id),
+                    }))}
+                  onBack={() => setTermsOpen(false)}
+                />
+              ) : (
+                <>
+                  <p className="helper-text">
+                    {termsFinal
+                      ? "Condições finalizadas em " + new Date(termsReview.confirmedAt as string).toLocaleDateString("pt-BR") + ": multa e juros, tolerância de suspensão, aviso de cancelamento, foro e demais condições ficaram gravados nesta contratação."
+                      : "Pendente: revise e finalize as condições (multa, juros, suspensão, cancelamento, renovação, foro e específicas dos serviços) antes de encaminhar à revisão jurídica."}
+                  </p>
+                  <div className="form-actions">
+                    <button type="button" disabled={pending} onClick={() => setTermsOpen(true)}>
+                      {termsFinal || pkg.status !== "draft" ? "Ver condições" : "Revisar condições"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ) : null}
           {canReview && !waived ? (
             <div className="form-actions">
               {pkg.status === "draft" ? (
-                <button type="button" disabled={pending} onClick={() =>
+                <button type="button" disabled={pending || (termsReview !== null && !termsFinal)} title={termsReview !== null && !termsFinal ? "Finalize as condições da contratação primeiro." : undefined} onClick={() =>
                   submit(reviewCommercialContractAction(pkg.id, saleId, "pending_legal_review"), "Encaminhado para revisão jurídica.")
                 }>Encaminhar para revisão jurídica</button>
               ) : pkg.status === "pending_legal_review" ? (

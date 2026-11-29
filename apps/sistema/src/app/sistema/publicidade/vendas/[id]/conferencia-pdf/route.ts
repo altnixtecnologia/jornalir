@@ -106,7 +106,8 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     if (!document) return fail("Nenhum documento correspondente ao serviço.",422);
 
     // Mesmos campos automáticos da emissão (contratada, cláusulas por serviço, pagamento e vigência).
-    const { contractor, schedule } = await loadCommercialTemplateContext(supabase, sale);
+    const { contractor, schedule, terms } = await loadCommercialTemplateContext(supabase, sale, pkg.id);
+    if (!terms) return fail("Revise e salve as condições da contratação antes de gerar a prévia.",422);
     const snapshotEntries = entries as unknown as SaleServiceSnapshotInput[];
     const text = renderCommercialLegalDraft({
       templateText:template.content, reference:sale.reference,
@@ -116,9 +117,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       document,
       qualification:commercialPredefinedVariables({
         qualification:qualification.variables,contractor,sale,schedule,
-        mode,entries:snapshotEntries,docIndex:serviceIndex,
+        mode,entries:snapshotEntries,docIndex:serviceIndex,terms,
       }),
-      numberedClauses:commercialNumberedClauses(mode,snapshotEntries,serviceIndex),
+      numberedClauses:commercialNumberedClauses(mode,snapshotEntries,serviceIndex,terms),
       values:(selected.custom_values ?? {}) as Record<string,string>,
       requiredVariables:[
         ...(Array.isArray(template.variables)

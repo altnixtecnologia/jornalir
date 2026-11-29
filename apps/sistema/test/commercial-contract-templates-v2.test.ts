@@ -15,6 +15,7 @@ import {
   buildCommercialPaymentVariables, commercialNumberedClauses, commercialPredefinedVariables,
 } from "../src/lib/contracts/commercialTemplateVariables";
 import { buildContractTemplatePdf } from "../src/lib/contracts/contractTemplatePdf";
+import { OWNER_DEFAULT_TERMS, type ContractTerms } from "../src/lib/contracts/commercialContractTerms";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(dir, "../../../supabase/migrations/");
@@ -113,7 +114,7 @@ test("cláusulas obrigatórias consolidadas em todos os modelos comerciais, sem 
       assert.ok(text.includes(topic), `${t.category}: falta ${topic}`);
     }
     assert.match(t.content, /cancelamento|CANCELAMENTO/);
-    assert.match(t.content, /não há renovação automática/);
+    assert.match(t.content, /\{\{regra_renovacao\}\}/); // renovação vem das condições acordadas (padrão: desativada)
     // números/percentuais/valores só podem vir de variáveis: nenhum dígito comercial fixo (exceto a lei citada e a numeração)
     const stripped = t.content.replace(/\{\{[^}]+\}\}/g, "").replace(/Lei nº 13\.709\/2018/g, "").replace(/^\s*\d+(\.\d+)?\.? /gm, "");
     assert.doesNotMatch(stripped, /\d+\s*%|\bR\$\s*\d|\d+\s*dias|multa de|juros de/i, `${t.category}: número comercial fixo`);
@@ -149,15 +150,12 @@ const entries = (channels: string[]): Array<CommercialServiceForPreview & { id: 
 const sale = (over: Partial<{ commercialCondition: string; installmentsCount: number; amount: number; description: string }> = {}) =>
   ({ description: "Campanha de verão", commercialCondition: "installments", installmentsCount: 2, amount: 1000, ...over });
 const plan = [{ installment: 1, dueDate: "2026-12-10", amount: 500 }, { installment: 2, dueDate: "2027-01-10", amount: 500 }];
-// valores que dependem de decisão do proprietário (nunca automáticos)
-const owner = {
-  comarca_foro: "Cidade/SC", encargos_inadimplencia: "multa e juros definidos pelo proprietário", tolerancia_inadimplencia_dias: "10",
-  prazo_cancelamento_dias: "15", prazo_material_dias: "7", criterio_compensacao: "reexibição equivalente",
-  metricas_acordadas: "10.000 impressões", valor_caucao: "Não se aplica", logistica_retirada_entrega: "Retirada na sede",
-  valor_diaria_atraso: "valor definido pelo proprietário",
-};
+// Dados por contratação que NÃO são condições contratuais (o resto vem das condições acordadas/padrões do proprietário)
+const owner = { metricas_acordadas: "10.000 impressões" };
+const agreedTerms: ContractTerms = { ...OWNER_DEFAULT_TERMS, rentalDeposit: "Não se aplica", rentalLateDailyFee: "R$ 50,00 por dia", rentalLogistics: "Retirada na sede" };
 
-function render(t: Parsed, mode: "combined" | "separate", docIndex: number, kind: "company" | "individual", over: { sale?: ReturnType<typeof sale>; schedule?: typeof plan; values?: Record<string, string> } = {}) {
+function render(t: Parsed, mode: "combined" | "separate", docIndex: number, kind: "company" | "individual", over: { sale?: ReturnType<typeof sale>; schedule?: typeof plan; values?: Record<string, string>; terms?: ContractTerms | null } = {}) {
+  const terms = over.terms === undefined ? agreedTerms : over.terms;
   const client = company(kind);
   const qual = qualifyCommercialClient(client);
   assert.deepEqual(qual.missing, []);
@@ -167,13 +165,13 @@ function render(t: Parsed, mode: "combined" | "separate", docIndex: number, kind
   const preview = buildCommercialContractPreview({ reference: "VD-2026-001", clientName: qual.variables["cliente.nome"], amount: s.amount, mode, services: list }, { forLegalInstrument: true });
   assert.deepEqual(preview.missing, []);
   const variables = commercialPredefinedVariables({
-    qualification: qual.variables, contractor, sale: s, schedule: over.schedule ?? plan, mode, entries: list, docIndex,
+    qualification: qual.variables, contractor, sale: s, schedule: over.schedule ?? plan, mode, entries: list, docIndex, terms,
   });
   return renderCommercialLegalDraft({
     templateText: t.content, reference: "VD-2026-001", clientName: qual.variables["cliente.nome"],
     totalPrice: s.amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }),
     document: preview.documents[docIndex], qualification: variables,
-    numberedClauses: commercialNumberedClauses(mode, list, docIndex),
+    numberedClauses: commercialNumberedClauses(mode, list, docIndex, terms),
     values: over.values ?? owner,
     requiredVariables: [...t.variables, ...CONTRACTOR_FIELDS.map((key) => ({ key, label: key, required: true }))],
   });
@@ -234,10 +232,11 @@ test("condições comerciais: à vista, parcelado, permuta, comodato, cortesia e
   }
 });
 
-test("campos obrigatórios ausentes bloqueiam e são listados pelo nome (decisões do proprietário e dados financeiros)", () => {
+test("campos obrigatórios ausentes bloqueiam e são listados pelo nome (condições da contratação e dados financeiros)", () => {
   const led = v2.find((t) => t.category === "commercial_led_panel")!;
-  const noOwner = render(led, "separate", 0, "company", { values: {} });
-  for (const key of ["comarca_foro", "criterio_compensacao", "encargos_inadimplencia", "prazo_cancelamento_dias", "prazo_material_dias", "tolerancia_inadimplencia_dias"]) {
+  // sem condições finalizadas da contratação: as variáveis de condições ficam pendentes (nunca presumidas)
+  const noOwner = render(led, "separate", 0, "company", { values: {}, terms: null });
+  for (const key of ["comarca_foro", "criterio_compensacao", "encargos_inadimplencia", "prazo_cancelamento_dias", "prazo_material_horas", "regra_renovacao", "tolerancia_inadimplencia_dias"]) {
     assert.ok(noOwner.missing.includes(key), "deveria apontar " + key);
   }
   assert.ok(!noOwner.missing.filter((m) => !m.includes(" ")).some((m) => /^(contratada|cliente|venda|servicos|pagamento)./.test(m)), "nenhum dado cadastrado é pedido de novo: " + noOwner.missing.join(", "));

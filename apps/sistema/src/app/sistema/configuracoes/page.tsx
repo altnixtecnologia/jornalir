@@ -31,6 +31,7 @@ export default async function ConfiguracoesPage(): Promise<JSX.Element> {
           {isOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/assistente-ir">Assistente IR — Inteligência artificial</Link> : null}
           {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/empresa">Dados da empresa e representante legal</Link> : null}
           {canUseModels ? <Link className="materia-title-link" href="/sistema/configuracoes/modelos-contratos">Modelos de contratos</Link> : null}
+          {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/condicoes-contratuais">Condições contratuais padrão</Link> : null}
           {canManageSponsors === true ? <Link className="materia-title-link" href="/sistema/configuracoes/patrocinadores">Patrocinadores do site</Link> : null}
           {canReadAudit === true ? <Link className="materia-title-link" href="/sistema/configuracoes/auditoria">Auditoria e Atividades</Link> : null}
           {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/tv-pauta">TV Pauta — autorizar e gerenciar televisões</Link> : null}

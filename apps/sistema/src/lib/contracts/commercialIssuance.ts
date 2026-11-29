@@ -100,7 +100,11 @@ export async function compileCommercialDocuments(
   // (ou antes das migrations da Etapa 1) o fluxo anterior segue idêntico.
   // Representante ESCOLHIDO na contratação: vigência e poderes são revalidados AQUI, na emissão (nunca há troca
   // silenciosa pelo padrão). O plano de pagamento vem dos títulos já emitidos no Financeiro central.
-  const { contractor, schedule } = await loadCommercialTemplateContext(supabase, sale);
+  const { contractor, schedule, terms, termsConfirmed } = await loadCommercialTemplateContext(supabase, sale, pkg.id);
+  // Condições efetivamente acordadas, confirmadas na revisão da contratação (snapshot independente dos padrões atuais).
+  if (!terms || !termsConfirmed) {
+    throw new Error("As condições da contratação não foram finalizadas. Revise e finalize as condições antes de emitir.");
+  }
   // A qualificação da prestadora deve ser declarada expressamente pelo
   // modelo e conferida por pessoa autorizada; nunca presumir CNPJ/endereço.
   const contractorKeys = [...CONTRACTOR_FIELDS];
@@ -129,9 +133,9 @@ export async function compileCommercialDocuments(
       document:preview.documents[slot.index],
       qualification:commercialPredefinedVariables({
         qualification:qualification.variables,contractor,sale,schedule,
-        mode:pkg.document_mode,entries,docIndex:slot.index,
+        mode:pkg.document_mode,entries,docIndex:slot.index,terms,
       }),
-      numberedClauses:commercialNumberedClauses(pkg.document_mode,entries,slot.index),
+      numberedClauses:commercialNumberedClauses(pkg.document_mode,entries,slot.index,terms),
       values:(slot.binding!.custom_values??{}) as Record<string,string>,
       requiredVariables:[...variables,...contractorKeys.map(key=>({key,label:key,required:true}))],
       final:true,

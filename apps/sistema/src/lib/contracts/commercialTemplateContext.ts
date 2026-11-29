@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadContractorProfile } from "./contractorProfileLoader";
 import type { ContractorProfile } from "./contractorProfile";
 import type { PaymentScheduleRow } from "./commercialTemplateVariables";
+import { loadPackageContractTerms } from "./commercialContractTermsStore";
+import type { ContractTerms } from "./commercialContractTerms";
 
 /**
  * Dados que o modelo comercial busca sozinho: a CONTRATADA (Configurações → Dados da empresa, com o representante
@@ -12,7 +14,8 @@ import type { PaymentScheduleRow } from "./commercialTemplateVariables";
 export async function loadCommercialTemplateContext(
   supabase: SupabaseClient,
   sale: { id: string; contractorRepresentativeId?: string },
-): Promise<{ contractor: ContractorProfile; schedule: PaymentScheduleRow[] }> {
+  packageId?: string,
+): Promise<{ contractor: ContractorProfile; schedule: PaymentScheduleRow[]; terms: ContractTerms | null; termsConfirmed: boolean }> {
   const contractor = await loadContractorProfile(supabase, new Date().toISOString().slice(0, 10), sale.contractorRepresentativeId);
   // Representante escolhido: vigência e poderes revalidados; nunca há troca silenciosa pelo padrão.
   if (contractor.preferredInvalid) throw new Error(contractor.preferredInvalid);
@@ -30,5 +33,7 @@ export async function loadCommercialTemplateContext(
   if (result.error) throw new Error("Não foi possível consultar o plano de pagamento no Financeiro.");
   const schedule = ((result.data ?? []) as unknown as Row[])
     .map((row) => ({ installment: row.installment_number, dueDate: row.due_date, amount: Number(row.original_amount) }));
-  return { contractor, schedule };
+  // Condições ACORDADAS da contratação (snapshot): nunca os padrões atuais, para que mudanças futuras não alterem contratos.
+  const agreed = packageId ? await loadPackageContractTerms(supabase, packageId) : null;
+  return { contractor, schedule, terms: agreed?.terms ?? null, termsConfirmed: Boolean(agreed?.confirmedAt) };
 }
