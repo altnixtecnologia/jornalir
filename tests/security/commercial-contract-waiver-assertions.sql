@@ -24,7 +24,7 @@ insert into public.commercial_sales(id,client_id,status,channel,description,star
 
 do $check$
 declare
-  v_pkg uuid; v_n integer; v_state text;
+  v_pkg uuid; v_n integer; v_state text; v_led uuid; v_assess jsonb;
   v_owner uuid := 'aa000000-0000-4000-8000-000000000001';
   v_operator uuid := 'aa000000-0000-4000-8000-000000000002';
   v_reason text := 'Contrato dispensado: cliente antigo com acordo verbal registrado pela diretoria.';
@@ -78,8 +78,16 @@ begin
     service_scope='Publicação conforme condições da venda', service_location='Praça central'
    where package_id=v_pkg;
 
+  -- Avaliação financeira/operacional do serviço ANTES da dispensa (a dispensa não pode alterá-la)
+  select id into v_led from public.commercial_contract_services where package_id=v_pkg and service_channel='led_panel';
+  v_assess := public.altnix_assess_service_finance(v_led,0);
+  if v_assess is null then raise exception 'serviço LED deveria ser avaliável pelo financeiro'; end if;
+
   -- Dispensa válida
   perform public.commercial_waive_contract(v_pkg,v_reason,true);
+  if public.altnix_assess_service_finance(v_led,0) is distinct from v_assess then
+    raise exception 'a dispensa alterou a avaliação financeira/operacional do serviço';
+  end if;
   select formalization into v_state from public.commercial_contract_packages where id=v_pkg;
   if v_state<>'waived' then raise exception 'estado não mudou para waived'; end if;
   if not exists(select 1 from public.commercial_contract_packages where id=v_pkg and waived_by=v_owner
@@ -147,6 +155,9 @@ begin
   if not exists(select 1 from public.commercial_contract_packages where id=v_pkg and formalization='formal'
       and waived_by is null and waived_at is null and waiver_reason is null) then
     raise exception 'restauração não limpou os campos';
+  end if;
+  if public.altnix_assess_service_finance(v_led,0) is distinct from v_assess then
+    raise exception 'a restauração alterou a avaliação financeira/operacional do serviço';
   end if;
   if (select count(*) from public.commercial_contract_waiver_events where package_id=v_pkg)<>2 then
     raise exception 'histórico deve manter dispensa e restauração';

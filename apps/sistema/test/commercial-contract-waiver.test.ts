@@ -75,3 +75,16 @@ test("classificação do título de teste fica preparada, não aplicada e fora d
  assert.doesNotMatch(sql,/\b(delete from|truncate|drop )\b/i);
  assert.doesNotMatch(sql,/update public\.receivable_receipts|update public\.receivables\s+set\s+(status|original_amount)/i);
 });
+
+test("ficha do cliente no Jornal IR mostra a dispensa (não 'Em preparação') e tolera a migration ausente",()=>{
+ const ficha=read("../src/app/sistema/clientes/[id]/page.tsx");
+ assert.match(ficha,/formalization,waived_at/);
+ assert.match(ficha,/packagesWide\?\.error\?\.code==="42703"/);
+ assert.match(ficha,/pkg\.formalization === "waived"/);
+ assert.match(ficha,/Formalização dispensada/);
+ assert.match(ficha,/Pendente de revisão jurídica/);
+});
+test("renovação segue textual por serviço (sem motor automático): a dispensa não cria cron nem automação",()=>{
+ assert.doesNotMatch(migration,/cron\.|pg_cron|schedule|trigger_invoke|http_post/i);
+ assert.match(read("../src/lib/contracts/contractComposition.ts"),/Sem renovação automática; depende de novo ajuste entre as partes/);
+});

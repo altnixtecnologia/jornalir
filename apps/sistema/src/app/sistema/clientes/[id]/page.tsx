@@ -105,11 +105,20 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
     ? await supabase.from("client_digital_export_permissions").select("enabled")
       .eq("client_id", client.id).maybeSingle()
     : { data: null };
-  const {data:commercialPackages,error:commercialError} = canSeeCommercialContracts
+  // "formalization" vem da migration 20261130100000; sem ela (42703) tudo segue como "formal".
+  type CommercialPackageRow = {id:string;commercial_sale_id:string;status:string;document_mode:string;approved_at:string|null;formalization?:"formal"|"waived";waived_at?:string|null};
+  const packagesWide = canSeeCommercialContracts
+    ? await supabase.from("commercial_contract_packages")
+      .select("id,commercial_sale_id,status,document_mode,approved_at,formalization,waived_at")
+      .eq("client_id",client.id).order("created_at",{ascending:false})
+    : null;
+  const packagesResult = packagesWide?.error?.code==="42703"
     ? await supabase.from("commercial_contract_packages")
       .select("id,commercial_sale_id,status,document_mode,approved_at")
       .eq("client_id",client.id).order("created_at",{ascending:false})
-    : {data:[],error:null};
+    : packagesWide;
+  const commercialPackages=(packagesResult?.data??[]) as unknown as CommercialPackageRow[];
+  const commercialError=packagesResult?.error??null;
   const packageIds=(commercialPackages??[]).map(pkg=>pkg.id);
   const {data:commercialDocuments,error:documentsError}=packageIds.length
     ? await supabase.from("commercial_contract_documents")
@@ -322,7 +331,9 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
                     <strong>Venda comercial · {pkg.document_mode === "combined"
                       ? "Documento único" : "Documentos por serviço"}</strong>
                     <p className="helper-text">
-                      Situação: {pkg.status === "legal_approved"
+                      Situação: {pkg.formalization === "waived"
+                        ? `Formalização dispensada${pkg.waived_at ? " em " + new Date(pkg.waived_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""} (sem documento formal)`
+                        : pkg.status === "legal_approved"
                         ? "Conferência jurídica aprovada"
                         : pkg.status === "pending_legal_review"
                           ? "Pendente de revisão jurídica" : "Em preparação"}

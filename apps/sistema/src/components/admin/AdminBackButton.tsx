@@ -9,7 +9,11 @@ function dismissTopLayer(): boolean {
   const openDialogs = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]"));
   const openDialog = openDialogs[openDialogs.length - 1];
   if (openDialog) {
-    openDialog.close();
+    // Emula o Escape nativo: dispara "cancel" (cancelável) para a tela decidir (ex.: salvamento em andamento ou
+    // confirmação de descarte) e só fecha se ninguém impedir. close() direto pulava esses tratamentos.
+    const cancel = new Event("cancel", { cancelable: true });
+    openDialog.dispatchEvent(cancel);
+    if (!cancel.defaultPrevented && openDialog.open) openDialog.close();
     return true;
   }
 

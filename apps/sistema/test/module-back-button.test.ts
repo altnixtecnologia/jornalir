@@ -44,3 +44,17 @@ test("matéria com alterações não salvas mantém a confirmação ao usar o Vo
  assert.equal(ADMIN_BEFORE_BACK_EVENT,"admin:before-back");
  assert.match(read("../src/components/admin/AdminBackButton.tsx"),/dispatchEvent\(new CustomEvent\(ADMIN_BEFORE_BACK_EVENT/);
 });
+
+test("Voltar global respeita o 'cancel' dos diálogos (bloqueios e confirmações das telas)",()=>{
+ const back=read("../src/components/admin/AdminBackButton.tsx");
+ assert.match(back,/new Event\("cancel", \{ cancelable: true \}\)/);
+ assert.match(back,/openDialog\.dispatchEvent\(cancel\)/);
+ assert.match(back,/if \(!cancel\.defaultPrevented && openDialog\.open\) openDialog\.close\(\)/);
+ // não pode voltar a chamar close() direto, que pulava onCancel (ex.: salvamento em andamento no UsersManager)
+ assert.equal((back.match(/openDialog\.close\(\)/g)||[]).length,1);
+ const users=read("../src/features/usuarios/UsersManager.tsx");
+ assert.match(users,/onCancel=\{\(event\) => \{ if \(pending\) event\.preventDefault\(\)/);
+ // modal do editor de PDF trata Escape (com confirmação de captura não salva) e o Voltar o dispara com bubbles
+ assert.match(read("../src/features/editorial/PdfVisualCaptureModal.tsx"),/if \(hasPendingSave\) setCloseConfirm\(true\)/);
+ assert.match(back,/key: "Escape", code: "Escape", bubbles: true, cancelable: true/);
+});
