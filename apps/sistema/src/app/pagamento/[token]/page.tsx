@@ -5,6 +5,7 @@ import { PublicPaymentMethodPicker } from "../../../features/financeiro/PublicPa
 import { customerSafeCharge } from "../../../lib/integrations/altnixFinancePayment";
 import { loadPaymentMethods } from "../../../lib/integrations/financePaymentRuntime";
 import { PUBLIC_TOKEN_PATTERN } from "../../../lib/financeiro/cardPaymentUrls";
+import { STALE_CHARGE_MESSAGES, staleChargeState } from "../../../lib/financeiro/staleCharge";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -49,8 +50,8 @@ export default async function PublicPaymentPage(
   }
 
   const { data: receivable } = await admin
-    .from("receivables")
-    .select("internal_reference, description")
+    .from("receivables_with_balance")
+    .select("internal_reference, description, status, balance")
     .eq("id", data.receivable_id)
     .maybeSingle();
 
@@ -65,7 +66,11 @@ export default async function PublicPaymentPage(
   const isCard = safe.method === "credit_card";
   const expires = dateTime(data.expires_at);
   const pix = data.pix_copy_paste ?? "";
-  const active = safe.state === "pending" || safe.state === "rejected";
+  // Cobrança pendente gerada antes de recebimentos parciais: não oferecer valor maior que o saldo nem título já quitado.
+  const stale = safe.state === "pending" && receivable
+    ? staleChargeState({ chargeAmount: Number(data.amount), receivableStatus: String(receivable.status), balance: Number(receivable.balance) })
+    : "ok";
+  const active = (safe.state === "pending" || safe.state === "rejected") && stale === "ok";
 
   // Forma alternativa só quando habilitada na configuração central e na chave de ativação (uma leitura).
   const switchEnabled = process.env.VERCEL_ENV === "production" && process.env.JORNALIR_PUBLIC_METHOD_SWITCH_ENABLED === "true";
@@ -108,6 +113,8 @@ export default async function PublicPaymentPage(
           <div style={box("#fff0f0", "#9b1c1c")}>Esta cobrança foi cancelada.</div>
         ) : safe.state === "expired" ? (
           <div style={box("#f4f4f4", "#555")}>Esta cobrança expirou. Fale com o Informativo Regional para receber uma nova.</div>
+        ) : stale !== "ok" ? (
+          <div style={box("#fff8e6", "#7a5200")} role="status">{STALE_CHARGE_MESSAGES[stale].customer}</div>
         ) : safe.state === "reconciling" ? (
           <div style={box("#fff8e6", "#7a5200")} role="status">Estamos confirmando esta cobrança. Volte em instantes.</div>
         ) : active ? (

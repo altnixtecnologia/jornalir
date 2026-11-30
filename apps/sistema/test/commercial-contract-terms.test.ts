@@ -14,11 +14,12 @@ const dir = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string): string => readFileSync(resolve(dir, rel), "utf8").replace(/\r\n/g, "\n");
 const MIGRATION = read("../../../supabase/migrations/20261201100000_commercial_contract_terms.sql");
 const TEMPLATES = read("../../../supabase/migrations/20261130110000_commercial_contract_templates_v2.sql");
+const TOLERANCE_MIGRATION = read("../../../supabase/migrations/20261202110000_finance_notifications_tolerance_partial_reminders.sql");
 
-test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 10 dias, aviso 30 dias, material 48 h, foro, sem renovação automática", () => {
+test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 3 dias (30/11/2026), aviso 30 dias, material 48 h, foro, sem renovação automática", () => {
   assert.equal(OWNER_DEFAULT_TERMS.lateFeePercent, 0);
   assert.equal(OWNER_DEFAULT_TERMS.monthlyInterestPercent, 0);
-  assert.equal(OWNER_DEFAULT_TERMS.suspensionGraceDays, 10);
+  assert.equal(OWNER_DEFAULT_TERMS.suspensionGraceDays, 3);
   assert.equal(OWNER_DEFAULT_TERMS.cancellationNoticeDays, 30);
   assert.equal(OWNER_DEFAULT_TERMS.materialLeadHours, 48);
   assert.equal(OWNER_DEFAULT_TERMS.jurisdiction, "Santa Rosa do Sul – SC");
@@ -28,13 +29,17 @@ test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 10 
   // a migration traz exatamente os mesmos padrões
   assert.match(MIGRATION, /late_fee_percent numeric\(5,2\) not null default 0/);
   assert.match(MIGRATION, /monthly_interest_percent numeric\(5,2\) not null default 0/);
+  // A migration histórica pendente (01/12) não é alterada; a nova (20261202110000) muda o padrão para 3 sem tocar em
+  // linha já alterada por administrador nem em condições acordadas.
   assert.match(MIGRATION, /suspension_grace_days integer not null default 10/);
+  assert.match(TOLERANCE_MIGRATION, /alter column suspension_grace_days set default 3/);
+  assert.match(TOLERANCE_MIGRATION, /set suspension_grace_days = 3\n where singleton and suspension_grace_days = 10 and updated_by is null/);
   assert.match(MIGRATION, /cancellation_notice_days integer not null default 30/);
   assert.match(MIGRATION, /material_lead_hours integer not null default 48/);
   assert.match(MIGRATION, /default 'Santa Rosa do Sul – SC'/);
   assert.match(MIGRATION, /auto_renewal boolean not null default false/);
   const fromDb = termsFromRow({
-    late_fee_percent: "0.00", monthly_interest_percent: "0.00", suspension_grace_days: 10, cancellation_notice_days: 30, material_lead_hours: 48,
+    late_fee_percent: "0.00", monthly_interest_percent: "0.00", suspension_grace_days: 3, cancellation_notice_days: 30, material_lead_hours: 48,
     jurisdiction: "Santa Rosa do Sul – SC", auto_renewal: false,
     unavailability_compensation: OWNER_DEFAULT_TERMS.unavailabilityCompensation, partial_cancellation_rule: OWNER_DEFAULT_TERMS.partialCancellationRule,
   });
@@ -70,7 +75,7 @@ test("renovação automática desativada por padrão; ativada usa o aviso de can
 test("variáveis das condições vêm do snapshot; sem condições nada é presumido; locação traz caução e diária da contratação", () => {
   assert.deepEqual(contractTermVariables(null), {});
   const v = contractTermVariables(OWNER_DEFAULT_TERMS);
-  assert.equal(v.tolerancia_inadimplencia_dias, "10");
+  assert.equal(v.tolerancia_inadimplencia_dias, "3");
   assert.equal(v.prazo_cancelamento_dias, "30");
   assert.equal(v.prazo_material_horas, "48");
   assert.equal(v.comarca_foro, "Santa Rosa do Sul – SC");

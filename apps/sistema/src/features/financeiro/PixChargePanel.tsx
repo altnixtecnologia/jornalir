@@ -16,6 +16,7 @@ import {
   sendPaymentConfirmationAction,
 } from "../../app/sistema/financeiro/contas-a-receber/actions";
 import { notify } from "../../lib/feedback/notify";
+import { STALE_CHARGE_MESSAGES, staleChargeState } from "../../lib/financeiro/staleCharge";
 
 function formatAmount(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -79,6 +80,10 @@ export function PixChargePanel({
 
   const pendingCharge = charges.find((c) => c.status === "pending") ?? null;
   const awaitingAsaasReconciliation = Boolean(pendingCharge?.provider === "asaas" && !pendingCharge.providerChargeId);
+  // Recebimentos parciais (dinheiro/Pix direto) depois da geração deixam o Pix pendente maior que o saldo.
+  const staleState = pendingCharge
+    ? staleChargeState({ chargeAmount: pendingCharge.amount, receivableStatus: receivableBalance > 0 ? "open" : "paid", balance: receivableBalance })
+    : "ok";
 
   async function copyPixPayload(payload: string): Promise<void> {
     if (!payload) {
@@ -238,6 +243,11 @@ export function PixChargePanel({
             · {formatAmount(pendingCharge.amount)}
             {pendingCharge.expiresAt ? ` · expira em ${formatDateTime(pendingCharge.expiresAt)}` : ""}
           </div>
+          {staleState !== "ok" ? (
+            <p role="alert" className="form-error" style={{ gridColumn: "1 / -1" }}>
+              {STALE_CHARGE_MESSAGES[staleState].operator} Saldo atual: {formatAmount(Math.max(receivableBalance, 0))}.
+            </p>
+          ) : null}
           {awaitingAsaasReconciliation ? (
             <div style={{ gridColumn: "1 / -1" }}>
               <p role="alert" className="form-error">

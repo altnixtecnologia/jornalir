@@ -2,8 +2,10 @@ import "server-only";
 
 import { createSupabaseAdminClient } from "../supabase/admin";
 import {
-  buildFinanceTelegramMessage, deliverFinanceTelegram, financeTelegramLink, readFinanceTelegramConfig,
+  buildFinanceTelegramMessage, buildPartialBalanceDigest, deliverFinanceTelegram, financeTelegramLink, partialRemindersEnabled,
+  PARTIAL_REMINDER_INTERVAL_DAYS, readFinanceTelegramConfig,
   type FinanceTelegramConfig, type FinanceTelegramEvent, type FinanceTelegramFacts, type FinanceTelegramOutcome, type FinanceTelegramStore,
+  type PartialBalanceFact,
 } from "./financeTelegram";
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
@@ -74,6 +76,42 @@ export async function notifyFinancePaymentConfirmed(admin: Admin, input: {
     });
   } catch {
     return "failed";
+  }
+}
+
+export interface PartialReminderCycleResult { status: "disabled" | "ok" | "error"; claimed?: number; telegram?: FinanceTelegramOutcome }
+
+/**
+ * Lembretes internos de saldo parcial vencido (a cada 15 dias desde o último recebimento ou o vencimento, o que for
+ * posterior). Executado DENTRO da rotina diária existente (sem novo cron). A reserva no banco é atômica e já grava UM
+ * aviso agrupado no sininho; o Telegram financeiro (se ligado) recebe UMA mensagem agrupada. Nunca envia WhatsApp ao
+ * cliente. Desligado por padrão (FINANCE_PARTIAL_REMINDERS_ENABLED) e nunca altera o resultado financeiro.
+ */
+export async function runPartialBalanceReminderCycle(admin: Admin, now: Date, env: Record<string, string | undefined> = process.env): Promise<PartialReminderCycleResult> {
+  if (!partialRemindersEnabled(env)) return { status: "disabled" };
+  try {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(now);
+    const { data, error } = await admin.rpc("finance_partial_balance_reminders_claim", {
+      p_today: today, p_interval: PARTIAL_REMINDER_INTERVAL_DAYS, p_limit: 100,
+    });
+    if (error) return { status: "error" };
+    const rows = ((data ?? []) as Array<{ receivable_id: string; client_name: string; reference: string; original_amount: number | string;
+      received_total: number | string; balance: number | string; due_date: string; last_receipt_date: string }>)
+      .map((row): PartialBalanceFact => ({
+        receivableId: row.receivable_id, clientName: row.client_name, reference: row.reference,
+        originalAmount: Number(row.original_amount), receivedTotal: Number(row.received_total), balance: Number(row.balance),
+        dueDate: row.due_date, lastReceiptDate: row.last_receipt_date,
+      }));
+    if (!rows.length) return { status: "ok", claimed: 0 };
+    const config = readFinanceTelegramConfig(env);
+    const telegram = await deliverFinanceTelegram({
+      config, store: financeTelegramStore(admin), event: "partial_balance_reminder",
+      eventKey: "partial_digest:" + today + ":" + rows.map((row) => row.receivableId).sort().join(",").slice(0, 150),
+      entityType: "reminder_digest", entityId: rows[0].receivableId, text: buildPartialBalanceDigest(rows),
+    });
+    return { status: "ok", claimed: rows.length, telegram };
+  } catch {
+    return { status: "error" };
   }
 }
 

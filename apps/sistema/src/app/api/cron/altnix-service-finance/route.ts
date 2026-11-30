@@ -6,7 +6,7 @@ import { runDailyServiceFinance } from "../../../../lib/integrations/altnixServi
 import { readNotificationConfig } from "../../../../lib/notifications/whatsappTemplates";
 import { runCustomerNotificationCycle } from "../../../../lib/notifications/notificationDispatcher";
 import { whatsappSender } from "../../../../lib/notifications/providerSender";
-import { runFinanceTelegramCycle } from "../../../../lib/notifications/financeTelegramRuntime";
+import { runFinanceTelegramCycle, runPartialBalanceReminderCycle } from "../../../../lib/notifications/financeTelegramRuntime";
 import { isWhatsappCloudConfigured } from "../../../../lib/financeiro/whatsappCloudProvider";
 
 export const runtime="nodejs";
@@ -41,5 +41,10 @@ export async function GET(request:Request):Promise<NextResponse>{
  let telegram:unknown;
  try{telegram=await runFinanceTelegramCycle(createSupabaseAdminClient(),new Date());}
  catch{telegram={status:"error"};}
- return NextResponse.json({...result,...(notifications?{notifications}:{}),telegram},{status:result.status==="review"?503:200,headers});
+ // Lembretes internos de saldo parcial vencido (sininho agrupado + Telegram): mesma rotina, desligado por padrão
+ // (FINANCE_PARTIAL_REMINDERS_ENABLED). Nunca envia WhatsApp ao cliente nem altera o resultado financeiro.
+ let partialReminders:unknown;
+ try{partialReminders=await runPartialBalanceReminderCycle(createSupabaseAdminClient(),new Date());}
+ catch{partialReminders={status:"error"};}
+ return NextResponse.json({...result,...(notifications?{notifications}:{}),telegram,partialReminders},{status:result.status==="review"?503:200,headers});
 }

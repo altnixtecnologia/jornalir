@@ -24,11 +24,16 @@ function formatDate(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("pt-BR");
 }
 
+/** Frase obrigatória em TODA mensagem de atraso (decisão do proprietário, 30/11/2026). */
+export const LATE_PAYMENT_DISCLAIMER = "Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem.";
+
 export interface BuildBillingMessageInput {
   clientFirstName: string;
   receivable: Pick<Receivable, "sourceType" | "description" | "dueDate">;
   amount: number;
   pixCopyPaste?: string;
+  /** Data civil de hoje (AAAA-MM-DD, Brasília). Com vencimento anterior, a mensagem é de atraso e leva a frase obrigatória. */
+  today?: string;
 }
 
 /**
@@ -46,6 +51,7 @@ export function buildBillingMessage(input: BuildBillingMessageInput): string {
   ];
   if (input.receivable.description) lines.push("", input.receivable.description);
   if (input.pixCopyPaste) lines.push("", "Pix Copia e Cola:", input.pixCopyPaste);
+  if (input.today && input.receivable.dueDate.slice(0, 10) < input.today) lines.push("", LATE_PAYMENT_DISCLAIMER);
   return lines.join("\n");
 }
 

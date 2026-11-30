@@ -42,15 +42,16 @@ export interface ContractTerms {
  * por esta política (sem efeito retroativo).
  */
 export const TERMS_POLICY = { maxLateFeePercent: 2, maxMonthlyInterestPercent: 1 } as const;
-/** Mensagem única: a renovação automática exige regra de reajuste, que ainda não existe na contratação. */
+/** Renovação automática segue bloqueada (padrão: desativada). Liberá-la é decisão pendente do proprietário. */
 export const AUTO_RENEWAL_BLOCKED_MESSAGE =
-  "Renovação automática indisponível: exige regra de reajuste (índice e periodicidade) ainda não definida pelo proprietário. Mantenha desativada.";
+  "Renovação automática indisponível nesta versão: permanece desativada até decisão do proprietário. Qualquer reajuste depende de acordo escrito.";
 
 /** Valores definidos pelo proprietário (30/11/2026). Mesmo conteúdo da migration; usado quando a tabela ainda não existe. */
 export const OWNER_DEFAULT_TERMS: ContractTerms = {
   lateFeePercent: 0,
   monthlyInterestPercent: 0,
-  suspensionGraceDays: 10,
+  // 30/11/2026: tolerância padrão de 3 dias corridos (suspensão automática no 4º dia, só onde ela se aplica).
+  suspensionGraceDays: 3,
   cancellationNoticeDays: 30,
   materialLeadHours: 48,
   jurisdiction: "Santa Rosa do Sul – SC",

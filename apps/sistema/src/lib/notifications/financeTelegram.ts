@@ -3,7 +3,7 @@
 // confirmados) e pela rotina diária já existente (vencimentos, suspensão e restabelecimento).
 // Mensagens são puras: só usam fatos recebidos; nada é presumido (competência ausente é dita como ausente).
 
-export const FINANCE_TELEGRAM_EVENTS = ["overdue", "payment_partial", "payment_paid", "service_suspended", "service_restored"] as const;
+export const FINANCE_TELEGRAM_EVENTS = ["overdue", "payment_partial", "payment_paid", "service_suspended", "service_restored", "partial_balance_reminder"] as const;
 export type FinanceTelegramEvent = (typeof FINANCE_TELEGRAM_EVENTS)[number];
 
 export const FINANCE_TELEGRAM_BASE_URL = "https://controle.altnix.com.br";
@@ -54,6 +54,7 @@ const TITLES: Record<FinanceTelegramEvent, string> = {
   payment_paid: "Pagamento integralmente confirmado",
   service_suspended: "Serviço suspenso por inadimplência",
   service_restored: "Serviço restabelecido após regularização",
+  partial_balance_reminder: "Saldo parcial vencido sem quitação",
 };
 
 export function buildFinanceTelegramMessage(event: FinanceTelegramEvent, f: FinanceTelegramFacts): string {
@@ -69,6 +70,33 @@ export function buildFinanceTelegramMessage(event: FinanceTelegramEvent, f: Fina
   if (event === "payment_partial") lines.push("Saldo restante: " + (f.remaining !== null ? brl(f.remaining) : "não informado"));
   if ((event === "service_suspended" || event === "service_restored") && f.effectiveAt) lines.push("Efetivado em: " + dateTimeBr(f.effectiveAt));
   lines.push("", "Registro: " + f.link);
+  return lines.join("\n");
+}
+
+// --- Lembretes internos de saldo parcial vencido (a cada 15 dias; nunca geram WhatsApp ao cliente) ---------------------
+export const PARTIAL_REMINDER_INTERVAL_DAYS = 15;
+
+/** Chave própria (desligada por padrão). Sem ela, nem o sininho nem o Telegram recebem os lembretes. */
+export function partialRemindersEnabled(env: Record<string, string | undefined>): boolean {
+  return env.FINANCE_PARTIAL_REMINDERS_ENABLED === "true";
+}
+
+export interface PartialBalanceFact {
+  receivableId: string; clientName: string; reference: string; originalAmount: number; receivedTotal: number;
+  balance: number; dueDate: string; lastReceiptDate: string;
+}
+
+/** Uma única mensagem agrupada por ciclo (evita excesso de mensagens com vários clientes). */
+export function buildPartialBalanceDigest(rows: PartialBalanceFact[]): string {
+  const lines: string[] = ["IR Controle · Financeiro", rows.length === 1 ? "Saldo parcial vencido sem quitação" : rows.length + " cobranças com saldo parcial vencido", ""];
+  rows.forEach((row, index) => {
+    if (index > 0) lines.push("");
+    lines.push("Cliente: " + row.clientName, "Referência: " + row.reference,
+      "Valor original: " + brl(row.originalAmount), "Total recebido: " + brl(row.receivedTotal), "Saldo devedor: " + brl(row.balance),
+      "Vencimento: " + dateBr(row.dueDate) + " · último recebimento: " + dateBr(row.lastReceiptDate),
+      "Cobrança: " + financeTelegramLink("receivable", row.receivableId));
+  });
+  lines.push("", "Lembrete interno a cada " + PARTIAL_REMINDER_INTERVAL_DAYS + " dias enquanto houver saldo vencido; nenhuma mensagem foi enviada ao cliente.");
   return lines.join("\n");
 }
 

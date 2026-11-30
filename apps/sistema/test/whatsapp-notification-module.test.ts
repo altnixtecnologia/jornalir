@@ -34,10 +34,10 @@ test("templates: definição coerente, nomes propostos únicos e parâmetros bat
   }
   if(!d.existingApproved)names.add(d.proposedName);
  }
- assert.equal(names.size,6,"seis nomes novos distintos (recibo é compartilhado por automático e manual)");
+ assert.equal(names.size,7,"sete nomes novos distintos (recibo é compartilhado por automático e manual; aviso de suspensão incluído)");
  assert.equal(TEMPLATE_DEFINITIONS.manual_billing.existingApproved,true);
  assert.equal(TEMPLATE_DEFINITIONS.manual_confirmation.existingApproved,true);
- for(const e of ["new_obligation","due_soon","overdue","receipt_available","service_suspended","service_restored"] as const)assert.equal(TEMPLATE_DEFINITIONS[e].existingApproved,false,"propostas não aprovadas: "+e);
+ for(const e of ["new_obligation","due_soon","overdue","suspension_notice","receipt_available","service_suspended","service_restored"] as const)assert.equal(TEMPLATE_DEFINITIONS[e].existingApproved,false,"propostas não aprovadas: "+e);
 });
 
 test("template ausente = evento desligado (sem texto livre); reaproveita só os aprovados existentes",()=>{
@@ -64,7 +64,7 @@ test("despacho automático: só liga com produção, chave mestra, classificaç�
 test("agenda configurável com limites; sem lembrete recorrente por ciclo",()=>{
  const c=readNotificationConfig({...ALL_ENV,WHATSAPP_DUE_SOON_DAYS:"5",WHATSAPP_OVERDUE_REMINDER_DAYS:"1, 7, 15, 30, 7"});
  assert.equal(c.dueSoonDays,5);assert.deepEqual(c.overdueOffsets,[1,7,15],"no máximo três marcos, sem repetição");
- assert.equal(readNotificationConfig({...ALL_ENV,WHATSAPP_DUE_SOON_DAYS:"99"}).dueSoonDays,3);
+ assert.equal(readNotificationConfig({...ALL_ENV,WHATSAPP_DUE_SOON_DAYS:"99"}).dueSoonDays,2,"padrão: dois dias antes do vencimento (30/11/2026)");
  assert.deepEqual(readNotificationConfig({...ALL_ENV,WHATSAPP_OVERDUE_REMINDER_DAYS:"0,abc,-3"}).overdueOffsets,[1]);
  // O marco de atraso é um DIA exato (due_date = hoje - dias) e a ocorrência identifica o marco: nunca todo ciclo.
  assert.match(sql,/e\.due_date = p_today - o\.off/);assert.match(sql,/'overdue:' \|\| o\.off/);
@@ -111,7 +111,7 @@ function memoryDatabase(now:()=>number,candidates:()=>unknown[]){
  const rows:Row[]=[];const log:string[]=[];
  const rpc:Rpc=async(name,args)=>{
   log.push(name);
-  if(name==="customer_notification_finance_candidates"){
+  if(name==="customer_notification_finance_candidates_v2"){
    // como no SQL: candidatos já registrados não voltam
    return {data:candidates().filter((c:any)=>!rows.some(r=>r.event_type===c.event_type&&r.entity_id===c.entity_id&&r.occurrence===c.occurrence&&r.client_id===c.client_id)),error:null};
   }
@@ -170,7 +170,7 @@ test("ciclo: uma consulta em lote, envio com template aprovado, e a mesma ocorr�
  const first=await runCustomerNotificationCycle({rpc:db.rpc,send:okSender(calls),config:cfg,now:new Date("2026-12-07T12:00:00Z"),providerConfigured:true,clock:()=>clock});
  assert.equal(first.status,"ok");assert.equal(first.enqueued,1);assert.equal(first.counts.accepted,1);
  assert.deepEqual(calls,["lembrete_vencimento_ir:5548991112222"]);
- assert.equal(db.log.filter(n=>n==="customer_notification_finance_candidates").length,1,"uma consulta em lote por ciclo");
+ assert.equal(db.log.filter(n=>n==="customer_notification_finance_candidates_v2").length,1,"uma consulta em lote por ciclo");
  assert.equal(db.rows[0].status,"accepted");assert.ok(db.rows[0].provider_message_id);
  // Segundo ciclo (mesmo dia ou seguinte): o evento já está registrado — nada novo, nenhuma chamada.
  clock+=3_600_000;

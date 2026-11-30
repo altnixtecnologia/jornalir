@@ -18,6 +18,7 @@ import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { isLocalPreviewEnabled, LOCAL_PREVIEW_PROFILE } from "../../../../lib/auth/localPreview";
 import { buildBillingMessage, resolveClientWhatsappRecipient, WHATSAPP_RECIPIENT_MESSAGES } from "@ir/core";
 import { evaluateBillingSend } from "../../../../lib/notifications/billingSendGuard";
+import { STALE_CHARGE_MESSAGES, staleChargeState } from "../../../../lib/financeiro/staleCharge";
 import { listReportExcludedReceivableIds } from "../../../../providers/supabase/receivableReportExclusion.supabase";
 import { parseAmount, validateReceivablePayload, type ReceivableFormPayload } from "../../../../features/financeiro/receivableFormTypes";
 import { createBillingMessageLogRepositorySupabase } from "../../../../providers/supabase/billingMessageLogRepository.supabase";
@@ -727,6 +728,11 @@ export async function buildBillingMessagePreviewAction(
       return { error: "Título cancelado ou já quitado: não há cobrança a enviar." };
     if (pendingCharge?.expiresAt && Date.parse(pendingCharge.expiresAt) < Date.now())
       return { error: "O Pix desta cobrança expirou. Gere um novo Pix antes de enviar ao cliente." };
+    // Pix anterior a recebimentos parciais: nunca oferecer link com valor maior que o saldo atual.
+    if (pendingCharge) {
+      const stale = staleChargeState({ chargeAmount: pendingCharge.amount, receivableStatus: receivable.status, balance: receivable.balance });
+      if (stale !== "ok") return { error: STALE_CHARGE_MESSAGES[stale].operator };
+    }
     const paymentUrl = pendingCharge?.publicToken
       ? `https://controle.altnix.com.br/pagamento/${pendingCharge.publicToken}`
       : undefined;
@@ -734,6 +740,7 @@ export async function buildBillingMessagePreviewAction(
       clientFirstName: (clientRecord.fullName ?? clientRecord.companyName ?? "Cliente").split(" ")[0],
       receivable: { sourceType: receivable.sourceType, description: receivable.description, dueDate: receivable.dueDate },
       amount: pendingCharge?.amount ?? receivable.balance,
+      today: todayInSaoPauloISO(),
     });
     const message = paymentUrl
       ? `${baseMessage}\n\nQR Code e Pix Copia e Cola:\n${paymentUrl}`

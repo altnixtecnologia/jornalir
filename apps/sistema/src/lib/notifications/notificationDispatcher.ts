@@ -59,6 +59,8 @@ export function planDispatchRows(candidates: Array<FinanceCandidate | ServiceCan
     const paramContext = {
       name: candidate.client_name, reference: finance.reference ?? undefined, amount: Number(finance.amount ?? 0),
       dueDate: finance.due_date ?? undefined, portalUrl: config.portalUrl,
+      // Aviso da véspera: event_date = data prevista da suspensão (dia seguinte ao fim da tolerância).
+      suspensionDate: event === "suspension_notice" ? finance.event_date ?? undefined : undefined,
     };
     // Modelo já aprovado reutilizado (ex.: fatura_disponivel para nova obrigação) tem contagem/ordem próprias.
     const reuse = reuseProfileFor(event, template);
@@ -122,12 +124,16 @@ export async function runCustomerNotificationCycle(input: {
   if (!config.enabled || !input.providerConfigured || !config.since) return result("disabled");
 
   const rows: DispatchRow[] = [];
-  const financeEnabled = (["new_obligation", "due_soon", "overdue", "receipt_available"] as const).some((e) => config.templates[e]);
+  const financeEnabled = (["new_obligation", "due_soon", "overdue", "suspension_notice", "receipt_available"] as const).some((e) => config.templates[e]);
   if (financeEnabled) {
-    const { data, error } = await rpc("customer_notification_finance_candidates", {
+    // v2 (migration 20261202110000): véspera da suspensão automática, assinaturas (lembrete e 1º aviso de atraso por
+    // ocorrência) e atraso genérico fora dos serviços com suspensão automática. Sem template, o evento nem é planejado.
+    const { data, error } = await rpc("customer_notification_finance_candidates_v2", {
       p_since: config.since, p_today: saoPauloDate(now),
       p_due_soon_days: config.templates.due_soon ? config.dueSoonDays : 0,
       p_overdue_offsets: config.templates.overdue ? config.overdueOffsets : [],
+      p_include_subscriptions: config.subscriptionsEnabled,
+      p_subscription_overdue_after: config.templates.overdue && config.subscriptionsEnabled ? config.subscriptionOverdueAfterDays : 0,
       p_limit: 500,
     });
     if (error) return result("error", { reason: "candidatos_financeiros_indisponiveis" });

@@ -32,9 +32,9 @@ begin
   if v_pkg is null then raise exception 'rascunho da contratação não foi criado'; end if;
   select id into v_led from public.commercial_contract_services where package_id=v_pkg and service_channel='led_panel';
 
-  -- 1) padrões: linha única com os valores do proprietário
+  -- 1) padrões: linha única com os valores do proprietário (tolerância 3 dias desde a migration 20261202110000)
   select count(*) into v_n from public.commercial_contract_default_terms
-   where late_fee_percent=0 and monthly_interest_percent=0 and suspension_grace_days=10 and cancellation_notice_days=30
+   where late_fee_percent=0 and monthly_interest_percent=0 and suspension_grace_days=3 and cancellation_notice_days=30
      and material_lead_hours=48 and jurisdiction='Santa Rosa do Sul – SC' and auto_renewal=false;
   if v_n<>1 then raise exception 'padrões do proprietário não foram criados corretamente'; end if;
 

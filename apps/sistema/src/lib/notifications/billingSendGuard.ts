@@ -9,6 +9,8 @@
  *  - reenvio idêntico em poucos minutos é recusado (duplo clique/corrida); falha anterior
  *    não bloqueia a nova tentativa manual.
  */
+import { STALE_CHARGE_MESSAGES, staleChargeState } from "../financeiro/staleCharge";
+
 export const DUPLICATE_SEND_WINDOW_MS = 5 * 60 * 1000;
 export type BillingSendKind = "billing" | "confirmation";
 
@@ -52,5 +54,8 @@ export function evaluateBillingSend(input: BillingSendInput): BillingSendDecisio
   if (!pending?.publicToken) return { ok: false, error: "Gere uma cobrança Pix antes de enviar ao cliente." };
   if (pending.expiresAt && Date.parse(pending.expiresAt) < now)
     return { ok: false, error: "O Pix desta cobrança expirou. Gere um novo Pix antes de enviar ao cliente." };
+  // Pix gerado antes de recebimentos parciais (dinheiro/Pix direto) não pode sair com valor maior que o saldo atual.
+  const stale = staleChargeState({ chargeAmount: pending.amount, receivableStatus: receivable.status, balance: receivable.balance });
+  if (stale !== "ok") return { ok: false, error: STALE_CHARGE_MESSAGES[stale].operator };
   return { ok: true, charge: pending };
 }

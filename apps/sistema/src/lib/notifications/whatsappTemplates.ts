@@ -10,9 +10,12 @@
  *  - o despacho automático só liga com produção + chave mestra + classificação dos títulos de teste
  *    concluída + data de início (eventos anteriores à data nunca disparam).
  */
-export type AutomaticEvent = "new_obligation" | "due_soon" | "overdue" | "receipt_available" | "service_suspended" | "service_restored";
+export type AutomaticEvent = "new_obligation" | "due_soon" | "overdue" | "suspension_notice" | "receipt_available" | "service_suspended" | "service_restored";
 export type ManualEvent = "manual_billing" | "manual_confirmation" | "manual_receipt";
 export type NotificationEvent = AutomaticEvent | ManualEvent;
+
+/** Frase obrigatória em TODA mensagem de atraso (decisão do proprietário, 30/11/2026). */
+export const LATE_PAYMENT_DISCLAIMER = "Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem.";
 
 export type TemplateDefinition = {
   event: NotificationEvent;
@@ -42,9 +45,15 @@ export const TEMPLATE_DEFINITIONS: Record<NotificationEvent, TemplateDefinition>
   },
   overdue: {
     event: "overdue", envVar: "WHATSAPP_TEMPLATE_OVERDUE", proposedName: "cobranca_em_atraso_ir", existingApproved: false,
-    body: "Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Se já pagou, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente. Jornal Informativo Regional.",
+    body: "Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente ou fale com o Jornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "vencimento (dd/mm/aaaa)"],
-    purpose: "Pagamento em atraso (dias de atraso configuráveis, uma vez por marco).",
+    purpose: "Pagamento em atraso. Publicidade sem suspensão automática: dias configuráveis, uma vez por marco. Assinatura: só o 1º aviso de cada ocorrência de inadimplência (cobranças adicionais são manuais).",
+  },
+  suspension_notice: {
+    event: "suspension_notice", envVar: "WHATSAPP_TEMPLATE_SUSPENSION_NOTICE", proposedName: "aviso_suspensao_ir", existingApproved: false,
+    body: "Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Se não houver regularização, a exibição da sua campanha nas telas do Informativo Regional será suspensa em {{5}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente. Jornal Informativo Regional.",
+    parameters: ["nome do cliente", "referência da cobrança", "valor em aberto", "vencimento (dd/mm/aaaa)", "data prevista da suspensão (dd/mm/aaaa)"],
+    purpose: "Véspera da suspensão automática (serviços sujeitos a ela, como painel LED): vencimento + tolerância acordada; uma única vez e só se o débito continuar vencido.",
   },
   receipt_available: {
     event: "receipt_available", envVar: "WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE", proposedName: "recibo_disponivel_ir", existingApproved: false,
@@ -101,6 +110,10 @@ export type NotificationConfig = {
   since: string | null;
   dueSoonDays: number;
   overdueOffsets: number[];
+  /** Assinaturas do jornal: lembrete de vencimento e 1º aviso de atraso por ocorrência (chave própria, desligada por padrão). */
+  subscriptionsEnabled: boolean;
+  /** Dias após o vencimento para o 1º aviso de atraso da assinatura. */
+  subscriptionOverdueAfterDays: number;
   templates: Record<AutomaticEvent, string | null>;
   portalUrl: string;
   batchLimit: number;
@@ -108,7 +121,7 @@ export type NotificationConfig = {
   budgetMs: number;
 };
 
-const AUTOMATIC_EVENTS: AutomaticEvent[] = ["new_obligation", "due_soon", "overdue", "receipt_available", "service_suspended", "service_restored"];
+const AUTOMATIC_EVENTS: AutomaticEvent[] = ["new_obligation", "due_soon", "overdue", "suspension_notice", "receipt_available", "service_suspended", "service_restored"];
 
 function boundedInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   const value = Number(raw);
@@ -131,8 +144,11 @@ export function readNotificationConfig(env: Record<string, string | undefined>):
       && env.JORNALIR_NOTIFICATION_TEST_CLASSIFICATION_DONE === "true"
       && since !== null && Object.values(templates).some(Boolean),
     since,
-    dueSoonDays: boundedInt(env.WHATSAPP_DUE_SOON_DAYS, 3, 1, 15),
+    // 30/11/2026: lembrete dois dias antes do vencimento (ajustável por ambiente).
+    dueSoonDays: boundedInt(env.WHATSAPP_DUE_SOON_DAYS, 2, 1, 15),
     overdueOffsets: offsets.length ? offsets : [1],
+    subscriptionsEnabled: env.WHATSAPP_SUBSCRIPTION_NOTIFICATIONS_ENABLED === "true",
+    subscriptionOverdueAfterDays: boundedInt(env.WHATSAPP_SUBSCRIPTION_OVERDUE_DAYS, 1, 1, 30),
     templates,
     portalUrl: (env.WHATSAPP_PORTAL_URL ?? "https://cliente.altnix.com.br").trim().replace(/\/$/, ""),
     batchLimit: boundedInt(env.WHATSAPP_NOTIFICATION_BATCH_LIMIT, 25, 1, 100),
@@ -152,7 +168,7 @@ export const brDate = (iso: string) => iso.slice(0, 10).split("-").reverse().joi
 export const firstName = (name: string) => (name.trim().split(/\s+/)[0] || "Cliente");
 
 export type ParamContext = {
-  name: string; reference?: string; amount?: number; dueDate?: string;
+  name: string; reference?: string; amount?: number; dueDate?: string; suspensionDate?: string;
   portalUrl?: string; paymentUrl?: string; methodLabel?: string; transactionId?: string;
 };
 
@@ -165,6 +181,8 @@ export function buildTemplateParams(event: NotificationEvent, ctx: ParamContext)
     case "due_soon":
     case "overdue":
       return [name, s(ctx.reference), brl(ctx.amount ?? 0), ctx.dueDate ? brDate(ctx.dueDate) : "-"];
+    case "suspension_notice":
+      return [name, s(ctx.reference), brl(ctx.amount ?? 0), ctx.dueDate ? brDate(ctx.dueDate) : "-", ctx.suspensionDate ? brDate(ctx.suspensionDate) : "-"];
     case "receipt_available":
     case "manual_receipt":
       return [name, s(ctx.reference), brl(ctx.amount ?? 0), s(ctx.portalUrl, 120)];
