@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { GET as runPushCron } from "../push/route";
 import { GET as runNativePushCron } from "../native-push/route";
+import { flushSiteRequestTelegram, readSiteRequestTelegramConfig, type SiteRequestRow } from "../../../../lib/notifications/siteRequestTelegram";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -123,6 +124,31 @@ async function sendTelegramReminders(request: NextRequest): Promise<NextResponse
   return NextResponse.json({ sent, failed });
 }
 
+async function sendSiteRequestNotices(): Promise<Record<string, unknown>> {
+  const config = readSiteRequestTelegramConfig(process.env);
+  if (!config.enabled) return { status: "disabled" };
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) return { status: "error" };
+  const supabase = createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
+  });
+  return await flushSiteRequestTelegram(config, {
+    async claim(limit) {
+      const { data, error } = await supabase.rpc("claim_site_request_telegram", { p_limit: limit });
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SiteRequestRow[];
+    },
+    async finish(requestId, status, providerId, error) {
+      const { error: finishError } = await supabase.rpc("finish_site_request_telegram", {
+        p_request_id: requestId, p_status: status, p_provider_id: providerId, p_error: error,
+      });
+      if (finishError) throw new Error(finishError.message);
+    },
+  });
+}
+
 // Uma única chamada do pg_cron executa os dois processadores isoladamente.
 // Mesmo uma falha na configuração/consulta do Telegram não interrompe o push,
 // e uma falha no push não impede o lembrete Telegram de ser processado.
@@ -136,6 +162,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     runPushCron(request),
     runNativePushCron(request),
   ]);
+
+  // Avisos de solicitações do portal ao mesmo grupo (desligado por padrão; sem novo cron).
+  let siteRequests: Record<string, unknown>;
+  try { siteRequests = await sendSiteRequestNotices(); } catch { siteRequests = { status: "error" }; }
 
   let telegramResult: Record<string, unknown>;
   if (telegram.status === "fulfilled") {
@@ -158,7 +188,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } else {
     nativeResult = { enabled: false, status: "unavailable", acceptedByFcm: 0 };
   }
-  return NextResponse.json({ ...telegramResult, push: pushResult, nativePush: nativeResult }, {
+  return NextResponse.json({ ...telegramResult, push: pushResult, nativePush: nativeResult, siteRequests }, {
     headers: { "Cache-Control": "no-store" },
   });
 }

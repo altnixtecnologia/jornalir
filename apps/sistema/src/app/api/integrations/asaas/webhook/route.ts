@@ -15,6 +15,7 @@ import { buildAsaasChargebackAttention, isAsaasChargebackEvent } from "../../../
 import { cardWebhookPlan } from "../../../../../lib/financeiro/cardWebhookPolicy";
 import { matchesStoredAsaasEvent } from "../../../../../lib/financeiro/asaasWebhookEventIdentity";
 import { buildAsaasLatePaymentAttention, needsManualAsaasPaymentReconciliation } from "../../../../../lib/financeiro/asaasLatePaymentAttention";
+import { notifyFinancePaymentConfirmed } from "../../../../../lib/notifications/financeTelegramRuntime";
 import {
   isWhatsappCloudConfigured,
   sendWhatsappPaymentConfirmedTemplate,
@@ -554,6 +555,13 @@ export async function POST(request: Request): Promise<Response> {
         amount: Number(charge.amount ?? 0),
         paymentMethodLabel: paymentMethodLabel(payload.payment),
         providerTransactionId: providerChargeId,
+      });
+      // Bot financeiro (desligado por padrão): só após a baixa confirmada; idempotente por cobrança; nunca lança.
+      await notifyFinancePaymentConfirmed(admin, {
+        chargeId: charge.id as string,
+        receivableId: charge.receivable_id as string,
+        amount: Number(charge.amount ?? 0),
+        paymentMethodLabel: paymentMethodLabel(payload.payment),
       });
     } else if (eventType === "PAYMENT_OVERDUE") {
       if (charge.status === "pending") {

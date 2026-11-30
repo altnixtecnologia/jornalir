@@ -6,6 +6,7 @@ import { runDailyServiceFinance } from "../../../../lib/integrations/altnixServi
 import { readNotificationConfig } from "../../../../lib/notifications/whatsappTemplates";
 import { runCustomerNotificationCycle } from "../../../../lib/notifications/notificationDispatcher";
 import { whatsappSender } from "../../../../lib/notifications/providerSender";
+import { runFinanceTelegramCycle } from "../../../../lib/notifications/financeTelegramRuntime";
 import { isWhatsappCloudConfigured } from "../../../../lib/financeiro/whatsappCloudProvider";
 
 export const runtime="nodejs";
@@ -35,5 +36,10 @@ export async function GET(request:Request):Promise<NextResponse>{
    });
   }
  }catch{notifications={status:"error",reason:"falha_no_ciclo_de_notificacoes"};}
- return NextResponse.json(notifications?{...result,notifications}:result,{status:result.status==="review"?503:200,headers});
+ // Bot financeiro do Telegram na MESMA rotina (sem novo cron): vencimentos, suspensão e restabelecimento.
+ // Desligado por padrão (FINANCE_TELEGRAM_ENABLED) e nunca altera o resultado financeiro.
+ let telegram:unknown;
+ try{telegram=await runFinanceTelegramCycle(createSupabaseAdminClient(),new Date());}
+ catch{telegram={status:"error"};}
+ return NextResponse.json({...result,...(notifications?{notifications}:{}),telegram},{status:result.status==="review"?503:200,headers});
 }
