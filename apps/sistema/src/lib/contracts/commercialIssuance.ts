@@ -10,7 +10,10 @@ import {
 import { renderCommercialLegalDraft } from "./commercialLegalDraft";
 import { CONTRACTOR_FIELDS, missingCommercialLegalParties } from "./commercialPartyRequirements";
 import { loadCommercialTemplateContext } from "./commercialTemplateContext";
-import { commercialNumberedClauses, commercialPredefinedVariables } from "./commercialTemplateVariables";
+import { commercialNumberedClauses, commercialPredefinedVariables, isRentalOnly } from "./commercialTemplateVariables";
+import {
+  checkOfficialTemplate, servicesMatchSaleAmount, templateCategoryAllowed, type OfficialTemplateCandidate,
+} from "./officialTemplateGate";
 import { buildContracteeHeaderLines } from "./contractorProfile";
 import type { ContractPartiesBlock } from "./contractTemplatePdf";
 
@@ -82,18 +85,21 @@ export async function compileCommercialDocuments(
   }));
   if (selected.some(slot=>!slot.binding)) throw new Error("Há documento sem modelo jurídico.");
 
+  // Valores coincidentes: a soma dos serviços (cláusula 2 e Anexo) precisa ser exatamente o valor da venda
+  // (Financeiro). Divergência = plano financeiro inconsistente: bloqueia em vez de emitir.
+  const serviceTotals = entries.map(item=>Number(item.source_snapshot?.totalAmount));
+  if (!servicesMatchSaleAmount(sale.amount, serviceTotals)) {
+    throw new Error("Valores inconsistentes: a soma dos serviços difere do valor da venda. Corrija a venda antes de emitir.");
+  }
+
   const templateIds = [...new Set(selected.map(slot=>slot.binding!.template_id))];
   const {data:models,error:modelsError}=await supabase.from("contract_templates")
-    .select("id,title,group_id,version,category,active,content,variables")
+    .select("id,title,group_id,version,category,modality,active,content,variables,document_mode,legal_approved_at,legal_approval_content_sha256")
     .in("id",templateIds);
   if (modelsError || (models??[]).length !== templateIds.length) {
     throw new Error("Não foi possível localizar todos os modelos jurídicos.");
   }
   const modelMap = new Map((models??[]).map(model=>[model.id,model]));
-  const groups = [...new Set((models??[]).map(model=>model.group_id))];
-  const {data:versions,error:versionError}=await supabase.from("contract_templates")
-    .select("group_id,version").in("group_id",groups);
-  if (versionError) throw new Error("Não foi possível confirmar a versão jurídica.");
 
   // CONTRATADA vinda de Configurações → Dados da empresa (Etapa 1). Quando
   // cadastrada, prevalece sobre o texto digitado por documento; sem cadastro
@@ -110,14 +116,14 @@ export async function compileCommercialDocuments(
   const contractorKeys = [...CONTRACTOR_FIELDS];
   return selected.map(slot=>{
     const model=modelMap.get(slot.binding!.template_id);
-    if(!model || !model.active ||
-       (versions??[]).some(row=>row.group_id===model.group_id && row.version>model.version)) {
-      throw new Error("Modelo jurídico inativo ou superado. Devolva a contratação à revisão.");
-    }
-    const expected="commercial_"+slot.channel.trim().toLowerCase();
+    if(!model) throw new Error("Há documento sem modelo jurídico.");
+    // Somente a versão OFICIAL (ativa + aprovada + texto idêntico ao aprovado). Uma versão mais nova ainda em
+    // revisão não bloqueia nem substitui a oficial; e nenhum modelo não aprovado é usado como alternativa.
+    const official=checkOfficialTemplate(model as OfficialTemplateCandidate);
+    if(!official.ok) throw new Error(official.reason+" Devolva a contratação à revisão.");
     const category=String(model.category??"").trim().toLowerCase();
-    if(category!==expected && !(pkg.document_mode==="separate" && category==="commercial_generic")) {
-      throw new Error("Modelo jurídico incompatível com a modalidade "+slot.channel+".");
+    if(!templateCategoryAllowed({mode:pkg.document_mode,channel:slot.channel,category})) {
+      throw new Error("Modelo jurídico incompatível com a modalidade "+slot.channel+": use o modelo próprio da modalidade (o genérico não substitui modelo específico).");
     }
     const variables=Array.isArray(model.variables)
       ? model.variables as Array<{key:string;label:string;required:boolean}> : [];
@@ -148,7 +154,11 @@ export async function compileCommercialDocuments(
       templateVersion:model.version as number,templateTitle:model.title as string,
       text:rendered.text,
       parties:contractor.configured
-        ? {contractor:contractor.headerLines,contractee:buildContracteeHeaderLines(qualification.variables)}
+        ? {
+            contractor:contractor.headerLines,contractee:buildContracteeHeaderLines(qualification.variables),
+            ...(isRentalOnly(pkg.document_mode==="combined" ? entries : [entries[slot.index]])
+              ? {contractorLabel:"LOCADORA",contracteeLabel:"LOCATÁRIO"} : {}),
+          }
         : undefined,
     };
   });

@@ -57,7 +57,7 @@ function formatDate(iso: string | undefined): string {
 export interface ResolveTemplateInput {
   content: string;
   variables: ContractTemplateVariable[];
-  client: Pick<Client, "kind" | "fullName" | "companyName" | "tradeName" | "cpf" | "cnpj" | "responsibleName" | "phonePrimary" | "whatsapp" | "email" | "address">;
+  client: Pick<Client, "kind" | "fullName" | "companyName" | "tradeName" | "cpf" | "cnpj" | "responsibleName" | "phonePrimary" | "whatsapp" | "email" | "address"> & { responsibleCpf?: string };
   contract: Pick<InstitutionalContract, "contractNumber" | "reference" | "object" | "contractedAmount" | "startsAt" | "endsAt">;
   customValues: Record<string, string>;
   generatedAt: Date;
@@ -69,9 +69,34 @@ export interface ResolveTemplateResult {
   fieldValues: Record<string, string>;
 }
 
+/**
+ * Qualificação COMPLETA do contratante (nome, documento, endereço e, se pessoa jurídica, representante legal com
+ * CPF). Faltando qualquer dado essencial devolve "" — e o modelo que usa {{cliente.qualificacao}} fica bloqueado
+ * (ver `QUALIFICATION_KEY` em resolveTemplateVariables), nunca um contrato com parte incompleta.
+ */
+export function buildClientQualification(client: ResolveTemplateInput["client"]): string {
+  const name = clientDisplayName(client).trim();
+  const document = client.kind === "company" ? formatCnpj(client.cnpj) : formatCpf(client.cpf);
+  const address = formatAddress(client.address);
+  const a = client.address;
+  if (!name || !document || !a?.street || !a?.number || !a?.city || !a?.state) return "";
+  const parts = [name, `${client.kind === "company" ? "CNPJ" : "CPF"} ${document}`, address];
+  if (client.kind === "company") {
+    const representative = (client.responsibleName ?? "").trim();
+    const representativeCpf = formatCpf(client.responsibleCpf);
+    if (!representative || digitsOnly(client.responsibleCpf).length !== 11) return "";
+    parts.push(`neste ato representada por ${representative}, CPF ${representativeCpf}`);
+  }
+  return parts.join(" — ");
+}
+
+const QUALIFICATION_KEY = "cliente.qualificacao";
+
 function buildAutoFieldValues(client: ResolveTemplateInput["client"], contract: ResolveTemplateInput["contract"], generatedAt: Date): Record<string, string> {
   const contact = [client.phonePrimary || client.whatsapp, client.email].filter(Boolean).join(" · ");
   return {
+    [QUALIFICATION_KEY]: buildClientQualification(client),
+    "cliente.representante_cpf": client.kind === "company" ? formatCpf(client.responsibleCpf) : "",
     "cliente.nome": clientDisplayName(client),
     "cliente.cpf_cnpj": client.kind === "company" ? formatCnpj(client.cnpj) : formatCpf(client.cpf),
     "cliente.endereco": formatAddress(client.address),
@@ -99,6 +124,14 @@ export function resolveTemplateVariables(input: ResolveTemplateInput): ResolveTe
       continue;
     }
     fieldValues[variable.key] = value;
+  }
+  // Modelo que exige a qualificação completa não segue com parte incompleta (aditivo: só afeta quem usa a chave).
+  if (input.content.includes(`{{${QUALIFICATION_KEY}}}`) && !fieldValues[QUALIFICATION_KEY]) {
+    missingRequired.push({
+      key: QUALIFICATION_KEY,
+      label: "Qualificação completa do contratante no cadastro (documento, endereço e, se empresa, representante legal com CPF)",
+      required: true,
+    });
   }
 
   if (missingRequired.length > 0) {

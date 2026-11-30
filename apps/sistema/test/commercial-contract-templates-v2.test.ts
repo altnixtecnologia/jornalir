@@ -20,7 +20,8 @@ import { OWNER_DEFAULT_TERMS, type ContractTerms } from "../src/lib/contracts/co
 const dir = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(dir, "../../../supabase/migrations/");
 const V1 = readFileSync(resolve(migrationsDir, "20261101110000_contract_templates_seed_minutas.sql"), "utf8");
-const V2 = readFileSync(resolve(migrationsDir, "20261130110000_commercial_contract_templates_v2.sql"), "utf8");
+// Normaliza CRLF (checkout no Windows com core.autocrlf) para as expressões com quebra de linha LF.
+const V2 = readFileSync(resolve(migrationsDir, "20261130110000_commercial_contract_templates_v2.sql"), "utf8").replace(/\r\n/g, "\n");
 
 type Variable = { key: string; label: string; required: boolean };
 interface Parsed { id: string; groupId: string; version: number; category: string; content: string; variables: Variable[] }
@@ -286,9 +287,11 @@ test("compatibilidade com os serviços cadastrados: canais com modelo próprio e
   assert.ok(categories.has("commercial_combined"));
   // social_media, package e other usam o genérico (aceito só em documento individual pela emissão)
   assert.ok(categories.has("commercial_generic"));
+  // 02/12/2026: o genérico só vale em documento individual de canal SEM modelo próprio (regra única em officialTemplateGate).
   const issuance = readFileSync(resolve(dir, "../src/lib/contracts/commercialIssuance.ts"), "utf8");
-  assert.match(issuance, /category==="commercial_generic"/);
-  assert.match(issuance, /pkg\.document_mode==="separate"/);
+  const gate = readFileSync(resolve(dir, "../src/lib/contracts/officialTemplateGate.ts"), "utf8");
+  assert.match(issuance, /templateCategoryAllowed\(\{mode:pkg\.document_mode,channel:slot\.channel,category\}\)/);
+  assert.match(gate, /category === "commercial_generic" && !\(CHANNELS_WITH_SPECIFIC_TEMPLATE/);
   const generic = v2.find((t) => t.category === "commercial_generic")!;
   const result = render({ ...generic, category: "commercial_generic" }, "separate", 0, "company");
   assert.deepEqual(result.missing, []);

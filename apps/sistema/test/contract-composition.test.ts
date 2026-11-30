@@ -92,7 +92,8 @@ test("cláusulas: 2. SERVIÇOS CONTRATADOS com 2.1, 2.2… por serviço, valores
   assert.match(text, /2\.2 Painel LED — Publicidade em painel LED/);
   assert.match(text, /Valor unitário de tabela: R\$\s?1\.000,00 · Valor unitário negociado: R\$\s?850,00/);
   assert.match(text, /desconto negociado de R\$\s?450,00/);
-  assert.match(text, /Justificativa do valor negociado: Fidelidade/);
+  // Justificativa do valor negociado é informação INTERNA (auditoria/proposta): não vai ao documento do cliente.
+  assert.doesNotMatch(text, /Justificativa|Fidelidade/);
   assert.match(text, /Vigência: 01\/03\/2026 a 31\/05\/2026/);
   assert.match(text, /Vigência: 01\/03\/2026 a 28\/02\/2027/);
   assert.match(text, /Periodicidade: Anual/);

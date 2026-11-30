@@ -42,6 +42,12 @@ export function qualifyCommercialClient(client: Client): {
   const zip = required(client.address.zip, "Cliente: CEP");
   const address = [street, number, neighborhood, city, state, zip].filter(Boolean).join(", ");
   const legalType = client.kind === "company" ? "CNPJ" : "CPF";
+  // Somente a apresentação no texto do contrato é formatada; as chaves de documento continuam só com dígitos.
+  const fmt = (digits: string, mask: RegExp, out: string): string => (mask.test(digits) ? digits.replace(mask, out) : digits);
+  const cpfText = (v: string): string => fmt(v, /^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4");
+  const docText = client.kind === "company" ? fmt(document, /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : cpfText(document);
+  const zipText = fmt(zip.replace(/\D/g, ""), /^(\d{5})(\d{3})$/, "$1-$2");
+  const addressText = [street, number, neighborhood, city, state].filter(Boolean).join(", ") + (zipText ? ", CEP " + zipText : "");
   return {
     missing,
     variables: {
@@ -51,8 +57,8 @@ export function qualifyCommercialClient(client: Client): {
       "cliente.representante": responsible,
       "cliente.representante_cpf": responsibleDocument,
       "cliente.qualificacao": [
-        legalName, legalType + " " + document, address,
-        ...(client.kind === "company" ? ["Representante: " + responsible + ", CPF " + responsibleDocument] : []),
+        legalName, legalType + " " + docText, addressText,
+        ...(client.kind === "company" ? ["Representante: " + responsible + ", CPF " + cpfText(responsibleDocument)] : []),
       ].filter(Boolean).join(" — "),
     },
   };

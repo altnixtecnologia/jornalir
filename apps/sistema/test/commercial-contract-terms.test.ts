@@ -10,7 +10,8 @@ import {
 import { commercialNumberedClauses } from "../src/lib/contracts/commercialTemplateVariables";
 
 const dir = dirname(fileURLToPath(import.meta.url));
-const read = (rel: string): string => readFileSync(resolve(dir, rel), "utf8");
+// Normaliza CRLF (checkout no Windows com core.autocrlf) para as expressões com quebra de linha LF.
+const read = (rel: string): string => readFileSync(resolve(dir, rel), "utf8").replace(/\r\n/g, "\n");
 const MIGRATION = read("../../../supabase/migrations/20261201100000_commercial_contract_terms.sql");
 const TEMPLATES = read("../../../supabase/migrations/20261130110000_commercial_contract_templates_v2.sql");
 
@@ -215,7 +216,9 @@ test("suspensão automática: mecanismo existente inalterado (opt-in, por servi�
 
 test("decisões finais: cancelamento parcial preserva valores acordados; caução e diária iniciam em R$ 0,00 e são editáveis; suspensão LED só por inadimplência", () => {
   assert.match(OWNER_DEFAULT_TERMS.partialCancellationRule, /preservam-se os valores individuais acordados/);
-  assert.match(OWNER_DEFAULT_TERMS.partialCancellationRule, /salvo condição específica prevista na proposta/);
+  // Revisão jurídica (02/12/2026): não remeter a proposta externa não incorporada ao instrumento.
+  assert.match(OWNER_DEFAULT_TERMS.partialCancellationRule, /salvo condição específica expressamente prevista neste contrato/);
+  assert.doesNotMatch(OWNER_DEFAULT_TERMS.partialCancellationRule, /proposta/);
   assert.match(MIGRATION, /preservam-se os valores individuais acordados/);
   const review = read("../src/features/comercial/CommercialTermsReview.tsx");
   assert.match(review, /rentalDeposit: t\.rentalDeposit \?\? "R\$ 0,00"/);

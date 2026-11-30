@@ -61,14 +61,15 @@ export function buildCommercialPaymentVariables(input: {
 
 export function buildCommercialTermVariables(
   sale: { description: string },
-  services: Array<{ starts_on: string | null; ends_on: string | null }>,
+  services: Array<{ starts_on: string | null; ends_on: string | null; service_channel?: string }>,
 ): Record<string, string> {
   const variables: Record<string, string> = {};
   if (sale.description.trim()) variables["venda.descricao"] = sale.description.trim();
   const starts = services.map((s) => s.starts_on).filter((v): v is string => Boolean(v)).sort();
   const ends = services.map((s) => s.ends_on).filter((v): v is string => Boolean(v)).sort();
   if (services.length && starts.length === services.length && ends.length === services.length) {
-    variables["venda.vigencia"] = `de ${formatDateBr(starts[0])} a ${formatDateBr(ends[ends.length - 1])} (vigência de cada serviço na cláusula 2)`;
+    const rental = services.every((s) => s.service_channel?.trim().toLowerCase() === "equipment_rental");
+    variables["venda.vigencia"] = `de ${formatDateBr(starts[0])} a ${formatDateBr(ends[ends.length - 1])} (${rental ? "período de cada item" : "vigência de cada serviço"} na cláusula 2)`;
   }
   return variables;
 }
@@ -80,7 +81,17 @@ export function commercialNumberedClauses(
   const scoped = mode === "combined" ? entries : [entries[docIndex]];
   if (scoped.some((item) => !item)) return undefined;
   // Renovação padrão do serviço segue as condições acordadas (renovação automática desativada por padrão).
-  return buildNumberedServiceClauses(servicesFromSaleSnapshots(scoped), terms ? { defaultRenewal: renewalRuleText(terms) } : undefined);
+  // Documento só de locação usa o vocabulário da locação (item locado, período de locação).
+  const rental = isRentalOnly(scoped);
+  return buildNumberedServiceClauses(servicesFromSaleSnapshots(scoped), {
+    ...(terms ? { defaultRenewal: renewalRuleText(terms) } : {}),
+    rental,
+  });
+}
+
+/** Todos os serviços do documento são locação de equipamentos (LOCADORA/LOCATÁRIO). */
+export function isRentalOnly(entries: Array<{ service_channel: string }>): boolean {
+  return entries.length > 0 && entries.every((entry) => entry.service_channel.trim().toLowerCase() === "equipment_rental");
 }
 
 /**

@@ -12,7 +12,8 @@ test("pessoa física completa gera qualificação a partir do cadastro",()=>{
  const result = qualifyCommercialClient(person);
  assert.deepEqual(result.missing,[]);
  assert.equal(result.variables["cliente.nome"],"Pessoa Exemplo");
- assert.match(result.variables["cliente.qualificacao"],/CPF 12345678909/);
+ assert.match(result.variables["cliente.qualificacao"],/CPF 123\.456\.789-09/); // texto do contrato formatado
+ assert.equal(result.variables["cliente.documento"],"12345678909"); // chave de documento segue só com dígitos
 });
 test("pessoa jurídica requer razão social, CNPJ e representante",()=>{
  const company = {...base,kind:"company",tradeName:"Fantasia",companyName:"Empresa Ltda",cnpj:"11222333000181"} as Client;

@@ -36,6 +36,16 @@ export interface ContractTerms {
   rentalLogistics?: string;
 }
 
+/**
+ * Política conservadora do sistema (revisão jurídica preliminar, 02/12/2026): limites máximos para NOVAS condições.
+ * Valem na interface, no servidor e no banco (migration 20261202100000). Snapshots já gravados não são revalidados
+ * por esta política (sem efeito retroativo).
+ */
+export const TERMS_POLICY = { maxLateFeePercent: 2, maxMonthlyInterestPercent: 1 } as const;
+/** Mensagem única: a renovação automática exige regra de reajuste, que ainda não existe na contratação. */
+export const AUTO_RENEWAL_BLOCKED_MESSAGE =
+  "Renovação automática indisponível: exige regra de reajuste (índice e periodicidade) ainda não definida pelo proprietário. Mantenha desativada.";
+
 /** Valores definidos pelo proprietário (30/11/2026). Mesmo conteúdo da migration; usado quando a tabela ainda não existe. */
 export const OWNER_DEFAULT_TERMS: ContractTerms = {
   lateFeePercent: 0,
@@ -48,7 +58,7 @@ export const OWNER_DEFAULT_TERMS: ContractTerms = {
   unavailabilityCompensation:
     "compensação proporcional ao período de indisponibilidade, na forma acordada entre as partes e sem prejuízo dos direitos do CONTRATANTE previstos em lei",
   partialCancellationRule:
-    "preservam-se os valores individuais acordados para os serviços mantidos, salvo condição específica prevista na proposta comercial",
+    "preservam-se os valores individuais acordados para os serviços mantidos, salvo condição específica expressamente prevista neste contrato",
 };
 
 /** Chaves de variável que o sistema preenche a partir das condições acordadas (não são pedidas ao operador). */
@@ -88,13 +98,18 @@ const text = (value: unknown, max: number): string => (typeof value === "string"
  * Valida (e normaliza) condições. `relevance` exige caução/diária de locação apenas quando há locação.
  * Texto livre: limites de tamanho; percentuais: 0 a 100 com até 2 casas.
  */
-export function validateContractTerms(raw: unknown, relevance?: Partial<TermsRelevance>): TermsValidation {
+export function validateContractTerms(
+  raw: unknown, relevance?: Partial<TermsRelevance>, options: { policy?: boolean } = {},
+): TermsValidation {
+  // policy=false só para LER condições já gravadas (sem efeito retroativo); toda gravação nova aplica a política.
+  const policy = options.policy !== false;
   const errors: Record<string, string> = {};
   const r = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Raw;
-  const percent = (key: string, label: string): number => {
+  const percent = (key: string, label: string, max: number): number => {
     const n = num(r[key]);
-    if (!Number.isFinite(n) || n < 0 || n > 100 || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
-      errors[key] = `${label}: informe de 0 a 100, com até 2 casas decimais.`; return 0;
+    const limit = policy ? max : 100;
+    if (!Number.isFinite(n) || n < 0 || n > limit || Math.abs(n * 100 - Math.round(n * 100)) > 1e-6) {
+      errors[key] = `${label}: informe de 0 a ${limit.toLocaleString("pt-BR")}, com até 2 casas decimais.`; return 0;
     }
     return Math.round(n * 100) / 100;
   };
@@ -110,8 +125,8 @@ export function validateContractTerms(raw: unknown, relevance?: Partial<TermsRel
     return v;
   };
   const value: ContractTerms = {
-    lateFeePercent: percent("lateFeePercent", "Multa por atraso"),
-    monthlyInterestPercent: percent("monthlyInterestPercent", "Juros mensais"),
+    lateFeePercent: percent("lateFeePercent", "Multa por atraso (%)", TERMS_POLICY.maxLateFeePercent),
+    monthlyInterestPercent: percent("monthlyInterestPercent", "Juros mensais (% ao mês)", TERMS_POLICY.maxMonthlyInterestPercent),
     suspensionGraceDays: integer("suspensionGraceDays", "Tolerância para suspensão", 0, 30),
     cancellationNoticeDays: integer("cancellationNoticeDays", "Aviso prévio de cancelamento", 0, 365),
     materialLeadHours: integer("materialLeadHours", "Antecedência do material", 0, 720),
@@ -120,6 +135,7 @@ export function validateContractTerms(raw: unknown, relevance?: Partial<TermsRel
     unavailabilityCompensation: required("unavailabilityCompensation", "Compensação por indisponibilidade", 1000),
     partialCancellationRule: required("partialCancellationRule", "Cancelamento parcial de pacote", 1000),
   };
+  if (policy && value.autoRenewal) errors.autoRenewal = AUTO_RENEWAL_BLOCKED_MESSAGE;
   for (const [key, label] of [["rentalDeposit", "Caução"], ["rentalLateDailyFee", "Diária de atraso"], ["rentalLogistics", "Logística de retirada e entrega"]] as const) {
     const v = text(r[key], 500);
     if (v.length > 500) errors[key] = `${label}: máximo de 500 caracteres.`;
@@ -138,7 +154,7 @@ export function termsFromRow(row: Raw | null | undefined): ContractTerms | null 
     materialLeadHours: row.material_lead_hours, jurisdiction: row.jurisdiction, autoRenewal: row.auto_renewal,
     unavailabilityCompensation: row.unavailability_compensation, partialCancellationRule: row.partial_cancellation_rule,
     rentalDeposit: row.rental_deposit, rentalLateDailyFee: row.rental_late_daily_fee, rentalLogistics: row.rental_logistics,
-  });
+  }, undefined, { policy: false });
   return checked.ok ? checked.value : null;
 }
 

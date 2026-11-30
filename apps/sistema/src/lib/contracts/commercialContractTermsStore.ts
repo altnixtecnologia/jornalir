@@ -30,7 +30,8 @@ export async function loadPackageContractTerms(supabase: SupabaseClient, package
   }
   if (!data || typeof data !== "object") return null;
   const raw = data as { terms?: unknown; confirmedAt?: string | null };
-  const checked = validateContractTerms(raw.terms);
+  // Leitura do snapshot gravado: sem reaplicar a política atual (nunca invalida retroativamente o que foi acordado).
+  const checked = validateContractTerms(raw.terms, undefined, { policy: false });
   if (!checked.ok) throw new Error("As condições acordadas gravadas estão inválidas; reabra a revisão das condições.");
   return { terms: checked.value, confirmedAt: raw.confirmedAt ?? null };
 }

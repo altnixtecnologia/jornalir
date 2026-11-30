@@ -149,9 +149,12 @@ test("emissão oficial: CONTRATADA da Etapa 1 só entra quando cadastrada; cláu
   assert.match(withoutComments(read("apps/sistema/src/app/sistema/publicidade/vendas/[id]/commercial-issuance-actions.ts")), /parties:doc\.parties/);
 });
 
-test("emissão oficial continua exigindo modelo ATIVO e versão mais recente: minuta de teste nunca vira documento emitido", () => {
+test("emissão oficial exige a versão OFICIAL (ativa + aprovada + texto aprovado), não a mais recente: minuta de teste nunca vira documento emitido", () => {
   const issuance = withoutComments(read("apps/sistema/src/lib/contracts/commercialIssuance.ts"));
-  assert.match(issuance, /!model\.active/);
+  const gate = withoutComments(read("apps/sistema/src/lib/contracts/officialTemplateGate.ts"));
+  assert.match(issuance, /checkOfficialTemplate\(model/);
+  assert.match(gate, /!template\.active/);
+  assert.match(gate, /legal_approval_content_sha256 !== contentSha256\(template\.content\)/);
   assert.doesNotMatch(issuance, /test_enabled|testEnabled/);
 });
 

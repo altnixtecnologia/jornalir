@@ -11,6 +11,7 @@ import { isExternallyDraftedInstitutionalContract } from "../../../../lib/contra
 import { buildContractTemplatePdf } from "../../../../lib/contracts/contractTemplatePdf";
 import { loadContractorProfile } from "../../../../lib/contracts/contractorProfileLoader";
 import { buildContracteeHeaderLines } from "../../../../lib/contracts/contractorProfile";
+import { checkOfficialTemplate } from "../../../../lib/contracts/officialTemplateGate";
 import {
   finalizeInstitutionalContent,
   institutionalCompositionValues,
@@ -48,6 +49,35 @@ async function compositionForContract(
   return { composition, contractor, values: institutionalCompositionValues(composition, contractor) };
 }
 
+/**
+ * Dados da CONTRATADA (Configurações → Dados da empresa) para modelos que usam {{contratada.*}}, mesmo sem a
+ * montagem de contratação. Prevalecem sobre valores digitados (nunca redigitar dados cadastrados).
+ */
+async function contractorValuesFor(
+  supabase: ReturnType<typeof createSupabaseServerClient>,
+  content: string,
+  extra: Awaited<ReturnType<typeof compositionForContract>>,
+): Promise<{ values: Record<string, string>; headerLines: string[] | null }> {
+  if (extra) return { values: extra.values, headerLines: extra.contractor.configured ? extra.contractor.headerLines : null };
+  if (!content.includes("{{contratada.")) return { values: {}, headerLines: null };
+  const contractor = await loadContractorProfile(supabase, new Date().toISOString().slice(0, 10));
+  if (contractor.preferredInvalid) throw new Error(contractor.preferredInvalid);
+  return { values: contractor.variables, headerLines: contractor.configured ? contractor.headerLines : null };
+}
+
+/** Com montagem de contratação: cláusulas 2.x + contratada (fluxo existente). Sem ela: só troca os dados cadastrados. */
+function applyMasterValues(templateContent: string, resolved: string, values: Record<string, string>, withComposition: boolean): string {
+  if (withComposition) return finalizeInstitutionalContent(templateContent, resolved, values).content;
+  let content = resolved;
+  for (const [key, value] of Object.entries(values)) content = content.split(`{{${key}}}`).join(value);
+  return content;
+}
+
+/** Marcadores que ficaram sem valor no texto final (ex.: dados da empresa não cadastrados). */
+function unresolvedPlaceholders(text: string): string[] {
+  return [...new Set([...text.matchAll(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g)].map((m) => m[1]))];
+}
+
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Não foi possível processar a geração do contrato.";
 }
@@ -72,12 +102,13 @@ export async function previewContractFromTemplateAction(input: {
       return { error: "Contrato redigido externamente: o sistema não gera minutas nem documentos para assinatura." };
     const client = await getClientService(supabase).getById(contract.clientId);
     const extra = await compositionForContract(supabase, contract);
+    const master = await contractorValuesFor(supabase, template.content, extra);
     const result = resolveTemplateVariables({
       content: template.content, variables: template.variables, client, contract,
-      customValues: { ...input.customValues, ...(extra?.values ?? {}) }, generatedAt: new Date(),
+      customValues: { ...input.customValues, ...master.values }, generatedAt: new Date(),
     });
-    const resolvedContent = extra && result.missingRequired.length === 0
-      ? finalizeInstitutionalContent(template.content, result.resolvedContent, extra.values).content
+    const resolvedContent = result.missingRequired.length === 0
+      ? applyMasterValues(template.content, result.resolvedContent, master.values, Boolean(extra))
       : result.resolvedContent;
     return { ok: true, missingRequired: result.missingRequired, resolvedContent };
   } catch (error) {
@@ -108,19 +139,36 @@ export async function generateContractFromTemplateAction(input: {
     ]);
     if (isExternallyDraftedInstitutionalContract(contract))
       return { error: "Contrato redigido externamente: o sistema não gera minutas nem documentos para assinatura." };
+    // Documento DEFINITIVO: só modelo oficial (ativo + aprovação jurídica + texto idêntico ao aprovado), validado
+    // AQUI no servidor — a tela lista só os ativos, mas um identificador enviado diretamente também é conferido.
+    if (template.modality === "commercial") {
+      return { error: "Modelos comerciais são emitidos somente pela contratação comercial (venda), não por este contrato." };
+    }
+    const official = checkOfficialTemplate({
+      id: template.id, title: template.title, version: template.version, category: template.category,
+      modality: template.modality, active: template.active, content: template.content,
+      document_mode: template.documentMode,
+      legal_approved_at: template.legalApproval?.approvedAt ?? null,
+      legal_approval_content_sha256: template.legalApproval?.contentSha256 ?? null,
+    });
+    if (!official.ok) return { error: official.reason };
     const client = await getClientService(supabase).getById(contract.clientId);
     const generatedAt = new Date();
     const extra = await compositionForContract(supabase, contract);
+    const master = await contractorValuesFor(supabase, template.content, extra);
     const result = resolveTemplateVariables({
       content: template.content, variables: template.variables, client, contract,
-      customValues: { ...input.customValues, ...(extra?.values ?? {}) }, generatedAt,
+      customValues: { ...input.customValues, ...master.values }, generatedAt,
     });
     if (result.missingRequired.length > 0) {
       return { error: "Preencha os campos obrigatórios antes de gerar: " + result.missingRequired.map((v) => v.label).join(", ") + "." };
     }
-    const finalContent = extra
-      ? finalizeInstitutionalContent(template.content, result.resolvedContent, extra.values).content
-      : result.resolvedContent;
+    const finalContent = applyMasterValues(template.content, result.resolvedContent, master.values, Boolean(extra));
+    // Nenhum documento definitivo com informação essencial pendente (ex.: Dados da empresa não cadastrados).
+    const pending = unresolvedPlaceholders(finalContent);
+    if (pending.length > 0) {
+      return { error: "Informações essenciais ausentes, documento não gerado: " + pending.join(", ") + ". Complete o cadastro correspondente." };
+    }
 
     const pdfBytes = await buildContractTemplatePdf({
       title: template.title,
@@ -129,8 +177,8 @@ export async function generateContractFromTemplateAction(input: {
       templateTitle: template.title,
       templateVersion: template.version,
       generatedAt: generatedAt.toISOString(),
-      parties: extra && extra.contractor.configured
-        ? { contractor: extra.contractor.headerLines, contractee: buildContracteeHeaderLines(result.fieldValues) }
+      parties: master.headerLines
+        ? { contractor: master.headerLines, contractee: buildContracteeHeaderLines(result.fieldValues) }
         : undefined,
     });
     if (pdfBytes.byteLength > MAX_GENERATED_PDF_BYTES) {

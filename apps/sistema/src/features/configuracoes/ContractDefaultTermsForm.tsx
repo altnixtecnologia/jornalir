@@ -3,7 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveDefaultContractTermsAction } from "../../app/sistema/configuracoes/condicoes-contratuais/actions";
-import { lateChargesText, renewalRuleText, type ContractTerms } from "../../lib/contracts/commercialContractTerms";
+import {
+  AUTO_RENEWAL_BLOCKED_MESSAGE, TERMS_POLICY, lateChargesText, renewalRuleText, validateContractTerms, type ContractTerms,
+} from "../../lib/contracts/commercialContractTerms";
 import { notify } from "../../lib/feedback/notify";
 
 type Form = Record<string, string>;
@@ -26,6 +28,9 @@ export function ContractDefaultTermsForm({ initial, persisted }: { initial: Cont
     : "Informe multa e juros.";
 
   function save(): void {
+    // Mesma validação do servidor e do banco (limites de multa/juros e renovação automática bloqueada).
+    const local = validateContractTerms({ ...form, autoRenewal: form.autoRenewal === "yes" });
+    if (!local.ok) { setErrors(local.errors); notify.error("Padrões não salvos", "Corrija os campos destacados."); return; }
     startTransition(async () => {
       try {
         const result = await saveDefaultContractTermsAction({ ...form, autoRenewal: form.autoRenewal === "yes" });
@@ -62,8 +67,8 @@ export function ContractDefaultTermsForm({ initial, persisted }: { initial: Cont
           pelo proprietário; salvar só será possível depois da migration.</p>
       ) : null}
       <div className="form-grid">
-        {input("lateFeePercent", "Multa por atraso (%)", true)}
-        {input("monthlyInterestPercent", "Juros mensais (%)", true)}
+        {input("lateFeePercent", `Multa por atraso (%, máximo ${TERMS_POLICY.maxLateFeePercent})`, true)}
+        {input("monthlyInterestPercent", `Juros mensais (% ao mês, máximo ${TERMS_POLICY.maxMonthlyInterestPercent})`, true)}
         {input("suspensionGraceDays", "Tolerância para suspensão por inadimplência (dias, 0 a 30)", true)}
         {input("cancellationNoticeDays", "Aviso prévio para cancelamento de serviços recorrentes (dias)", true)}
         {input("materialLeadHours", "Antecedência para entrega de material publicitário (horas)", true)}
@@ -71,8 +76,10 @@ export function ContractDefaultTermsForm({ initial, persisted }: { initial: Cont
         <label className="form-field">
           <span className="field-label">Renovação automática</span>
           <select disabled={pending} value={form.autoRenewal} onChange={(e) => set("autoRenewal", e.target.value)}>
-            <option value="no">Desativada</option><option value="yes">Ativada</option>
+            <option value="no">Desativada</option><option value="yes" disabled>Ativada (indisponível)</option>
           </select>
+          <span className="helper-text">{AUTO_RENEWAL_BLOCKED_MESSAGE}</span>
+          {errors.autoRenewal ? <span role="alert" className="form-error">{errors.autoRenewal}</span> : null}
         </label>
         {area("unavailabilityCompensation", "Indisponibilidade técnica — compensação")}
         {area("partialCancellationRule", "Cancelamento parcial de pacote")}

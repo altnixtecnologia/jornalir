@@ -1,4 +1,6 @@
--- Modelos comerciais v2 (migration 20261130110000). Rodar DEPOIS de aplicar a migration (PostgreSQL com o schema completo).
+-- Modelos comerciais v2 (migration 20261130110000). Rodar DEPOIS de aplicar a migration (PostgreSQL com o schema completo)
+-- e ANTES da 20261202100000 (v3): retrata o estado em que a v2 era a versão mais recente. Após a v3, vale
+-- tests/security/contract-templates-v3-assertions.sql.
 -- Tudo roda em UMA transação com ROLLBACK: a aprovação/ativação usadas aqui são SÓ de teste e não persistem.
 begin;
 

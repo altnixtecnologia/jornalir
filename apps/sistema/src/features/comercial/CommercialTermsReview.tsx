@@ -3,7 +3,10 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveCommercialPackageTermsAction } from "../../app/sistema/publicidade/vendas/[id]/commercial-terms-actions";
-import { lateChargesText, renewalRuleText, type ContractTerms, type TermsRelevance } from "../../lib/contracts/commercialContractTerms";
+import {
+  AUTO_RENEWAL_BLOCKED_MESSAGE, TERMS_POLICY, lateChargesText, renewalRuleText, validateContractTerms,
+  type ContractTerms, type TermsRelevance,
+} from "../../lib/contracts/commercialContractTerms";
 import { notify } from "../../lib/feedback/notify";
 
 export interface CommercialTermsReviewView {
@@ -53,6 +56,9 @@ export function CommercialTermsReview({
     ? lateChargesText(current) : "Informe multa e juros.";
 
   function run(confirm: boolean, then?: () => void): void {
+    // Mesma validação do servidor e do banco, antes de enviar.
+    const local = validateContractTerms(payload(form), confirm ? r : undefined);
+    if (!local.ok) { setErrors(local.errors); notify.error("Condições não salvas", "Corrija os campos destacados."); return; }
     startTransition(async () => {
       try {
         const result = await saveCommercialPackageTermsAction(packageId, saleId, payload(form), confirm);
@@ -102,16 +108,18 @@ export function CommercialTermsReview({
           se os padrões forem alterados depois.{view.defaultsPersisted ? "" : " (Padrões ainda não cadastrados no banco: valores definidos pelo proprietário.)"}</p>
       ) : null}
       <div className="form-grid">
-        {field("lateFeePercent", "Multa por atraso", { numeric: true, suffix: "%" })}
-        {field("monthlyInterestPercent", "Juros mensais", { numeric: true, suffix: "% ao mês" })}
+        {field("lateFeePercent", "Multa por atraso", { numeric: true, suffix: `%, máximo ${TERMS_POLICY.maxLateFeePercent}` })}
+        {field("monthlyInterestPercent", "Juros mensais", { numeric: true, suffix: `% ao mês, máximo ${TERMS_POLICY.maxMonthlyInterestPercent}` })}
         {field("suspensionGraceDays", "Tolerância para suspensão por inadimplência", { numeric: true, suffix: "dias" })}
         {r.recurring ? field("cancellationNoticeDays", "Aviso prévio para cancelamento", { numeric: true, suffix: "dias" }) : null}
         {r.material ? field("materialLeadHours", "Entrega do material publicitário", { numeric: true, suffix: "horas de antecedência" }) : null}
         <label className="form-field">
           <span className="field-label">Renovação automática</span>
           <select disabled={disabled} value={form.autoRenewal} onChange={(e) => set("autoRenewal", e.target.value)}>
-            <option value="no">Desativada</option><option value="yes">Ativada</option>
+            <option value="no">Desativada</option><option value="yes" disabled>Ativada (indisponível)</option>
           </select>
+          <span className="helper-text">{AUTO_RENEWAL_BLOCKED_MESSAGE}</span>
+          {errors.autoRenewal ? <span role="alert" className="form-error">{errors.autoRenewal}</span> : null}
         </label>
         {field("jurisdiction", "Foro")}
         {r.compensation ? field("unavailabilityCompensation", "Compensação por indisponibilidade técnica", { area: true, wide: true }) : null}

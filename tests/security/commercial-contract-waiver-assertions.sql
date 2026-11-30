@@ -177,7 +177,7 @@ begin
   set local session_replication_role = replica;
   update public.contract_templates set active=true, legal_approved_at=now(), legal_approved_by=v_owner,
     legal_approval_note='Aprovação fictícia somente para o teste.', legal_approval_evidence='evidência fictícia do teste',
-    legal_approval_content_sha256=repeat('c',64) where id='aa000000-0000-4000-8000-0000000000e1';
+    legal_approval_content_sha256=encode(sha256(convert_to('texto','UTF8')),'hex') where id='aa000000-0000-4000-8000-0000000000e1';
   set local session_replication_role = origin;
   -- Com aprovação jurídica ativa não se dispensa: é preciso reabrir pelo fluxo existente
   perform set_config('request.jwt.claim.sub',v_owner::text,true);

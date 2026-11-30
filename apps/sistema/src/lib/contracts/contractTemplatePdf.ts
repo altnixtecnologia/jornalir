@@ -5,6 +5,9 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } 
 export interface ContractPartiesBlock {
   contractor: string[];
   contractee: string[];
+  /** Rótulos das colunas (padrão CONTRATADA/CONTRATANTE; locação: LOCADORA/LOCATÁRIO). */
+  contractorLabel?: string;
+  contracteeLabel?: string;
 }
 
 export interface ContractTemplatePdfInput {
@@ -32,8 +35,9 @@ const FOOTER_HEIGHT = 32;
 const BODY_TOP = PAGE_HEIGHT - MARGIN - HEADER_HEIGHT;
 const BODY_BOTTOM = MARGIN + FOOTER_HEIGHT;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-const BODY_SIZE = 11;
-const LINE_HEIGHT = 15;
+/** Corpo do contrato com fonte mínima de 12 pontos (revisão jurídica preliminar, 02/12/2026). */
+export const BODY_SIZE = 12;
+const LINE_HEIGHT = 16;
 const TITLE_SIZE = 14;
 
 /** Preservação de acentuação: StandardFonts (WinAnsi/CP1252) cobre todos os diacríticos do português — nunca normaliza/remove acento no corpo do contrato. */
@@ -120,32 +124,48 @@ function drawWatermark(page: PDFPage, bold: PDFFont, text: string): void {
   });
 }
 
-/** Cabeçalho CONTRATADA/CONTRATANTE em duas colunas; devolve o novo `y`. */
+/**
+ * Estilo da linha: "**texto**" (linha inteira) = destaque de cláusula limitativa de direitos; título de cláusula
+ * numerada em maiúsculas (ex.: "4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO") = negrito. Os asteriscos nunca
+ * são impressos.
+ */
+export function lineStyle(rawLine: string): { text: string; emphasis: boolean } {
+  const trimmed = rawLine.trim();
+  const marked = /^\*\*(.+)\*\*$/.exec(trimmed);
+  if (marked) return { text: marked[1].trim(), emphasis: true };
+  const heading = /^\d+(\.\d+)*\.?\s+[A-ZÀ-ÖØ-Þ0-9 ,;:()/–—-]+$/.test(trimmed) && /[A-ZÀ-Þ]{3}/.test(trimmed);
+  // Título do instrumento / do Anexo / de cada item do Anexo: linha toda em maiúsculas (sem rótulo "PARTE:").
+  const title = trimmed.length >= 8 && !/[a-zß-ÿ]/.test(trimmed) && /[A-ZÀ-Þ]{3}/.test(trimmed) && !/^[A-ZÀ-Þ]+:/.test(trimmed);
+  return { text: rawLine, emphasis: heading || title };
+}
+
+/** Cabeçalho das partes em duas colunas; devolve o novo `y`. */
 function drawPartiesBlock(page: PDFPage, font: PDFFont, bold: PDFFont, parties: ContractPartiesBlock, startY: number): number {
   const gap = 14;
   const columnWidth = (CONTENT_WIDTH - gap) / 2;
-  const size = 9;
-  const lineHeight = 12;
+  // A qualificação das partes faz parte do corpo do contrato: mesma fonte mínima de 12 pontos.
+  const size = BODY_SIZE;
+  const lineHeight = LINE_HEIGHT;
 
   const layout = (lines: string[]): string[] => lines.flatMap((line) => wrapParagraph(line, font, size, columnWidth - 12));
   const left = layout(parties.contractor);
   const right = layout(parties.contractee);
   const rows = Math.max(left.length, right.length, 1);
-  const boxHeight = 22 + rows * lineHeight + 8;
+  const boxHeight = 26 + rows * lineHeight + 8;
   const top = startY;
 
   for (const [index, lines, title] of [
-    [0, left, "CONTRATADA"],
-    [1, right, "CONTRATANTE"],
+    [0, left, parties.contractorLabel ?? "CONTRATADA"],
+    [1, right, parties.contracteeLabel ?? "CONTRATANTE"],
   ] as const) {
     const x = MARGIN + index * (columnWidth + gap);
     page.drawRectangle({
       x, y: top - boxHeight, width: columnWidth, height: boxHeight,
       borderColor: rgb(0.72, 0.76, 0.8), borderWidth: 0.6, color: rgb(0.97, 0.98, 0.99),
     });
-    page.drawText(title, { x: x + 6, y: top - 14, size: 9, font: bold, color: rgb(0.12, 0.19, 0.29) });
+    page.drawText(title, { x: x + 6, y: top - 16, size, font: bold, color: rgb(0.12, 0.19, 0.29) });
     lines.forEach((line, lineIndex) => {
-      page.drawText(line, { x: x + 6, y: top - 28 - lineIndex * lineHeight, size, font, color: rgb(0.12, 0.12, 0.14) });
+      page.drawText(line, { x: x + 6, y: top - 32 - lineIndex * lineHeight, size, font, color: rgb(0.12, 0.12, 0.14) });
     });
   }
   return top - boxHeight - LINE_HEIGHT;
@@ -172,7 +192,11 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
     contractReference: safe(rawInput.contractReference),
     templateTitle: safe(rawInput.templateTitle),
     parties: rawInput.parties
-      ? { contractor: rawInput.parties.contractor.map(safe), contractee: rawInput.parties.contractee.map(safe) }
+      ? {
+          contractor: rawInput.parties.contractor.map(safe), contractee: rawInput.parties.contractee.map(safe),
+          contractorLabel: rawInput.parties.contractorLabel ? safe(rawInput.parties.contractorLabel) : undefined,
+          contracteeLabel: rawInput.parties.contracteeLabel ? safe(rawInput.parties.contracteeLabel) : undefined,
+        }
       : undefined,
     watermark: rawInput.watermark ? safe(rawInput.watermark) : undefined,
   };
@@ -193,10 +217,13 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
   for (const paragraph of paragraphs) {
     const rawLines = paragraph.split("\n");
     for (const rawLine of rawLines) {
-      const wrapped = rawLine.trim() ? wrapParagraph(rawLine, font, BODY_SIZE, CONTENT_WIDTH) : [""];
+      // Destaque: título de cláusula, ou linha marcada **assim** (cláusula limitativa de direitos), sai em negrito.
+      const { text, emphasis } = lineStyle(rawLine);
+      const face = emphasis ? bold : font;
+      const wrapped = text.trim() ? wrapParagraph(text, face, BODY_SIZE, CONTENT_WIDTH) : [""];
       for (const line of wrapped) {
         if (y < BODY_BOTTOM) newPage();
-        page.drawText(line, { x: MARGIN, y, size: BODY_SIZE, font, color: rgb(0.12, 0.12, 0.14) });
+        page.drawText(line, { x: MARGIN, y, size: BODY_SIZE, font: face, color: rgb(0.12, 0.12, 0.14) });
         y -= LINE_HEIGHT;
       }
     }
@@ -210,7 +237,9 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
   const generatedLabel = new Date(input.generatedAt).toLocaleString("pt-BR");
   pages.forEach((p, index) => {
     drawHeader(p, font, bold, input.title, input.contractReference);
-    p.drawText(`Gerado em ${generatedLabel} — modelo "${input.templateTitle}" v${input.templateVersion}`, {
+    // Rodapé entregue ao cliente: sem referência a versão de software. A versão EXATA do modelo usada em cada
+    // documento fica registrada no sistema (commercial_contract_documents / contract_documents: template_id + template_version).
+    p.drawText(`Documento gerado em ${generatedLabel}`, {
       x: MARGIN, y: MARGIN - 8, size: 8, font, color: rgb(0.45, 0.48, 0.52),
     });
     const pageLabel = `Página ${index + 1} de ${pages.length}`;
@@ -223,6 +252,6 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
   }
 
   pdf.setTitle(input.title.slice(0, 180));
-  pdf.setSubject(`Gerado automaticamente a partir do modelo "${input.templateTitle}" v${input.templateVersion}`);
+  pdf.setSubject(input.title.slice(0, 180));
   return pdf.save({ useObjectStreams: false });
 }

@@ -222,7 +222,7 @@ test("proposta → venda → pacote: preferências e tabela/justificativa seguem
   const context = code(read("apps/sistema/src/lib/contracts/commercialTemplateContext.ts"));
   assert.match(context, /loadContractorProfile\(supabase, [\s\S]*?sale\.contractorRepresentativeId\)/);
   assert.match(context, /if \(contractor\.preferredInvalid\) throw new Error\(contractor\.preferredInvalid\)/);
-  assert.match(issuance, /!model\.active/, "a emissão continua exigindo modelo ativo: minuta de teste nunca vira documento real");
+  assert.match(issuance, /checkOfficialTemplate\(model/, "a emissão exige o modelo oficial (ativo e aprovado): minuta de teste nunca vira documento real");
 });
 
 test("a montagem de contratação nunca gera cobrança, ativa assinatura, gera/assina documento ou envia mensagem", () => {

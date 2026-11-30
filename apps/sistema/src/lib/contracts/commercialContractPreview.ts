@@ -38,6 +38,16 @@ function date(value: string | null): string {
   const [year, month, day] = value.split("-");
   return day + "/" + month + "/" + year;
 }
+/** Rótulos para o cliente (o código interno do canal nunca aparece no documento). */
+const CHANNEL_TEXT: Record<string, string> = {
+  newspaper: "Publicidade no jornal impresso",
+  website: "Publicidade no site",
+  led_panel: "Publicidade em painel LED",
+  equipment_rental: "Locação de equipamento",
+  social_media: "Publicidade em redes sociais",
+  package: "Pacote de serviços",
+  other: "Outro serviço",
+};
 const DRAFT_NOTICE =
   "MINUTA DE CONFERÊNCIA — SEM VALIDADE CONTRATUAL. NÃO ASSINAR.\n" +
   "Cláusulas jurídicas, responsabilidades, rescisão, multa, foro e aceite " +
@@ -54,7 +64,8 @@ export function buildCommercialContractPreview(input: CommercialPreviewInput, op
   if (!["combined", "separate"].includes(input.mode)) throw new Error("Modalidade de documento inválida.");
   const ordered = [...(input.services ?? [])].sort((a, b) => a.item_ordinal - b.item_ordinal);
   const sections = ordered.map((service, i) => {
-    const label = "Serviço " + (i + 1) + " (" + (normal(service.service_title) || "sem título") + ")";
+    const rental = service.service_channel === "equipment_rental";
+    const label = (rental ? "Item locado " : "Serviço ") + (i + 1) + " (" + (normal(service.service_title) || "sem título") + ")";
     if (!service.starts_on) missing.push(label + ": início");
     if (!service.ends_on) missing.push(label + ": término");
     if (service.starts_on && service.ends_on && service.ends_on < service.starts_on) missing.push(label + ": término anterior ao início");
@@ -68,21 +79,24 @@ export function buildCommercialContractPreview(input: CommercialPreviewInput, op
     }
     const quantity = service.source_snapshot?.quantity;
     const quantityText = typeof quantity === "number" && Number.isFinite(quantity) ? String(quantity) : "CONFERIR";
+    // Somente dados do contrato: sem códigos internos, sem referência a proposta externa e com o MESMO valor da cláusula 2.
     return [
       label.toUpperCase(),
-      "Canal/modalidade: " + service.service_channel,
-      "Quantidade negociada: " + quantityText,
-      "Valor do item conforme proposta original: " + money(service.source_snapshot?.totalAmount),
-      "Período: " + date(service.starts_on) + " a " + date(service.ends_on),
-      "Local: " + (normal(service.service_location) || "A CONFIRMAR"),
-      "Objeto e entregas: " + (normal(service.service_scope) || "PENDENTE"),
-      "Condições operacionais adicionais: " + (normal(service.execution_conditions) || "Não cadastradas"),
+      "Modalidade: " + (CHANNEL_TEXT[service.service_channel] ?? "Outro serviço"),
+      "Quantidade: " + quantityText,
+      "Valor total negociado: " + money(service.source_snapshot?.totalAmount),
+      (rental ? "Período de locação: " : "Período: ") + date(service.starts_on) + " a " + date(service.ends_on),
+      // Local é obrigatório (e bloqueia a emissão) no LED e na locação; nos demais, ausência = não se aplica.
+      (rental ? "Local de uso/entrega: " : "Local: ") + (normal(service.service_location)
+        || (["led_panel", "equipment_rental"].includes(service.service_channel) ? "A CONFIRMAR" : "não se aplica")),
+      (rental ? "Descrição do equipamento: " : "Objeto e entregas: ") + (normal(service.service_scope) || "PENDENTE"),
+      "Condições adicionais: " + (normal(service.execution_conditions) || "não há"),
     ].join("\n");
   });
   const common = [
     ...(options.forLegalInstrument ? [] : [DRAFT_NOTICE]),
     "Venda: " + (normal(input.reference) || "PENDENTE"),
-    "Contratante: " + (normal(input.clientName) || "PENDENTE"),
+    (ordered.every((s) => s.service_channel === "equipment_rental") ? "Locatário: " : "Contratante: ") + (normal(input.clientName) || "PENDENTE"),
   ].join("\n");
   const documents = input.mode === "combined"
     ? [{

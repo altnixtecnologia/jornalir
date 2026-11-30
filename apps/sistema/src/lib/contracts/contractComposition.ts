@@ -52,7 +52,12 @@ export interface CompositionServiceInput {
   /** Preço de TABELA no momento da montagem — nunca alterado pelo valor negociado. */
   listUnitPrice: number;
   negotiatedUnitPrice: number;
-  /** Obrigatória sempre que o negociado difere do tabelado. */
+  /**
+   * Total negociado JÁ FIXADO na venda (snapshot). Quando presente, prevalece sobre unitário × quantidade, para a
+   * cláusula 2 coincidir exatamente com o Anexo Operacional e com o Financeiro (sem diferença de arredondamento).
+   */
+  negotiatedTotal?: number;
+  /** Obrigatória sempre que o negociado difere do tabelado. USO INTERNO (auditoria/proposta): nunca vai ao contrato. */
   negotiationReason?: string;
   /** yyyy-mm-dd */
   startsOn: string;
@@ -97,9 +102,11 @@ function validIsoDate(value: string): boolean {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value);
 }
 
-export function computeServiceTotals(service: Pick<CompositionServiceInput, "quantity" | "listUnitPrice" | "negotiatedUnitPrice">): CompositionServiceTotals {
+export function computeServiceTotals(service: Pick<CompositionServiceInput, "quantity" | "listUnitPrice" | "negotiatedUnitPrice" | "negotiatedTotal">): CompositionServiceTotals {
   const listTotal = roundMoney(service.listUnitPrice * service.quantity);
-  const negotiatedTotal = roundMoney(service.negotiatedUnitPrice * service.quantity);
+  const negotiatedTotal = typeof service.negotiatedTotal === "number" && Number.isFinite(service.negotiatedTotal)
+    ? roundMoney(service.negotiatedTotal)
+    : roundMoney(service.negotiatedUnitPrice * service.quantity);
   const adjustmentAmount = roundMoney(listTotal - negotiatedTotal);
   return {
     listTotal,
@@ -195,10 +202,17 @@ function quantityText(value: number): string {
  * vigência, entrega, renovação e encerramento PRÓPRIOS. Acaba com a cláusula
  * de independência: cancelar/encerrar um serviço não cancela os demais.
  */
-export function buildNumberedServiceClauses(services: CompositionServiceInput[], options?: { defaultRenewal?: string }): string {
+export function buildNumberedServiceClauses(
+  services: CompositionServiceInput[],
+  options?: { defaultRenewal?: string; /** Locação: vocabulário próprio (item locado, LOCADORA/LOCATÁRIO). */ rental?: boolean },
+): string {
+  const rental = options?.rental === true;
+  const noun = rental ? "item" : "serviço";
   const blocks = services.map((service, index) => {
     const totals = computeServiceTotals(service);
     const channel = service.channel ? CHANNEL_LABELS[service.channel] ?? service.channel : SERVICE_KIND_LABELS[service.kind];
+    // O total fixado na venda prevalece; o unitário é informativo quando a divisão não é exata.
+    const unitIsExact = roundMoney(service.negotiatedUnitPrice * service.quantity) === totals.negotiatedTotal;
     const lines = [
       `2.${index + 1} ${service.title} — ${channel}`,
       ...(service.description ? [`Descrição: ${service.description}`] : []),
@@ -209,22 +223,26 @@ export function buildNumberedServiceClauses(services: CompositionServiceInput[],
       totals.isNegotiated
         ? `Valor unitário de tabela: ${formatMoney(service.listUnitPrice)} · Valor unitário negociado: ${formatMoney(service.negotiatedUnitPrice)}`
         : `Valor unitário: ${formatMoney(service.negotiatedUnitPrice)}`,
-      `Valor total deste serviço: ${formatMoney(totals.negotiatedTotal)}${totals.isNegotiated ? ` (valor de tabela ${formatMoney(totals.listTotal)}; ${totals.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} negociado de ${formatMoney(Math.abs(totals.adjustmentAmount))})` : ""}`,
-      ...(totals.isNegotiated && service.negotiationReason ? [`Justificativa do valor negociado: ${service.negotiationReason}`] : []),
+      `Valor total deste ${noun}: ${formatMoney(totals.negotiatedTotal)}${totals.isNegotiated ? ` (valor de tabela ${formatMoney(totals.listTotal)}; ${totals.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} negociado de ${formatMoney(Math.abs(totals.adjustmentAmount))})` : ""}${unitIsExact ? "" : "; o valor total prevalece sobre o unitário arredondado"}`,
+      // A justificativa do valor negociado é informação INTERNA (auditoria e notas da proposta): não vai ao contrato.
       ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
-      `Vigência: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
-      `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
+      `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
+      rental
+        ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
+        : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
       `Renovação: ${service.renewalNote ?? options?.defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
-      `Encerramento: ${service.terminationNote ?? "Ao término da vigência acima ou por aditivo escrito entre as partes."}`,
+      `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
     ];
     return lines.join("\n");
   });
   const totals = compositionTotals(services);
   return [
-    "2. SERVIÇOS CONTRATADOS",
+    rental ? "2. EQUIPAMENTOS LOCADOS" : "2. SERVIÇOS CONTRATADOS",
     ...blocks,
-    `2.${services.length + 1} Valor total dos serviços: ${formatMoney(totals.negotiatedTotal)}.`,
-    `2.${services.length + 2} Cada serviço acima tem vigência, valor e encerramento próprios. O cancelamento ou o encerramento de um serviço não cancela os demais automaticamente; alterações após a assinatura são feitas por aditivo versionado, sem sobrescrever o contrato original.`,
+    `2.${services.length + 1} Valor total ${rental ? "da locação" : "dos serviços"}: ${formatMoney(totals.negotiatedTotal)}.`,
+    rental
+      ? `2.${services.length + 2} Cada item acima tem período, valor e encerramento próprios. O encerramento da locação de um item não encerra a dos demais; alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.`
+      : `2.${services.length + 2} Cada serviço acima tem vigência, valor e encerramento próprios. O cancelamento ou o encerramento de um serviço não cancela os demais automaticamente; alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.`,
   ].join("\n\n");
 }
 
@@ -264,6 +282,7 @@ export function servicesFromSaleSnapshots(entries: SaleServiceSnapshotInput[]): 
       quantity,
       listUnitPrice: listPrice,
       negotiatedUnitPrice: negotiatedUnit,
+      negotiatedTotal: roundMoney(total),
       negotiationReason: roundMoney(listPrice) !== negotiatedUnit
         ? (typeof snapshot.negotiationReason === "string" && snapshot.negotiationReason.trim() ? snapshot.negotiationReason.trim() : "Valor conforme proposta aprovada.")
         : undefined,
@@ -311,7 +330,7 @@ export function formatNegotiationNote(entries: NegotiationRecordEntry[], actorNa
     `Valores negociados na montagem da contratação — por ${actorName} em ${at}:`,
     ...entries.map(
       (entry) =>
-        `- ${entry.title}: tabela ${formatMoney(entry.listUnitPrice)} → negociado ${formatMoney(entry.negotiatedUnitPrice)} (x${quantityText(entry.quantity)}; ${entry.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} de ${formatMoney(Math.abs(entry.adjustmentAmount))}, ${Math.abs(entry.adjustmentPercent).toLocaleString("pt-BR")}%). Justificativa: ${entry.reason ?? "—"}`,
+        `- ${entry.title}: tabela ${formatMoney(entry.listUnitPrice)} → negociado ${formatMoney(entry.negotiatedUnitPrice)} (x${quantityText(entry.quantity)}; ${entry.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} negociado de ${formatMoney(Math.abs(entry.adjustmentAmount))}, ${Math.abs(entry.adjustmentPercent).toLocaleString("pt-BR")}%). Justificativa: ${entry.reason ?? "—"}`,
     ),
   ].join("\n");
 }

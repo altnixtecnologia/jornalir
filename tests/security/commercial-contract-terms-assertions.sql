@@ -214,7 +214,8 @@ begin
     raise exception 'modelo ativo ou com aprovação jurídica fictícia';
   end if;
   select count(*) into v_n from public.contract_templates;
-  if v_n<>13 then raise exception 'esperados 13 modelos (6 v1 + 6 v2 + genérico)'; end if;
+  -- Versões novas são aditivas (ex.: v3 da migration 20261202100000): nunca menos que as 13 originais.
+  if v_n<13 then raise exception 'esperados ao menos 13 modelos (6 v1 + 6 v2 + genérico)'; end if;
 end
 $c$;
 
