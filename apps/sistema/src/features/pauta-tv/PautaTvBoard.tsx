@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
-import { calculateTvPagination, tvPautaMinRowPx, type TvPautaSnapshot } from "./tvModel";
+import { calculateTvPagination, msUntilExpiry, tvAspectParam, tvPautaMinRowPx, type TvPautaAspect, type TvPautaSnapshot } from "./tvModel";
 import styles from "./PautaTvBoard.module.css";
 
 function shortDate(value:string):string {
@@ -17,8 +17,20 @@ const LABELS={
   cancelled:"CANCELADA",
 } as const;
 
-export function PautaTvBoard({snapshot,deviceMode=false}:{
-  snapshot:TvPautaSnapshot;deviceMode?:boolean;
+/** Tela exibida quando a Pauta TV está desligada ou expirou. Nenhuma consulta é feita. */
+export function PautaTvOff({aspect="9:16"}:{aspect?:TvPautaAspect}):JSX.Element {
+  return <div className={styles.stage}>
+    <main className={styles.screen+" "+styles.off} data-aspect={tvAspectParam(aspect)} aria-label="Pauta TV desligada">
+      <div className={styles.brand}>INFORMATIVO REGIONAL</div>
+      <h1>PAUTA TV DESLIGADA</h1>
+      <p>A exibição é ativada manualmente no Sistema IR e se encerra à meia-noite.</p>
+      <p>Para reativar, ligue a Pauta TV no Sistema IR e atualize esta página.</p>
+    </main>
+  </div>;
+}
+
+export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
+  snapshot:TvPautaSnapshot;deviceMode?:boolean;aspect?:TvPautaAspect;
 }):JSX.Element {
   const router=useRouter();
   const [deviceSnapshot,setDeviceSnapshot]=useState(snapshot);
@@ -28,6 +40,8 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
   const [page,setPage]=useState(0);
   const [connected,setConnected]=useState(true);
   const [clock,setClock]=useState("");
+  // Desligada (resposta do servidor) ou expirada (relógio local): nenhuma consulta periódica.
+  const [halted,setHalted]=useState(false);
   const listRef=useRef<HTMLDivElement>(null);
   const timeoutRef=useRef<ReturnType<typeof setTimeout>|null>(null);
 
@@ -72,8 +86,19 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
     return ()=>clearInterval(timer);
   },[pagination.pages]);
 
+  // Expiração sem servidor e sem novo cron: o próprio aparelho encerra no horário combinado.
+  const activeUntil=activeSnapshot.activeUntil??null;
   useEffect(()=>{
-    if(!deviceMode)return;
+    const delay=msUntilExpiry(activeUntil);
+    if(delay===null)return;
+    const timer=setTimeout(()=>{
+      if(Date.parse(activeUntil as string)<=Date.now())setHalted(true);
+    },delay);
+    return ()=>clearTimeout(timer);
+  },[activeUntil]);
+
+  useEffect(()=>{
+    if(!deviceMode||halted)return;
     let disposed=false;
     let fetching=false;
     async function refresh():Promise<void>{
@@ -87,7 +112,12 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
         const response=await fetch(url,{cache:"no-store",credentials:"same-origin"});
         if(response.status===401){router.refresh();return;}
         if(!response.ok)throw Error("Falha de conexão");
-        const next=(await response.json()) as TvPautaSnapshot;
+        const next=(await response.json()) as TvPautaSnapshot|{inactive:true};
+        if("inactive" in next){
+          // Desativada manualmente: encerra o ciclo; reativar exige atualizar a página.
+          if(!disposed){disposed=true;clearInterval(interval);setHalted(true);}
+          return;
+        }
         if(!disposed){setDeviceSnapshot(next);setConnected(true);}
       }catch{if(!disposed)setConnected(false);}
       finally{fetching=false;}
@@ -102,10 +132,10 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
       window.removeEventListener("online",onOnline);
       window.removeEventListener("offline",onOffline);
     };
-  },[deviceMode,router]);
+  },[deviceMode,router,halted]);
 
   useEffect(()=>{
-    if(deviceMode)return;
+    if(deviceMode||halted)return;
     // Sessão autenticada com permissões de Pauta (nunca service_role na TV).
     // Eventos chegam por Realtime; fallback a cada minuto cobre reconexões
     // e alterações feitas fora desta instância.
@@ -144,14 +174,16 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
       window.removeEventListener("offline",onOffline);
       void client.removeChannel(channel);
     };
-  },[router,activeSnapshot.weekStart,deviceMode]);
+  },[router,activeSnapshot.weekStart,deviceMode,halted]);
 
   const toggleFullscreen=()=>{
     if(document.fullscreenElement){void document.exitFullscreen();return;}
     void document.documentElement.requestFullscreen?.();
   };
 
-  return <main className={styles.screen} aria-label="Painel de fechamento do jornal">
+  if(halted)return <PautaTvOff aspect={aspect}/>;
+
+  return <div className={styles.stage}><main className={styles.screen} data-aspect={tvAspectParam(aspect)} aria-label="Painel de fechamento do jornal">
     <header className={styles.header}>
       <div className={styles.brand}>INFORMATIVO REGIONAL</div>
       <div className={styles.titleRow}>
@@ -197,5 +229,5 @@ export function PautaTvBoard({snapshot,deviceMode=false}:{
       <span className={connected?styles.online:styles.offline}>● {connected?"SINCRONIZADO":"RECONECTANDO"}</span>
       <span>{clock}h · JORNAL IR</span>
     </footer>
-  </main>;
+  </main></div>;
 }

@@ -274,7 +274,7 @@ export function PdfVisualCaptureModal({ edition, onClose }: Props): JSX.Element 
         }
         throw new Error(reason);
       }
-      const next = await getDocument({ url, withCredentials: true }).promise;
+      const next = await getDocument({ url, withCredentials: true, isEvalSupported: false }).promise;
       const old = pdfRef.current;
       pdfRef.current = next;
       setPdf(next);
@@ -458,7 +458,7 @@ export function PdfVisualCaptureModal({ edition, onClose }: Props): JSX.Element 
     setMessage("Abrindo PDF local…");
     try {
       const data = new Uint8Array(await file.arrayBuffer());
-      const next = await getDocument({ data }).promise;
+      const next = await getDocument({ data, isEvalSupported: false }).promise;
       const old = pdfRef.current;
       pdfRef.current = next;
       setPdf(next);

@@ -252,7 +252,7 @@ export function EdicoesManager({ editions }: EdicoesManagerProps): JSX.Element {
       .map((value) => value.toString(16).padStart(2, "0"))
       .join("");
 
-    const pdf = await getDocument({ data: new Uint8Array(bytes) }).promise;
+    const pdf = await getDocument({ data: new Uint8Array(bytes), isEvalSupported: false }).promise;
     const page = await pdf.getPage(1);
     const base = page.getViewport({ scale: 1 });
     const scale = Math.max(1, Math.min(2, 960 / base.width));

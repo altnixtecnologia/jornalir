@@ -17,6 +17,8 @@ export interface TvPautaSnapshot {
   completed: number;
   pending: number;
   generatedAt: string;
+  /** Fim da ativação (meia-noite de Brasília): a TV interrompe as consultas neste instante. */
+  activeUntil?: string | null;
 }
 
 export function deriveTvPautaStatus(item: WeeklyPautaItem): TvPautaCard["status"] {
@@ -145,4 +147,19 @@ export function calculateTvPagination(
     pages:Math.ceil(items/perPage),
     rowPx:Math.max(0,Math.floor((safeHeight-Math.max(0,perPage-1)*gapPx)/perPage)),
   };
+}
+
+export const tvPautaAspects=["9:16","16:9","4:3","5:4"] as const;
+export type TvPautaAspect=typeof tvPautaAspects[number];
+/** Valor de URL: "9x16". Qualquer outro valor cai no padrão 9:16 (compatível com TVs já pareadas). */
+export function parseTvAspect(value:string|null|undefined):TvPautaAspect {
+  return tvPautaAspects.find(item=>item.replace(":","x")===value)??"9:16";
+}
+export function tvAspectParam(aspect:TvPautaAspect):string {return aspect.replace(":","x");}
+/** Atraso até a expiração, limitado ao máximo aceito por setTimeout. */
+export function msUntilExpiry(activeUntil:string|null|undefined,now:number=Date.now()):number|null {
+  if(!activeUntil)return null;
+  const target=Date.parse(activeUntil);
+  if(!Number.isFinite(target))return null;
+  return Math.min(Math.max(0,target-now),2147483647);
 }

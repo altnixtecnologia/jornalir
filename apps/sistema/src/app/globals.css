@@ -8855,3 +8855,24 @@ details.pauta-item:has(.workflow-pauta-tools)>.workflow-collapsed-summary{paddin
   .materias-toolbar > *, .materias-toolbar form { min-width: 0; max-width: 100%; }
   .materias-toolbar .materias-count { white-space: normal; }
 }
+
+/* Pauta TV: modal compacto de ativacao (liga/desliga, formato, abrir). */
+button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;}
+.pauta-tv-modal-backdrop{position:fixed;inset:0;z-index:2000;background:rgba(16,24,40,.45);display:grid;place-items:center;padding:12px;}
+.pauta-tv-modal{width:min(360px,100%);background:#fff;border-radius:12px;padding:14px 16px;display:grid;gap:10px;box-shadow:0 12px 36px rgba(0,0,0,.28);}
+.pauta-tv-modal header{display:flex;align-items:center;justify-content:space-between;}
+.pauta-tv-modal h2{margin:0;font-size:16px;}
+.pauta-tv-modal header button{border:0;background:transparent;font-size:22px;line-height:1;cursor:pointer;}
+.pauta-tv-switch-row{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--muted);}
+.pauta-tv-switch-row .is-current{color:var(--ink);font-weight:800;}
+.pauta-tv-switch-row .switch-control:disabled{opacity:.55;cursor:not-allowed;}
+.pauta-tv-status,.pauta-tv-hint,.pauta-tv-error{margin:0;font-size:12px;line-height:1.4;}
+.pauta-tv-hint{color:var(--muted);font-size:11px;}
+.pauta-tv-error{color:#a42b2b;}
+.pauta-tv-aspects{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;border:0;padding:0;margin:0;}
+.pauta-tv-aspects legend{font-size:12px;font-weight:700;padding:0;margin-bottom:6px;}
+.pauta-tv-aspects label{display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #c9ccd8;border-radius:7px;padding:7px 2px;font-size:12px;cursor:pointer;}
+.pauta-tv-aspects label.is-selected{border-color:var(--brand);background:#eef0fb;font-weight:800;}
+.pauta-tv-aspects input{margin:0;}
+.pauta-tv-open{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:38px;}
+.pauta-tv-open:disabled{opacity:.5;cursor:not-allowed;}

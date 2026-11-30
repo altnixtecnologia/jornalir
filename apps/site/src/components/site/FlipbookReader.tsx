@@ -109,6 +109,8 @@ export function FlipbookReader({ pdfUrl, title, zoomPercent }: FlipbookReaderPro
         setCurrentPage(0);
         const task = getDocument({
           url: pdfUrl,
+          // Mitigação GHSA-wgrm-67xf-hhpq (pdfjs-dist 3.x): sem avaliação dinâmica de fontes.
+          isEvalSupported: false,
           disableAutoFetch: false,
           disableStream: false,
           rangeChunkSize: 262144,

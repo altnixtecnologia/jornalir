@@ -176,7 +176,7 @@ export function SignatureFieldLayoutEditor({
       const response = await fetch(url.url, { cache: "no-store" });
       if (!response.ok) throw new Error("Não foi possível carregar o PDF privado.");
       const bytes = new Uint8Array(await response.arrayBuffer());
-      loaded = await getDocument({ data: bytes }).promise;
+      loaded = await getDocument({ data: bytes, isEvalSupported: false }).promise;
       if (disposed) { await loaded.destroy(); return; }
       setPdf(loaded);
       setFields(saved.fields);
