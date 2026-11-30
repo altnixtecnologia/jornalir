@@ -1,5 +1,16 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 30/11/2026 (18) — Ajustes finais: financeiro, suspensão, notificações, assinaturas e assinador (SOMENTE LOCAL; nada publicado)
+
+- **Relatório completo:** `docs/AJUSTES-FINAIS-FINANCEIRO-NOTIFICACOES-20261202.md`.
+- Tolerância padrão 3 dias (suspensão automática no 4º dia, só LED); tolerância acordada na contratação passa a valer na suspensão; assinatura impressa só com suspensão manual.
+- WhatsApp (desligado, templates a aprovar): lembrete 2 dias antes, aviso na véspera da suspensão, 1º aviso de atraso por ocorrência na assinatura, frase obrigatória em todo atraso.
+- Corrigido: Pix pendente com valor maior que o saldo após recebimento parcial deixava de ser bloqueado (envio, prévia, painel e página pública).
+- Lembretes internos de saldo parcial vencido a cada 15 dias (sininho agrupado + Telegram), desligados por `FINANCE_PARTIAL_REMINDERS_ENABLED`.
+- Modelos v3 ajustados às decisões (reajuste facultativo, caução 10 dias úteis, avulsa sem prazo/penalidade); exportação atualizada na Área de Trabalho.
+- Assinador homologado **localmente** (pilha descartável, celular emulado, dados fictícios); achado pendente de decisão: em rodada com vários signatários a caixa CONTRATANTE fica com quem assina primeiro.
+- Migration nova `20261202110000` (10ª pendente). As 10 aplicam em ordem estrita num ambiente descartável; `20261117193000` investigada (sem impacto em produção; bloqueia só instalação nova).
+
 ## 30/11/2026 (14) — AUDITORIA GERAL CONSOLIDADA concluída localmente; AGUARDANDO autorização do proprietário para publicar
 
 - **Relatório completo:** `docs/AUDITORIA-GERAL-20261130.md` (branches/commits, problemas por gravidade, correções, testes e compilações, segurança, consumo medido x estimado, migrations, ordem de publicação, reversão e impedimentos).
