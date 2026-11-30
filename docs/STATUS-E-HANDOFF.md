@@ -4087,3 +4087,9 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 ## Compatibilidade operacional — 26/11/2026
 
 - Antes de liberar, respeitar campos opcionais atuais: WhatsApp vazio é válido, sem fallback para telefone; e-mail pode ser limpo na ficha onde hoje é opcional. A validação de formato continua quando preenchido. Ajustado contrato/SQL de preparação (ainda não aplicado) e testes. Cadastro novo com e-mail segue requisito da listagem existente. CPF/CNPJ no Informativo hoje é opcional e sem tipo PF/PJ explícito: não presumir o tipo fiscal nem tornar obrigatório silenciosamente. A criação central continua bloqueada até resolver o caso sem documento mantendo a experiência atual. Não alterar UI do Jornal ou Informativo para contornar o contrato.
+
+## 30/11/2026 — (15) Correções finais após a auditoria (local, sem publicação)
+
+- Pauta TV: botão "Pauta TV" com modal (liga/desliga, formatos 9:16/16:9/4:3/5:4, abrir). Desligada por padrão; expira à meia-noite de Brasília sem cron; TV aberta encerra consultas ao receber desativação ou expirar; reativar exige atualizar a página; controle só owner/admin; `module_enabled` permite desabilitar o módulo. Migration `20261201150000_tv_pauta_activation` (8ª pendente, **não aplicada em produção**; o código novo depende dela). Validada em Chrome real e por SQL.
+- Dependências: 0 críticas / 2 altas no Jornal IR (era 2 / 10); `node-forge` 1.4.4, `undici` 8.14.0, `tar` ≥ 7.5.22 na cadeia opcional do canvas, `next@14.2.33` órfão removido, `isEvalSupported:false` em todas as chamadas do pdfjs 3.x. Adiados com justificativa: major do pdfjs-dist e Tiptap 2→3. O `next@15.5.29` não tem aviso aplicável.
+- Registros de exibições: medido com 833 mil eventos sintéticos; sem necessidade de índice. Nenhum dado alterado. Relatório e riscos: `docs/CORRECOES-FINAIS-APOS-AUDITORIA-20261130.md`. Aguardando autorização para publicar.
