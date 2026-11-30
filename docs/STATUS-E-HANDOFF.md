@@ -1,5 +1,13 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 30/11/2026 (13) — Finalização das pendências antes da auditoria geral (SOMENTE LOCAL; nada publicado; auditoria NÃO iniciada)
+
+- **Documento completo:** `docs/FINALIZACAO-PENDENCIAS-20261130.md` (cadastro por sistema, contratos externos nos consumidores, layout financeiro, responsividade, Telegram, organização dos repositórios, testes, migrations e impedimentos).
+- Informativo/Platform: nova branch `feat/integracao-sistemas-jornalir-20261130` (Platform lista só clientes habilitados pelo Jornal IR, sem duplicar; Informativo e Platform consultam contratos externos centralizados, somente leitura). Correção de 390 px no relatório (filtros fixos só ≥ 901 px).
+- As "13 alterações" do VS Code são do checkout principal do Informativo (NovaStar/relatórios de credencial/scripts temporários/logs da JVM), anteriores a esta frente e **intocadas**; não commitar os que citam credenciais.
+- Produção (só leitura): as 7 migrations pendentes seguem **ausentes**; Telegram da agenda sem nenhum registro porque nenhum compromisso tem lembrete configurado (não prova defeito nem funcionamento).
+- Testes: 1034 = 1031 aprovados + 2 ignorados + 1 falha preexistente por diretório de execução (passa da raiz).
+
 ## 29/11/2026 (12) — Consolidação final de ajustes: Telegram financeiro, avisos do portal, contratos externos, disponibilidade por sistema, App Links (SOMENTE LOCAL; nada publicado, nenhuma automação ativada)
 
 - **Relatório completo:** `docs/CONSOLIDACAO-FINAL-AJUSTES-20261129.md` (branches/commits, testes, migrations, configurações pendentes, limitações e pendências de publicação). Identidade comercial só documentada: `docs/IDENTIDADE-COMERCIAL-PROPOSTAS-20261129.md` (Vitrinix/inFormare, não aprovadas).
