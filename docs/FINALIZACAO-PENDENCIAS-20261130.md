@@ -76,14 +76,14 @@ Outros estados (todos preservados, nenhum alterado por mim):
 2. `feat/telegram-financeiro-notificacoes-20261129` → `b0a95978`
 3. `feat/deep-links-ir-controle-20261129` → `69262be5`
 4. `feat/disponibilidade-cadastral-sistemas-20261129` → `2d69e67a`
-5. `feat/contratos-externos-centralizados-20261129` → `0f44c8b2` (+ commit de documentação desta etapa)
+5. `feat/contratos-externos-centralizados-20261129` → `d89efc1f` (`73399900` + documentação)
 
 **App IR Controle** — `feat/ir-controle-app-links-20261129` → `039382cc` (a partir da release v002 `c3582812`; **sem build**). Independente dos itens acima.
 
 **Informativo / Platform** (mesma base de código) — nesta ordem; `merge-tree` confirmou **ausência de conflito** entre elas:
 
 1. `fix/financeiro-individual-20261129` → `31099ae2` (`c11c8eb3`, `13c8f755`, `8ef98db6`, docs)
-2. `feat/integracao-sistemas-jornalir-20261130` → `ff41e659` (`7da73bc1`; parte da anterior)
+2. `feat/integracao-sistemas-jornalir-20261130` → `5acdaa6f` (`7da73bc1`, `ff41e659`; parte da anterior)
 3. `feat/relatorio-comprovacao-20261129` → `c4a11428` (`6cf31a2b`, `88d07cf8`; arquivos disjuntos)
 
 Publicação (quando autorizada): Jornal IR **depois** das migrations; Informativo/Platform depois do Jornal IR (consultas novas respondem 503/vazio enquanto o Jornal IR não tiver as rotas).
