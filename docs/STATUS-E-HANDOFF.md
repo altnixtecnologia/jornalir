@@ -4100,3 +4100,12 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 - Mouse: inicia após 5 px de movimento. Toque: inicia após segurar ~0,3 s (movimento antes disso é rolagem normal da página); durante o arraste a rolagem é bloqueada só nessa lista. O arraste HTML5 antigo (que não funcionava no toque) foi substituído; nenhuma biblioteca nova.
 - Gravação inalterada: `reorderArticleMedia`/`normalizeOrderedMedia`; a primeira posição continua sendo a capa. Imagens, editor de matérias e ações existentes (capa, visualizar, recortar, substituir, remover, legenda/crédito) não foram alterados. Lógica pura em `mediaPointerSort.ts`.
 - Testes direcionados: `media-pointer-sort` (7) + `article-cover-choice`: 10/10; `tsc` limpo. Não testado em dispositivo físico de toque (sem aparelho nesta máquina). Nada publicado.
+
+## 02/12/2026 — (17) Revisão final dos sete modelos de contrato e versionamento oficial (local, sem publicação)
+
+- Novas versões (v3 dos seis modelos + v2 do genérico) na migration aditiva `20261202100000_contract_templates_v3_legal_review.sql` (9ª pendente), todas inativas e sem aprovação jurídica; versões anteriores e documentos emitidos intactos.
+- Segurança do versionamento: seleção automática, vínculo de modelo, emissão comercial e trava de documentos passam a exigir a versão OFICIAL (ativa + aprovada + texto idêntico ao aprovado), não "a mais recente"; genérico nunca substitui impresso/site/LED/locação; geração institucional definitiva passa a conferir o modelo oficial no servidor e no banco.
+- Política: multa até 2%, juros até 1% a.m. (interface, servidor, banco; sem retroatividade); renovação automática bloqueada até regra de reajuste. Correção monetária só como redação sugerida.
+- PDF com corpo 12 pt, destaques, LOCADORA/LOCATÁRIO; cláusula 2 e Anexo com o mesmo valor; informações internas retiradas.
+- Testes: SQL v3 OK; TS 169/169; core 282/282; documentos de teste dos 7 modelos inspecionados. Relatório: `docs/CONTRATOS-REVISAO-JURIDICA-V3-20261202.md`. Exportação: `MODELOS-CONTRATOS-REVISADOS.txt` (Área de Trabalho).
+- Imagens das matérias (commit c365687c): arraste pelo card inteiro validado no Chrome local (desktop e emulação mobile); corrigidos o toque sobre a foto (ajuste de alvo do navegador) e a perda de legenda/crédito ao definir capa. A interface publicada ainda não tem o ajuste (commit só local).
