@@ -5,6 +5,10 @@ import { ArticleImageEditorModal } from "./ArticleImageEditorModal";
 import { PreUploadImageCrop } from "./PreUploadImageCrop";
 import { DesktopArticleImageCrop } from "./DesktopArticleImageCrop";
 import styles from "./ArticleMediaPicker.module.css";
+import {
+  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement,
+  MEDIA_SORT_MOUSE_THRESHOLD_PX, MEDIA_SORT_TOUCH_CANCEL_PX, MEDIA_SORT_TOUCH_HOLD_MS,
+} from "./mediaPointerSort";
 
 type MediaIcon = "view" | "edit" | "replace" | "remove" | "help" | "cover";
 function MediaActionIcon({ kind }: { kind: MediaIcon }): JSX.Element {
@@ -110,6 +114,94 @@ export function ArticleMediaPicker({
     };
   }, [showActionHelp]);
   const [draggedMediaId, setDraggedMediaId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; placement: "before" | "after" } | null>(null);
+  const sortListRef = useRef<HTMLOListElement | null>(null);
+  const sortActiveRef = useRef(false);
+  const orderedIdsRef = useRef<string[]>([]);
+  orderedIdsRef.current = orderedMedia.map((item) => item.mediaAssetId);
+  const onReorderRef = useRef(onReorderMedia);
+  onReorderRef.current = onReorderMedia;
+
+  // Evita que a página role enquanto uma imagem está sendo arrastada no toque (listener não passivo).
+  useEffect(() => {
+    const list = sortListRef.current;
+    if (!list) return;
+    const block = (event: TouchEvent): void => { if (sortActiveRef.current && event.cancelable) event.preventDefault(); };
+    list.addEventListener("touchmove", block, { passive: false });
+    return () => list.removeEventListener("touchmove", block);
+  });
+
+  /** Arraste do card inteiro (mouse: após 5 px; toque: após segurar ~0,3 s, para não atrapalhar a rolagem). */
+  function startCardSort(event: React.PointerEvent<HTMLLIElement>, mediaAssetId: string): void {
+    if (event.button !== 0 || !event.isPrimary || sortActiveRef.current) return;
+    if (isSortBlockedTarget(event.target as Element)) return;
+    const isTouch = event.pointerType === "touch" || event.pointerType === "pen";
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const pointerId = event.pointerId;
+    let lastY = startY;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let raf = 0;
+    let target: { id: string; placement: "before" | "after" } | null = null;
+
+    const cleanup = (): void => {
+      if (timer) clearTimeout(timer);
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("keydown", onKey);
+      document.body.classList.remove("article-media-sorting");
+      sortActiveRef.current = false;
+      setDraggedMediaId(null);
+      setDropTarget(null);
+    };
+    const activate = (): void => {
+      sortActiveRef.current = true;
+      setDraggedMediaId(mediaAssetId);
+      document.body.classList.add("article-media-sorting");
+      const tick = (): void => {
+        const delta = sortAutoScrollDelta(lastY, window.innerHeight);
+        if (delta) window.scrollBy(0, delta);
+        raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    const locate = (clientX: number, clientY: number): void => {
+      const element = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("li[data-media-id]");
+      const id = element?.dataset.mediaId;
+      if (!element || !id || id === mediaAssetId) { target = null; setDropTarget(null); return; }
+      const placement = sortPlacement(clientY, element.getBoundingClientRect());
+      target = isNoopSort(orderedIdsRef.current, mediaAssetId, id, placement) ? null : { id, placement };
+      setDropTarget({ id, placement });
+    };
+    function onMove(move: PointerEvent): void {
+      if (move.pointerId !== pointerId) return;
+      lastY = move.clientY;
+      if (!sortActiveRef.current) {
+        const distance = Math.hypot(move.clientX - startX, move.clientY - startY);
+        if (isTouch) { if (distance > MEDIA_SORT_TOUCH_CANCEL_PX) cleanup(); return; } // moveu antes de segurar: é rolagem
+        if (distance < MEDIA_SORT_MOUSE_THRESHOLD_PX) return;
+        activate();
+      }
+      locate(move.clientX, move.clientY);
+    }
+    function onUp(up: PointerEvent): void {
+      if (up.pointerId !== pointerId) return;
+      const wasActive = sortActiveRef.current;
+      const finalTarget = target;
+      cleanup();
+      if (wasActive && finalTarget) onReorderRef.current(mediaAssetId, finalTarget.id, finalTarget.placement);
+    }
+    function onCancel(cancel: PointerEvent): void { if (cancel.pointerId === pointerId) cleanup(); }
+    function onKey(key: KeyboardEvent): void { if (key.key === "Escape") cleanup(); }
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("keydown", onKey);
+    if (isTouch) timer = setTimeout(() => { timer = null; activate(); }, MEDIA_SORT_TOUCH_HOLD_MS);
+  }
   const [lastUploadNotice, setLastUploadNotice] = useState<string | null>(null);
   const [uploadDialog, setUploadDialog] = useState<{
     total: number;
@@ -445,7 +537,7 @@ export function ArticleMediaPicker({
         {orderedMedia.length === 0 ? (
           <p className="helper-text">Nenhuma imagem vinculada a esta matéria.</p>
         ) : (
-          <ol className="article-media-list">
+          <ol className="article-media-list" ref={sortListRef}>
             {orderedMedia.map((item, index) => {
               const asset = assetById.get(item.mediaAssetId);
               if (!asset) return null;
@@ -454,39 +546,21 @@ export function ArticleMediaPicker({
               return (
                 <li
                   key={item.mediaAssetId}
-                  className={`article-media-row ${draggedMediaId === item.mediaAssetId ? "is-dragging" : ""}`}
-                  onDragOver={(event) => {
-                    if (!draggedMediaId || draggedMediaId === item.mediaAssetId) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    if (!draggedMediaId || draggedMediaId === item.mediaAssetId) return;
-                    const bounds = event.currentTarget.getBoundingClientRect();
-                    const placement = event.clientY > bounds.top + bounds.height / 2 ? "after" : "before";
-                    onReorderMedia(draggedMediaId, item.mediaAssetId, placement);
-                    setDraggedMediaId(null);
-                  }}
+                  data-media-id={item.mediaAssetId}
+                  className={`article-media-row is-sortable ${draggedMediaId === item.mediaAssetId ? "is-dragging" : ""}${dropTarget?.id === item.mediaAssetId ? ` drop-${dropTarget.placement}` : ""}`}
+                  onPointerDown={(event) => startCardSort(event, item.mediaAssetId)}
                 >
-                  <button
-                    type="button"
+                  <span
                     className="article-media-drag-handle"
-                    draggable
-                    onDragStart={(event) => {
-                      setDraggedMediaId(item.mediaAssetId);
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", item.mediaAssetId);
-                    }}
-                    onDragEnd={() => setDraggedMediaId(null)}
-                    aria-label={`Arrastar ${asset.reference} para reordenar`}
+                    role="img"
+                    aria-label={`Arraste o cartão de ${asset.reference} para reordenar`}
                     title="Arraste para reordenar"
                   >
                     ⋮⋮
-                  </button>
+                  </span>
 
                   <div className={`article-media-thumb-wrap ${styles.coverThumbWrapper}`}>
-                    <img src={asset.url} alt={asset.altText ?? asset.reference} />
+                    <img src={asset.url} alt={asset.altText ?? asset.reference} draggable={false} />
                     <button type="button" className={styles.coverThumbAction}
                       aria-pressed={isCover}
                       aria-label={isCover ? `Capa selecionada: ${asset.reference}` : `Definir ${asset.reference} como capa`}

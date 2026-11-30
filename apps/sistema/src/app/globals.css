@@ -4263,6 +4263,39 @@ button.secondary-link {
 .article-media-drag-handle:active {
   cursor: grabbing;
 }
+/* Arraste do card inteiro (mouse e toque). Controles interativos mantêm o cursor próprio. */
+.article-media-row.is-sortable {
+  cursor: grab;
+  position: relative;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.article-media-row.is-sortable .article-media-thumb-wrap img { -webkit-user-drag: none; user-select: none; }
+.article-media-row.is-sortable button,
+.article-media-row.is-sortable label,
+.article-media-row.is-sortable summary,
+.article-media-row.is-sortable a { cursor: pointer; }
+.article-media-row.is-sortable button:disabled { cursor: not-allowed; }
+.article-media-row.is-sortable input[type="text"],
+.article-media-row.is-sortable input:not([type]),
+.article-media-row.is-sortable textarea { cursor: text; -webkit-user-select: text; user-select: text; }
+.article-media-row.is-dragging { cursor: grabbing; }
+body.article-media-sorting,
+body.article-media-sorting .article-media-row.is-sortable { cursor: grabbing; }
+.article-media-row.drop-before::before,
+.article-media-row.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--brand);
+  pointer-events: none;
+}
+.article-media-row.drop-before::before { top: -7px; }
+.article-media-row.drop-after::after { bottom: -7px; }
 .article-media-thumb-wrap {
   position: relative;
   width: 82px;
