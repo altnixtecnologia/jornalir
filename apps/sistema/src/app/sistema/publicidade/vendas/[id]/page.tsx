@@ -5,6 +5,7 @@ import { ModuleHeader } from "../../../../../components/admin/ModuleHeader";
 import { ALTNIX_SERVICE_AUTH_RELEASED } from "../../../../../lib/integrations/altnixServiceAuthorization";
 import { AltnixServiceAuthorizationPanel } from "../../../../../features/comercial/AltnixServiceAuthorizationPanel";
 import { CommercialSaleDetail } from "../../../../../features/comercial/CommercialSaleDetail";
+import { ExternalContractPanel, type ExternalContractRecordView } from "../../../../../features/comercial/ExternalContractPanel";
 import { CommercialContractPreparationPanel, type CommercialContractServiceView } from "../../../../../features/comercial/CommercialContractPreparationPanel";
 import { CommercialSignersPreparationPanel, type CommercialSignerPreparation } from "../../../../../features/comercial/CommercialSignersPreparationPanel";
 import {CommercialSignatureRequestsPanel, type CommercialRequestView} from "../../../../../features/comercial/CommercialSignatureRequestsPanel";
@@ -44,6 +45,11 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
     getDraftService(supabase).getByOrigin("jornal_ir", "commercial_sale", sale.id),
     sale.proposalId ? getCommercialProposalService(supabase).getById(sale.proposalId).catch(() => null) : Promise.resolve(null),
   ]);
+
+  // Contratos externos centralizados (migration 20261201140000); tabela ausente antes da migration => lista vazia.
+  const externalRecordsResult = await supabase.from("external_contract_records")
+    .select("id,signature_method,signed_on,valid_from,valid_until,parties,document_sha256,size_bytes,original_filename,origin_system,origin_reference,created_at,superseded_at,notes")
+    .eq("commercial_sale_id", sale.id).order("created_at", { ascending: false });
 
   const [contractWide, canPrepare, canReview] = await Promise.all([
     supabase.from("commercial_contract_packages")
@@ -219,6 +225,9 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         }))}
         loadError={contractLoadError ?? issuedDocumentsResult?.error?.message ?? reviewEventsResult?.error?.message}
       />
+      <ExternalContractPanel saleId={sale.id}
+        records={(externalRecordsResult.error ? [] : externalRecordsResult.data ?? []) as unknown as ExternalContractRecordView[]}
+        canRegister={canPrepare.data === true} />
       {pkg && !contractLoadError ? (
         <CommercialContractWaiverPanel
           saleId={sale.id}
