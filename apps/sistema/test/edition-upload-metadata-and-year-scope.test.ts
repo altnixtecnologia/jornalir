@@ -9,7 +9,7 @@ const backfill = readFileSync(new URL("../scripts/backfill-editions-archive-meta
 
 test("upload atual já calcula SHA-256 dos bytes reais, páginas e capa", () => {
   assert.match(editor, /crypto\.subtle\.digest\("SHA-256", bytes\)/);
-  assert.match(editor, /getDocument\(\{ data: new Uint8Array\(bytes\) \}\)/);
+  assert.match(editor, /getDocument\(\{ data: new Uint8Array\(bytes\), isEvalSupported: false \}\)/);
   assert.match(editor, /return \{ sha256, pageCount: pdf\.numPages, cover \}/);
   assert.match(editor, /sha256: prepared\.sha256/);
   assert.match(editor, /pageCount: prepared\.pageCount/);
