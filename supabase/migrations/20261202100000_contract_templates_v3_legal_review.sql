@@ -42,12 +42,14 @@ As partes acima qualificadas celebram o presente contrato de assinatura (referê
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender a entrega dos exemplares, informando o CONTRATANTE pelos canais de comunicação previstos neste contrato. Durante a suspensão não haverá entrega de exemplares.**
-4.3 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá a entrega a partir da edição seguinte possível.
-4.4 A suspensão não extingue as obrigações financeiras já vencidas.
+**4.2 O atraso no pagamento não suspende automaticamente a entrega dos exemplares. Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos e não havendo acordo de pagamento, a CONTRATADA poderá, por decisão expressa e mediante aviso prévio ao CONTRATANTE pelos canais de comunicação previstos neste contrato, suspender a entrega. Durante a suspensão não haverá entrega de exemplares.**
+4.3 Enquanto houver negociação em andamento ou pagamentos parciais acordados, a entrega poderá ser mantida normalmente.
+4.4 Confirmada a regularização do pagamento ou firmado acordo, a CONTRATADA restabelecerá a entrega a partir da edição seguinte possível.
+4.5 A suspensão não extingue as obrigações financeiras já vencidas e não cancela a assinatura.
 
-5. VIGÊNCIA E RENOVAÇÃO
-De {{contrato.vigencia_inicio}} a {{contrato.vigencia_fim}}. {{condicao_renovacao}}
+5. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+5.1 De {{contrato.vigencia_inicio}} a {{contrato.vigencia_fim}}. {{condicao_renovacao}}
+5.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 6. OBRIGAÇÕES DAS PARTES
 6.1 Do CONTRATANTE: manter atualizado o endereço de entrega e os contatos e efetuar o pagamento nos prazos acordados.
@@ -100,7 +102,7 @@ CONTRATADA$content$,
   },
   {
     "key": "condicao_renovacao",
-    "label": "Renovação (padrão: sem renovação automática; automática bloqueada até haver regra de reajuste)",
+    "label": "Renovação (padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -156,8 +158,8 @@ Veiculação de publicidade em edição(ões) impressa(s) do Jornal Informativo 
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será informada ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
-4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço.
+**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será precedida de aviso ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
+4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
 
@@ -174,11 +176,12 @@ Veiculação de publicidade em edição(ões) impressa(s) do Jornal Informativo 
 6. ERRO DE PUBLICAÇÃO
 Ocorrendo erro de publicação atribuível à CONTRATADA que comprometa a mensagem do anúncio (por exemplo, troca de material, omissão ou alteração de dados fornecidos corretamente), o CONTRATANTE poderá optar pela republicação sem custo na próxima edição disponível, pelo abatimento proporcional do preço ou por outra compensação acordada por escrito, sem prejuízo dos demais direitos previstos em lei.
 
-7. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+7. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+7.1 A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+7.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 8. CANCELAMENTO E RESCISÃO
-8.1 Veiculação única ainda não realizada poderá ser cancelada pelo CONTRATANTE, por escrito, até o prazo de entrega do material previsto neste contrato; os valores pagos referentes a ela serão restituídos ou compensados, deduzidos apenas custos de produção comprovadamente realizados a pedido do CONTRATANTE.
+8.1 O cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito e a legislação aplicável, sem cobrança pela veiculação não realizada além dos custos comprovadamente incorridos a pedido do CONTRATANTE.
 **8.2 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e dos serviços efetivamente prestados; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
 8.3 O cancelamento ou o encerramento de um serviço não cancela os demais.
 8.4 Em caso de descumprimento de obrigação contratual, a parte prejudicada poderá rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
@@ -245,7 +248,7 @@ CONTRATADA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -301,8 +304,8 @@ Veiculação de publicidade digital no site do Jornal Informativo Regional, conf
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será informada ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
-4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço.
+**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será precedida de aviso ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
+4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
 
@@ -324,11 +327,12 @@ Veiculação de publicidade digital no site do Jornal Informativo Regional, conf
 7. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
 Havendo indisponibilidade técnica que impeça a veiculação ou exibição contratada por causa imputável à CONTRATADA, aplica-se o seguinte critério: {{criterio_compensacao}}. Esse critério não exclui os demais direitos assegurados ao CONTRATANTE pela legislação.
 
-8. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+8.1 A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 9. CANCELAMENTO E RESCISÃO
-9.1 Veiculação única ainda não realizada poderá ser cancelada pelo CONTRATANTE, por escrito, até o prazo de entrega do material previsto neste contrato; os valores pagos referentes a ela serão restituídos ou compensados, deduzidos apenas custos de produção comprovadamente realizados a pedido do CONTRATANTE.
+9.1 O cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito e a legislação aplicável, sem cobrança pela veiculação não realizada além dos custos comprovadamente incorridos a pedido do CONTRATANTE.
 **9.2 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e dos serviços efetivamente prestados; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
 9.3 O cancelamento ou o encerramento de um serviço não cancela os demais.
 9.4 Em caso de descumprimento de obrigação contratual, a parte prejudicada poderá rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
@@ -400,7 +404,7 @@ CONTRATADA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -456,11 +460,12 @@ Exibição de conteúdo publicitário em painel(is) LED, nos locais e períodos 
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender exclusivamente a prestação da exibição a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será informada ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
-4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço.
+**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos, a CONTRATADA poderá suspender exclusivamente a prestação da exibição a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será precedida de aviso ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
+4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
 4.6 A suspensão alcança somente a veiculação do CONTRATANTE inadimplente: não interrompe o funcionamento do painel nem a veiculação de outros anunciantes.
+4.7 Nos serviços de painel LED, a suspensão poderá ser executada automaticamente pelo sistema de gestão no dia seguinte ao término da tolerância, somente se o débito do próprio serviço permanecer vencido na data da execução, e o restabelecimento ocorrerá automaticamente após a confirmação da regularização.
 
 5. MATERIAL PUBLICITÁRIO, DIREITOS E CONTEÚDO
 5.1 O CONTRATANTE fornecerá o material publicitário (arte, texto, imagem, áudio ou vídeo) com antecedência mínima de {{prazo_material_horas}} horas do início da veiculação ou do fechamento da edição, conforme as especificações técnicas informadas por escrito pela CONTRATADA.
@@ -481,11 +486,12 @@ Exibição de conteúdo publicitário em painel(is) LED, nos locais e períodos 
 7. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
 Havendo indisponibilidade técnica que impeça a veiculação ou exibição contratada por causa imputável à CONTRATADA, aplica-se o seguinte critério: {{criterio_compensacao}}. Esse critério não exclui os demais direitos assegurados ao CONTRATANTE pela legislação.
 
-8. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+8.1 A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 9. CANCELAMENTO E RESCISÃO
-9.1 Veiculação única ainda não realizada poderá ser cancelada pelo CONTRATANTE, por escrito, até o prazo de entrega do material previsto neste contrato; os valores pagos referentes a ela serão restituídos ou compensados, deduzidos apenas custos de produção comprovadamente realizados a pedido do CONTRATANTE.
+9.1 O cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito e a legislação aplicável, sem cobrança pela veiculação não realizada além dos custos comprovadamente incorridos a pedido do CONTRATANTE.
 **9.2 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e dos serviços efetivamente prestados; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
 9.3 O cancelamento ou o encerramento de um serviço não cancela os demais.
 9.4 Em caso de descumprimento de obrigação contratual, a parte prejudicada poderá rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
@@ -557,7 +563,7 @@ CONTRATADA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -613,8 +619,8 @@ Contratação combinada dos serviços discriminados na cláusula 2 e no Anexo Op
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será informada ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
-4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço.
+**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será precedida de aviso ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
+4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
 
@@ -636,11 +642,12 @@ Contratação combinada dos serviços discriminados na cláusula 2 e no Anexo Op
 7. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
 Havendo indisponibilidade técnica que impeça a veiculação ou exibição contratada por causa imputável à CONTRATADA, aplica-se o seguinte critério: {{criterio_compensacao}}. Esse critério não exclui os demais direitos assegurados ao CONTRATANTE pela legislação.
 
-8. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+8.1 A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+8.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 9. CANCELAMENTO E RESCISÃO
-9.1 Veiculação única ainda não realizada poderá ser cancelada pelo CONTRATANTE, por escrito, até o prazo de entrega do material previsto neste contrato; os valores pagos referentes a ela serão restituídos ou compensados, deduzidos apenas custos de produção comprovadamente realizados a pedido do CONTRATANTE.
+9.1 O cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito e a legislação aplicável, sem cobrança pela veiculação não realizada além dos custos comprovadamente incorridos a pedido do CONTRATANTE.
 **9.2 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e dos serviços efetivamente prestados; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
 9.3 O cancelamento ou o encerramento de um serviço não cancela os demais.
 9.4 Em caso de descumprimento de obrigação contratual, a parte prejudicada poderá rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
@@ -717,7 +724,7 @@ CONTRATADA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -773,8 +780,8 @@ Prestação dos serviços discriminados na cláusula 2 e no Anexo Operacional, q
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será informada ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
-4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço.
+**4.2 Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos, a CONTRATADA poderá suspender exclusivamente a prestação do serviço a que a cobrança vencida se refere, sem afetar os demais serviços deste contrato. A suspensão será precedida de aviso ao CONTRATANTE pelos canais de comunicação previstos neste contrato.**
+4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
 
@@ -798,11 +805,12 @@ Prestação dos serviços discriminados na cláusula 2 e no Anexo Operacional, q
 8. INDISPONIBILIDADE TÉCNICA E COMPENSAÇÃO
 Havendo indisponibilidade técnica que impeça a veiculação ou exibição contratada por causa imputável à CONTRATADA, aplica-se o seguinte critério: {{criterio_compensacao}}. Esse critério não exclui os demais direitos assegurados ao CONTRATANTE pela legislação.
 
-9. VIGÊNCIA E RENOVAÇÃO
-A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+9. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+9.1 A vigência de cada serviço consta na cláusula 2. {{regra_renovacao}}
+9.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 10. CANCELAMENTO E RESCISÃO
-10.1 Veiculação única ainda não realizada poderá ser cancelada pelo CONTRATANTE, por escrito, até o prazo de entrega do material previsto neste contrato; os valores pagos referentes a ela serão restituídos ou compensados, deduzidos apenas custos de produção comprovadamente realizados a pedido do CONTRATANTE.
+10.1 O cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito e a legislação aplicável, sem cobrança pela veiculação não realizada além dos custos comprovadamente incorridos a pedido do CONTRATANTE.
 **10.2 O cancelamento de serviço recorrente depende de aviso prévio escrito do CONTRATANTE com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e dos serviços efetivamente prestados; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
 10.3 O cancelamento ou o encerramento de um serviço não cancela os demais.
 10.4 Em caso de descumprimento de obrigação contratual, a parte prejudicada poderá rescindir o serviço afetado mediante notificação escrita, sem prejuízo da apuração de perdas e danos na forma da lei.
@@ -879,7 +887,7 @@ CONTRATADA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {
@@ -936,7 +944,7 @@ Locação, pela LOCADORA ao LOCATÁRIO, dos equipamentos discriminados na cláus
 
 4. CAUÇÃO
 4.1 Caução: {{valor_caucao}}.
-4.2 Havendo caução, ela será restituída ao LOCATÁRIO após a vistoria de devolução, deduzidos somente os valores de danos comprovados na vistoria e de obrigações vencidas e não pagas deste contrato, com demonstração discriminada ao LOCATÁRIO.
+4.2 Havendo caução, ela será restituída ao LOCATÁRIO em até 10 (dez) dias úteis contados da devolução dos equipamentos e da conclusão da vistoria, deduzidos somente os valores de danos comprovados na vistoria e de obrigações vencidas e não pagas deste contrato, com demonstração discriminada ao LOCATÁRIO.
 
 5. ENTREGA, RETIRADA E LOGÍSTICA
 {{logistica_retirada_entrega}}
@@ -965,8 +973,9 @@ A entrega e a devolução dos equipamentos serão registradas em termo de vistor
 **10.2 A devolução fora do prazo gera a cobrança de {{valor_diaria_atraso}} por dia de atraso, até a efetiva devolução (art. 575 do Código Civil).**
 10.3 Encerrado o contrato, inclusive por inadimplência, e não ocorrendo a devolução, a LOCADORA notificará o LOCATÁRIO e adotará as medidas legais cabíveis para a restituição, vedada a retomada dos equipamentos sem o consentimento do LOCATÁRIO ou ordem judicial.
 
-11. VIGÊNCIA E RENOVAÇÃO
-O período de locação de cada item consta na cláusula 2. {{regra_renovacao}}
+11. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
+11.1 O período de locação de cada item consta na cláusula 2. {{regra_renovacao}}
+11.2 Os valores contratados permanecem fixos durante a vigência. Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito entre as partes, com critério objetivo, observadas a periodicidade e os limites previstos na legislação.
 
 12. ENCERRAMENTO ANTECIPADO E RESCISÃO
 **12.1 O encerramento antecipado da locação depende de aviso prévio escrito do LOCATÁRIO com {{prazo_cancelamento_dias}} dias de antecedência. Permanecem devidos os valores do período do aviso e do período de locação já usufruído; valores pagos antecipadamente por períodos posteriores serão restituídos proporcionalmente.**
@@ -1055,7 +1064,7 @@ LOCADORA$content$,
   },
   {
     "key": "regra_renovacao",
-    "label": "Regra de renovação (condições acordadas; renovação automática bloqueada até haver regra de reajuste)",
+    "label": "Regra de renovação (condições acordadas; padrão: sem renovação automática)",
     "required": true
   },
   {

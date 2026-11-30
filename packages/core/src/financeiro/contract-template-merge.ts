@@ -38,7 +38,9 @@ function formatAddress(address: ClientAddress | undefined): string {
   if (!address) return "";
   const line1 = [address.street, address.number].filter(Boolean).join(", ");
   const line2 = [address.neighborhood, address.city, address.state].filter(Boolean).join(" - ");
-  const zip = address.zip ? `CEP ${address.zip}` : "";
+  // CEP com máscara no texto do contrato (00000-000), como na qualificação comercial; outro formato segue como cadastrado.
+  const digits = (address.zip ?? "").replace(/\D/g, "");
+  const zip = address.zip ? `CEP ${digits.length === 8 ? digits.slice(0, 5) + "-" + digits.slice(5) : address.zip}` : "";
   return [line1, address.complement, line2, zip].filter(Boolean).join(", ");
 }
 

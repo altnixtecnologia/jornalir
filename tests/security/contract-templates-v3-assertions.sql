@@ -37,7 +37,9 @@ begin
     v_owner := v_tpl;
   else
     insert into auth.users(id,email,email_confirmed_at) values (v_owner,'dono-v3@example.invalid',now());
-    insert into public.profiles(id,name,role,active) values (v_owner,'Dono V3','owner',true);
+    -- Em banco novo o gatilho de auth.users já cria o perfil: promove-o (sem duplicar).
+    insert into public.profiles(id,name,role,active) values (v_owner,'Dono V3','owner',true)
+      on conflict (id) do update set name=excluded.name, role='owner', active=true;
   end if;
   insert into public.staff_memberships(profile_id) values (v_owner) on conflict do nothing;
   insert into public.clients(id,kind,company_name,status) values (v_client,'company','Cliente V3 Teste','active');

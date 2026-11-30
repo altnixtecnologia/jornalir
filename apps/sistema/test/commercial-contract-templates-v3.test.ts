@@ -136,7 +136,9 @@ test("publicidade (impresso, site, LED, combinado, genérico): recusa fundamenta
     assert.match(c, /\{\{prazo_material_horas\}\} horas/, cat);
   }
   for (const cat of ["commercial_newspaper", "commercial_website", "commercial_led_panel", "commercial_combined", "commercial_generic"]) {
-    assert.match(byCat(cat).content, /Veiculação única ainda não realizada poderá ser cancelada/, cat);
+    // 30/11/2026: cancelamento de veiculação avulsa sem prazo nem penalidade unilateral (pendente de definição comercial/jurídica).
+    assert.match(byCat(cat).content, /cancelamento de veiculação única ainda não realizada observará o que as partes ajustarem por escrito/, cat);
+    assert.doesNotMatch(byCat(cat).content, /cancelada pelo CONTRATANTE, por escrito, até o prazo/, cat);
   }
   assert.match(byCat("commercial_newspaper").content, /ERRO DE PUBLICAÇÃO[\s\S]*republicação sem custo[\s\S]*abatimento proporcional/);
   const site = byCat("commercial_website").content;
@@ -145,14 +147,28 @@ test("publicidade (impresso, site, LED, combinado, genérico): recusa fundamenta
   const led = byCat("commercial_led_panel").content;
   assert.match(led, /autorizações, licenças e cadastros exigidos pela legislação[\s\S]*publicidade exterior/);
   assert.match(led, /não interrompe o funcionamento do painel nem a veiculação de outros anunciantes/);
+  assert.match(led, /executada automaticamente pelo sistema de gestão no dia seguinte ao término da tolerância, somente se o débito do próprio serviço permanecer vencido/);
   assert.match(byCat("commercial_combined").content, /\{\{cancelamento_parcial_pacote\}\}/);
   assert.match(byCat("commercial_generic").content, /plataformas de terceiros[\s\S]*permanece responsável pelas falhas próprias/);
 });
 
-test("suspensão: só o serviço da cobrança vencida, informada ao cliente, restabelecida após regularização; destacada", () => {
-  for (const t of v3.filter((x) => x.category !== "commercial_equipment_rental")) {
-    assert.match(t.content, /\*\*4\.2 Persistindo o atraso[\s\S]*\{\{tolerancia_inadimplencia_dias\}\} dias/, t.category);
+test("suspensão: só o serviço da cobrança vencida, com aviso prévio, restabelecida após regularização; destacada; assinatura só manual", () => {
+  for (const t of v3.filter((x) => x.category !== "commercial_equipment_rental" && x.category !== "assinaturas")) {
+    assert.match(t.content, /\*\*4\.2 Persistindo o atraso[\s\S]*\{\{tolerancia_inadimplencia_dias\}\} dias corridos[\s\S]*precedida de aviso/, t.category);
+    assert.match(t.content, /Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão/, t.category);
     assert.match(t.content, /Confirmada a regularização do pagamento/, t.category);
+  }
+  const s = byCat("assinaturas").content;
+  assert.match(s, /\*\*4\.2 O atraso no pagamento não suspende automaticamente a entrega/);
+  assert.match(s, /por decisão expressa e mediante aviso prévio/);
+  assert.match(s, /negociação em andamento ou pagamentos parciais acordados, a entrega poderá ser mantida/);
+  assert.match(s, /não cancela a assinatura/);
+});
+
+test("reajuste facultativo, nunca automático e sem percentual fixo, em todos os modelos", () => {
+  for (const t of v3) {
+    assert.match(t.content, /Eventual reajuste é facultativo, não é automático e somente se aplica mediante acordo escrito/, t.category);
+    assert.doesNotMatch(t.content, /reajust[^.]*\d+([,.]\d+)? ?%/i, t.category);
   }
 });
 
@@ -178,10 +194,10 @@ test("locação: LOCADORA/LOCATÁRIO, obrigações, sublocação, vistoria, desg
   assert.match(r, /ressalvado o desgaste natural do uso regular/);
   assert.match(r, /caso fortuito ou força maior a que não tenha dado causa/);
   assert.match(r, /vedada a retomada dos equipamentos sem o consentimento do LOCATÁRIO ou ordem judicial/);
-  assert.match(r, /\{\{valor_caucao\}\}[\s\S]*restituída ao LOCATÁRIO após a vistoria de devolução, deduzidos somente os valores de danos comprovados/);
+  // 30/11/2026: devolução da caução em até 10 dias úteis após devolução e vistoria (decisão do proprietário).
+  assert.match(r, /\{\{valor_caucao\}\}[\s\S]*restituída ao LOCATÁRIO em até 10 \(dez\) dias úteis contados da devolução dos equipamentos e da conclusão da vistoria, deduzidos somente os valores de danos comprovados/);
   assert.match(r, /\{\{valor_diaria_atraso\}\} por dia de atraso/);
   assert.match(r, /\{\{logistica_retirada_entrega\}\}/);
-  assert.doesNotMatch(r, /prazo de [^{]*devolução da caução/i, "prazo de devolução da caução não inventado");
 });
 
 // ------------------------------------------------------------------ preenchimento e documento definitivo
