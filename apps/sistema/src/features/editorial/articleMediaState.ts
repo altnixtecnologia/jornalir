@@ -37,7 +37,9 @@ export function setCoverMedia(media: ArticleMedia[], mediaAssetId: string): Arti
       ? [{ ...previousCover, role: "gallery", order: 0 }]
       : [];
   const renumberedGallery = [...promotedOldCover, ...gallery].map((item, index) => ({ ...item, order: index }));
-  return [{ mediaAssetId, role: "cover", order: 0 }, ...renumberedGallery];
+  // Preserva legenda/crédito já definidos para a imagem promovida (antes eram descartados ao virar capa).
+  const chosen = media.find((item) => item.mediaAssetId === mediaAssetId);
+  return [{ ...chosen, mediaAssetId, role: "cover", order: 0 }, ...renumberedGallery];
 }
 
 function normalizeOrderedMedia(items: ArticleMedia[]): ArticleMedia[] {

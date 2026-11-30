@@ -26,6 +26,18 @@ test("troca preserva foto, crédito e legenda das imagens",()=>{
  assert.equal(previous?.credit,"Crédito original");
  assert.deepEqual(next.filter(x=>x.role==="gallery").map(x=>x.order),[0,1]);
 });
+test("a imagem promovida a capa mantém a legenda e o crédito já digitados",()=>{
+ const next=setCoverMedia([
+  selected[0],
+  {...selected[1],caption:"Legenda da B",credit:"Crédito da B"},
+  selected[2],
+ ],"foto-b");
+ assert.equal(next[0].mediaAssetId,"foto-b");
+ assert.equal(next[0].role,"cover");
+ assert.equal(next[0].order,0);
+ assert.equal(next[0].caption,"Legenda da B");
+ assert.equal(next[0].credit,"Crédito da B");
+});
 test("redefinir a mesma capa não duplica arquivo",()=>{
  const next=setCoverMedia(selected,"foto-a");
  assert.deepEqual(next,selected);

@@ -21,6 +21,14 @@ export function isSortBlockedTarget(target: ClosestLike | null | undefined): boo
   return Boolean(target.closest(MEDIA_SORT_INTERACTIVE_SELECTOR));
 }
 
+/**
+ * Elemento usado para decidir se o arraste pode começar. No toque, o navegador ajusta o alvo do evento para o
+ * controle clicável mais próximo do dedo; por isso vale o elemento sob o CENTRO do toque (quando existir).
+ */
+export function sortStartElement<T>(isTouch: boolean, eventTarget: T, elementAtPoint: T | null): T {
+  return isTouch && elementAtPoint ? elementAtPoint : eventTarget;
+}
+
 export function sortPlacement(clientY: number, rect: { top: number; height: number }): "before" | "after" {
   return clientY > rect.top + rect.height / 2 ? "after" : "before";
 }

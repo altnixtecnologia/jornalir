@@ -6,7 +6,7 @@ import { PreUploadImageCrop } from "./PreUploadImageCrop";
 import { DesktopArticleImageCrop } from "./DesktopArticleImageCrop";
 import styles from "./ArticleMediaPicker.module.css";
 import {
-  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement,
+  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, sortStartElement,
   MEDIA_SORT_MOUSE_THRESHOLD_PX, MEDIA_SORT_TOUCH_CANCEL_PX, MEDIA_SORT_TOUCH_HOLD_MS,
 } from "./mediaPointerSort";
 
@@ -134,8 +134,10 @@ export function ArticleMediaPicker({
   /** Arraste do card inteiro (mouse: após 5 px; toque: após segurar ~0,3 s, para não atrapalhar a rolagem). */
   function startCardSort(event: React.PointerEvent<HTMLLIElement>, mediaAssetId: string): void {
     if (event.button !== 0 || !event.isPrimary || sortActiveRef.current) return;
-    if (isSortBlockedTarget(event.target as Element)) return;
     const isTouch = event.pointerType === "touch" || event.pointerType === "pen";
+    // No toque, o navegador "ajusta" o alvo para o botão mais próximo (ex.: a estrela sobre a miniatura);
+    // a exclusão considera o elemento realmente sob o centro do dedo. Toque rápido continua indo ao botão.
+    if (isSortBlockedTarget(sortStartElement(isTouch, event.target as Element, document.elementFromPoint(event.clientX, event.clientY)))) return;
     const startX = event.clientX;
     const startY = event.clientY;
     const pointerId = event.pointerId;
@@ -151,6 +153,7 @@ export function ArticleMediaPicker({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("contextmenu", onContextMenu, true);
       document.body.classList.remove("article-media-sorting");
       sortActiveRef.current = false;
       setDraggedMediaId(null);
@@ -191,15 +194,24 @@ export function ArticleMediaPicker({
       const wasActive = sortActiveRef.current;
       const finalTarget = target;
       cleanup();
+      // Depois de um arraste, descarta o clique residual (ex.: na estrela onde o dedo começou).
+      if (wasActive) {
+        const swallow = (click: MouseEvent): void => { click.preventDefault(); click.stopPropagation(); };
+        window.addEventListener("click", swallow, { capture: true, once: true });
+        setTimeout(() => window.removeEventListener("click", swallow, true), 400);
+      }
       if (wasActive && finalTarget) onReorderRef.current(mediaAssetId, finalTarget.id, finalTarget.placement);
     }
     function onCancel(cancel: PointerEvent): void { if (cancel.pointerId === pointerId) cleanup(); }
     function onKey(key: KeyboardEvent): void { if (key.key === "Escape") cleanup(); }
+    // Pressão longa do toque não abre o menu do navegador enquanto a imagem é segurada/arrastada.
+    function onContextMenu(menu: Event): void { menu.preventDefault(); }
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey);
+    if (isTouch) window.addEventListener("contextmenu", onContextMenu, true);
     if (isTouch) timer = setTimeout(() => { timer = null; activate(); }, MEDIA_SORT_TOUCH_HOLD_MS);
   }
   const [lastUploadNotice, setLastUploadNotice] = useState<string | null>(null);

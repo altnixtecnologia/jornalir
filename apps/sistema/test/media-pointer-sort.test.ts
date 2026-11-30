@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, MEDIA_SORT_INTERACTIVE_SELECTOR,
+  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, sortStartElement, MEDIA_SORT_INTERACTIVE_SELECTOR,
 } from "../src/features/editorial/mediaPointerSort";
 import { reorderArticleMedia } from "../src/features/editorial/articleMediaState";
 
@@ -25,6 +25,15 @@ test("botões, campos e demais controles ficam fora da área de arraste", () => 
 
 test("a alça ⋮⋮ continua arrastando", () => {
   assert.equal(isSortBlockedTarget({ closest: () => ({}) }), false);
+});
+
+test("toque: vale o elemento sob o centro do dedo, não o botão ajustado pelo navegador", () => {
+  const button = { closest: (s: string) => (s.includes("button") ? {} : null) };
+  const image = { closest: () => null };
+  assert.equal(sortStartElement(true, button, image), image);
+  assert.equal(isSortBlockedTarget(sortStartElement(true, button, image)), false);
+  assert.equal(sortStartElement(false, button, image), button); // mouse: alvo real do evento
+  assert.equal(sortStartElement(true, button, null), button);
 });
 
 test("posição antes/depois e rolagem automática nas bordas", () => {
@@ -60,7 +69,9 @@ test("componente: card inteiro por ponteiro, sem nova biblioteca, controles pres
   const picker = readFileSync(new URL("../src/features/editorial/ArticleMediaPicker.tsx", import.meta.url), "utf8");
   const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
   assert.match(picker, /onPointerDown=\{\(event\) => startCardSort\(event, item\.mediaAssetId\)\}/);
-  assert.match(picker, /isSortBlockedTarget\(event\.target as Element\)/);
+  assert.match(picker, /isSortBlockedTarget\(sortStartElement\(isTouch, event\.target as Element, document\.elementFromPoint\(event\.clientX, event\.clientY\)\)\)/);
+  assert.match(picker, /addEventListener\("contextmenu", onContextMenu, true\)/);
+  assert.match(picker, /addEventListener\("click", swallow, \{ capture: true, once: true \}\)/);
   assert.match(picker, /addEventListener\("touchmove", block, \{ passive: false \}\)/);
   assert.match(picker, /MEDIA_SORT_TOUCH_HOLD_MS/);
   assert.match(picker, /onReorderRef\.current\(mediaAssetId, finalTarget\.id, finalTarget\.placement\)/);
