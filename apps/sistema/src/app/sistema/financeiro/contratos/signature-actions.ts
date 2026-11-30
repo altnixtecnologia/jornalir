@@ -513,7 +513,9 @@ export async function completeSignatureInvitationAction(input: {
     } finally {
       await releaseSignatureTurn(invitation.id).catch(() => undefined);
     }
-  } catch {
+  } catch (error) {
+    // Só a mensagem técnica (sem nome, e-mail, token ou conteúdo do documento) para diagnóstico no servidor.
+    console.error("[assinatura institucional] falha ao finalizar:", error instanceof Error ? error.message : String(error));
     return { error: "Não foi possível finalizar a assinatura. Confira sua conexão ou contate o responsável." };
   }
 }

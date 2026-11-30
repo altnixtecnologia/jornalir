@@ -115,8 +115,16 @@ export function ContractSignerCanvas({
         Leia o PDF completo antes de continuar.
       </p>
       {otpVerified && pdfPreview.url ? (
-        <iframe src={pdfPreview.url} title="Versão atual do contrato para assinatura"
-          style={{ width: "100%", height: "min(66vh,720px)", border: "1px solid #ccc" }} />
+        <>
+          {/* Navegadores de celular (ex.: Chrome no Android) não exibem PDF dentro de iframe: o link abre os MESMOS bytes conferidos. */}
+          <p style={{ margin: "0 0 8px" }}>
+            <a href={pdfPreview.url} target="_blank" rel="noopener noreferrer" className="form-action-secondary">
+              Abrir o PDF em tela cheia (recomendado no celular)
+            </a>
+          </p>
+          <iframe src={pdfPreview.url} title="Versão atual do contrato para assinatura"
+            style={{ width: "100%", height: "min(66vh,720px)", border: "1px solid #ccc" }} />
+        </>
       ) : <p role="status" className="helper-text">
         {pdfPreview.loading ? "Conferindo a versão do PDF…" :
           pdfPreview.error ?? "Confirme o código do e-mail para abrir o PDF protegido."}
