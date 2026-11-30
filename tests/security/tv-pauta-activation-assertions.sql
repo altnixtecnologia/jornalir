@@ -29,4 +29,25 @@ begin
  update public.tv_pauta_settings set active_until=now()+interval '1 hour',module_enabled=false;
  if (public.tv_pauta_activation_state()->>'active')::boolean then raise exception 'módulo desabilitado ficou ativo'; end if;
 end $$;
+-- Sessão autenticada sem perfil de administração não liga; owner/admin liga e desliga.
+update public.tv_pauta_settings set module_enabled=true,active_until=null;
+do $$
+declare v_owner uuid;v jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ set local role authenticated;
+ begin perform public.tv_pauta_set_activation(true); raise exception 'usuário comum ligou';
+ exception when sqlstate '42501' then null; end;
+ reset role;
+ select id into v_owner from public.profiles where role='owner' and active limit 1;
+ if v_owner is not null then
+   perform set_config('request.jwt.claim.sub',v_owner::text,true);
+   set local role authenticated;
+   v:=public.tv_pauta_set_activation(true);
+   if not (v->>'active')::boolean then raise exception 'owner não conseguiu ligar'; end if;
+   v:=public.tv_pauta_set_activation(false);
+   if (v->>'active')::boolean then raise exception 'owner não conseguiu desligar'; end if;
+   reset role;
+ end if;
+end $$;
 rollback;
