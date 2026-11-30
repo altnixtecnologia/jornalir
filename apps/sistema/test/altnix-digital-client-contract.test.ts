@@ -81,7 +81,7 @@ test("a seleção do Informativo reutiliza a autorização existente", () => {
   const ui=readFileSync(new URL("../src/features/clientes/DigitalExportControl.tsx",import.meta.url),"utf8");
   assert.ok(ui.includes("Serviços digitais vinculados"));
   assert.ok(ui.includes('type="checkbox"'));
-  assert.ok(ui.includes("setClientDigitalExportAction(clientId, next)"));
+  assert.ok(ui.includes("setClientDigitalExportAction(clientId, next, system)"));
   assert.ok(!ui.includes("Pré-autorizar"));
 });
 

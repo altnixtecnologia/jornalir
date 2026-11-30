@@ -105,6 +105,11 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
     ? await supabase.from("client_digital_export_permissions").select("enabled")
       .eq("client_id", client.id).maybeSingle()
     : { data: null };
+  // Platform: tabela própria (migration 20261201130000); ausente antes da migration => tratado como não habilitado.
+  const { data: platformPermission } = canApproveDigital === true
+    ? await supabase.from("client_platform_export_permissions").select("enabled")
+      .eq("client_id", client.id).maybeSingle()
+    : { data: null };
   // "formalization" vem da migration 20261130100000; sem ela (42703) tudo segue como "formal".
   type CommercialPackageRow = {id:string;commercial_sale_id:string;status:string;document_mode:string;approved_at:string|null;formalization?:"formal"|"waived";waived_at?:string|null};
   const packagesWide = canSeeCommercialContracts
@@ -245,6 +250,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
       {canApproveDigital === true ? (
         <DigitalExportControl clientId={client.id}
           initiallyEnabled={exportPermission?.enabled === true}
+          initiallyPlatformEnabled={platformPermission?.enabled === true}
           clientActive={client.status === "active"} />
       ) : null}
 
