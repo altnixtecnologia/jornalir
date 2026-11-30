@@ -148,6 +148,7 @@ export async function issueCommercialAddendumAction(
    templateTitle:"Termo aditivo conferido juridicamente",
    templateVersion:addendum.addendum_number,
    generatedAt:addendum.approved_at??new Date().toISOString(),
+   document:{label:"Termo aditivo nº "+addendum.addendum_number,verificationSeed:id,signatureSection:true},
   });
   if(pdf.byteLength===0||pdf.byteLength>4*1024*1024)
    throw new Error("PDF do aditivo ultrapassa o limite de 4 MB.");

@@ -1,5 +1,16 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (19) — Padrão documental dos contratos oficiais (SOMENTE LOCAL; nada publicado)
+
+- **Documento:** `docs/PADRAO-DOCUMENTAL-CONTRATOS-20261201.md`.
+- **Novo layout:** logotipo do jornal no cabeçalho; rodapé com "Documento nº | Cliente", código de verificação e "Página X de Y".
+- **Última página:** bloco "Assinaturas" depois do Anexo, com carimbo técnico (Assinado por, Email, CPF/CNPJ, ID, IP, Data e hora, código, validade jurídica).
+- **Documento assinado:** marca d'água do jornal.
+- **Inalterados:** o texto jurídico e os documentos já emitidos.
+- **Sem âncora:** PDFs externos ou antigos seguem o fluxo anterior.
+- **Pendência:** o advogado precisa avaliar o IP impresso no PDF.
+
+
 ## 30/11/2026 (18) — Ajustes finais: financeiro, suspensão, notificações, assinaturas e assinador (SOMENTE LOCAL; nada publicado)
 
 - **Relatório completo:** `docs/AJUSTES-FINAIS-FINANCEIRO-NOTIFICACOES-20261202.md`.

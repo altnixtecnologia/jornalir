@@ -173,6 +173,7 @@ test("PDF: cabeçalho das partes e marca são opcionais (documentos antigos não
   const pdf = withoutComments(read("apps/sistema/src/lib/contracts/contractTemplatePdf.ts"));
   assert.match(pdf, /parties\?: ContractPartiesBlock/);
   assert.match(pdf, /watermark\?: string/);
-  assert.match(pdf, /if \(input\.parties\)/);
-  assert.match(pdf, /if \(input\.watermark\)/);
+  // 01/12/2026 (padrão documental): caixa das partes só quando informada e não repetida pelo texto; marca só se pedida.
+  assert.match(pdf, /if \(parties && !textQualifiesParties\(content, parties\)\)/);
+  assert.match(pdf, /if \(watermark\) drawTextWatermark/);
 });

@@ -170,6 +170,8 @@ export async function generateContractFromTemplateAction(input: {
       return { error: "Informações essenciais ausentes, documento não gerado: " + pending.join(", ") + ". Complete o cadastro correspondente." };
     }
 
+    // Identificador do arquivo gerado ANTES do PDF: alimenta o código de verificação impresso no rodapé.
+    const fileId = crypto.randomUUID();
     const pdfBytes = await buildContractTemplatePdf({
       title: template.title,
       content: finalContent,
@@ -180,12 +182,13 @@ export async function generateContractFromTemplateAction(input: {
       parties: master.headerLines
         ? { contractor: master.headerLines, contractee: buildContracteeHeaderLines(result.fieldValues) }
         : undefined,
+      document: { verificationSeed: fileId, signatureSection: true },
     });
     if (pdfBytes.byteLength > MAX_GENERATED_PDF_BYTES) {
       return { error: "O PDF gerado excedeu 4 MB — reduza o conteúdo do modelo antes de gerar." };
     }
 
-    const fileReference = `contracts/${contract.id}/${crypto.randomUUID()}.pdf`;
+    const fileReference = `contracts/${contract.id}/${fileId}.pdf`;
     const { error: uploadError } = await supabase.storage.from(CONTRACT_BUCKET).upload(fileReference, pdfBytes, {
       contentType: "application/pdf", cacheControl: "0", upsert: false,
     });

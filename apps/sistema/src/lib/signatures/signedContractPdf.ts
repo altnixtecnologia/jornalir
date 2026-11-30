@@ -4,6 +4,12 @@ import QRCode from "qrcode";
 import { stampCompanySignature } from "./companySignaturePdf";
 import type { ExternalSignatureAppearance } from "./externalSignaturePlacement";
 import type { GoogleEvidenceSnapshot } from "./googleSignatureEvidence";
+import { winAnsiSafe } from "../contracts/contractTemplatePdf";
+import {
+  INK, MARGIN_X, PAGE,
+  cellGeometry, drawBrandWatermark, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawSignatureCell,
+  evidenceLines, readAnchor, wrapText, type DocFonts, type DocumentAnchor,
+} from "../contracts/contractDocumentStyle";
 
 export interface SignedPdfInput {
   originalBytes: Uint8Array;
@@ -21,22 +27,57 @@ export interface SignedPdfInput {
   googleEvidence?: GoogleEvidenceSnapshot | null;
   /** Página pública sem nome, CPF, token de convite ou acesso ao PDF. */
   verificationUrl?: string | null;
+  /** IP de origem da confirmação (impresso no carimbo técnico do padrão documental). */
+  signerIp?: string | null;
 }
 
 function safeText(s: string): string {
   // Helvetica WinAnsi cannot encode exotic Unicode. Do not discard pages;
   // normalize only the displayed signature evidence sheet.
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^\x20-\x7e]/g, " ").slice(0, 110);
 }
 
+async function verificationQr(url: string | null | undefined): Promise<Uint8Array | null> {
+  if (!url) return null;
+  // QR da VERSÃO DESTE ACEITE. O hash do PDF resultante é persistido
+  // no banco após esta renderização, nunca é obtido de dados do navegador.
+  if (!/^https:\/\//.test(url)) throw new Error("Endereço de verificação inválido.");
+  const dataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: "M", margin: 1, width: 220 });
+  return Buffer.from(dataUrl.split(",")[1] ?? "", "base64");
+}
+
 /**
- * Preserva TODAS as páginas do PDF original e acrescenta uma folha
- * de evidência gráfica de assinatura. Este arquivo NÃO é uma assinatura
- * digital ICP-Brasil: não há transformação criptográfica PAdES.
- * Um comprovante autônomo também é salvo para auditoria.
+ * Preserva TODAS as páginas do PDF original e registra a assinatura do cliente. Este arquivo NÃO é uma
+ * assinatura digital ICP-Brasil: não há transformação criptográfica PAdES. Um comprovante autônomo também é
+ * salvo para auditoria.
+ *
+ *  - Contrato no PADRÃO DOCUMENTAL (âncora no PDF) e caixa reservada ao CONTRATANTE: assinatura, rubricas e
+ *    carimbo técnico (com QR de verificação) no próprio bloco "Assinaturas" — sem página extra.
+ *  - Padrão documental, signatário adicional (sem caixa reservada): "Folha complementar de assinatura" no mesmo
+ *    padrão visual (logotipo, marca d'água, rodapé com o código do documento).
+ *  - PDF sem âncora (externo/antigo): folha de registro de aceite acrescentada, como antes.
  */
 export async function buildSignedContractPdf(input: SignedPdfInput): Promise<Uint8Array> {
+  const qrPng = await verificationQr(input.verificationUrl);
+  const source = await PDFDocument.load(input.originalBytes, { updateMetadata: false });
+  const anchor = readAnchor(source);
+
+  if (anchor && input.externalAppearance?.fields.length) {
+    return stampCompanySignature({
+      baseBytes: input.originalBytes,
+      fields: input.externalAppearance.fields,
+      hasPlaceholders: input.externalAppearance.hasPlaceholders,
+      signerName: input.signerName,
+      signerTitle: anchor.contractee.label,
+      signatureJpeg: input.signatureJpeg,
+      signedAtIso: input.signedAt,
+      baseSha256: input.originalSha256,
+      evidence: { email: input.signerEmail, authId: input.invitationId, ip: input.signerIp ?? null, qrPng },
+    });
+  }
+  if (anchor) return appendComplementarySheet(source, anchor, input, qrPng);
+
   // O PDF original/da rodada permanece intacto em Storage. Aplicamos a
   // representação visual apenas na NOVA versão, após o OTP e o aceite.
   const workingBytes = input.externalAppearance?.fields.length
@@ -89,20 +130,61 @@ export async function buildSignedContractPdf(input: SignedPdfInput): Promise<Uin
     line("SHA-256 do ID da conta: " + input.googleEvidence.subjectSha256.slice(0, 32), 112, 9);
     line("Google confirma uso de conta, nao identidade civil ou CPF.", 95, 9);
   }
-  if (input.verificationUrl) {
-    // QR da VERSÃO DESTE ACEITE. O hash do PDF resultante é persistido
-    // no banco após esta renderização, nunca é obtido de dados do navegador.
-    if (!/^https:\/\//.test(input.verificationUrl)) throw new Error("Endereço de verificação inválido.");
-    const qrDataUrl = await QRCode.toDataURL(input.verificationUrl, {
-      errorCorrectionLevel: "M", margin: 1, width: 220,
-    });
-    const qrBytes = Buffer.from(qrDataUrl.split(",")[1] ?? "", "base64");
-    const qr = await pdf.embedPng(qrBytes);
+  if (qrPng) {
+    const qr = await pdf.embedPng(qrPng);
     page.drawRectangle({ x: 448, y: 111, width: 101, height: 114, color: rgb(1, 1, 1) });
     page.drawImage(qr, { x: 458, y: 135, width: 82, height: 82 });
     page.drawText("VERIFICAR ACEITE", { x: 453, y: 124, size: 7, font: bold, color: ink });
   }
   pdf.setTitle(safeText("Versão para conferência assinada - " + input.documentName));
   pdf.setSubject("Registro eletrônico de aceite; nao ICP-Brasil");
+  return pdf.save({ useObjectStreams: false });
+}
+
+/** Signatário adicional de um contrato no padrão documental: folha complementar no mesmo estilo. */
+async function appendComplementarySheet(pdf: PDFDocument, anchor: DocumentAnchor, input: SignedPdfInput, qrPng: Uint8Array | null): Promise<Uint8Array> {
+  if (pdf.isEncrypted) throw new Error("PDF protegido não pode receber folha de aceite.");
+  const fonts: DocFonts = {
+    regular: await pdf.embedFont(StandardFonts.Helvetica),
+    bold: await pdf.embedFont(StandardFonts.HelveticaBold),
+    serif: await pdf.embedFont(StandardFonts.TimesRoman),
+    serifBold: await pdf.embedFont(StandardFonts.TimesRomanBold),
+  };
+  const supported = new Set<number>(fonts.serif.getCharacterSet());
+  const safe = (text: string): string => winAnsiSafe(text, supported);
+  const page = pdf.addPage([PAGE.width, PAGE.height]);
+  await drawBrandWatermark(pdf, page);
+  await drawDocumentHeader(pdf, page);
+  const sheetNumber = pdf.getPageCount() - anchor.pages;
+  drawDocumentFooter(page, fonts.regular, {
+    label: safe(anchor.label), client: safe(anchor.client), code: anchor.code,
+    pageLabel: `Folha complementar ${sheetNumber} (contrato com ${anchor.pages} páginas)`,
+  });
+
+  let y = 730;
+  const title = "FOLHA COMPLEMENTAR DE ASSINATURA";
+  page.drawText(title, { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize(title, 14)) / 2, y, size: 14, font: fonts.serifBold, color: INK });
+  y -= 26;
+  const intro = `Assinatura eletrônica adicional do documento "${input.documentName}", registrada após as assinaturas constantes do bloco "Assinaturas". Esta folha integra o documento e não altera o seu conteúdo.`;
+  for (const line of wrapText(safe(intro), fonts.serif, 12, PAGE.width - MARGIN_X * 2)) {
+    page.drawText(line, { x: MARGIN_X, y, size: 12, font: fonts.serif, color: INK });
+    y -= 16;
+  }
+  y -= 20;
+  const cell = cellGeometry(y, 0);
+  // Papel neutro: o convite adicional não informa se a pessoa é parte, representante ou testemunha.
+  drawSignatureCell(page, fonts, cell, "SIGNATÁRIO ADICIONAL", safe(input.signerName), false);
+  const img = await pdf.embedJpg(input.signatureJpeg);
+  const scale = Math.min(cell.image.width / img.width, cell.image.height / img.height);
+  page.drawImage(img, {
+    x: cell.image.x + (cell.image.width - img.width * scale) / 2, y: cell.image.y + (cell.image.height - img.height * scale) / 2,
+    width: img.width * scale, height: img.height * scale,
+  });
+  const lines = evidenceLines({
+    // Sem CPF/CNPJ da parte: não se presume que o signatário adicional seja a CONTRATANTE.
+    signerName: input.signerName, email: input.signerEmail, taxId: null,
+    authId: input.invitationId, ip: input.signerIp ?? null, signedAtIso: input.signedAt, code: anchor.code,
+  }).map(safe);
+  await drawEvidenceBlock(pdf, page, fonts, { ...cell.evidence, width: cell.evidence.width + (qrPng ? 64 : 0) }, lines, qrPng);
   return pdf.save({ useObjectStreams: false });
 }

@@ -459,6 +459,8 @@ export async function completeSignatureInvitationAction(input: {
         modality: "institutional", documentId: invitation.document_id,
         baseSha256: originalSha256,
       });
+      const h = await headers();
+      const remoteIp = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
       const signedPdfBytes = await buildSignedContractPdf({
         originalBytes, signatureJpeg: jpeg, documentName: source.filename,
         signerName: invitation.signer_name, signerEmail: invitation.signer_email,
@@ -466,6 +468,7 @@ export async function completeSignatureInvitationAction(input: {
         externalAppearance: appearance,
         googleEvidence,
         verificationUrl: getVerificationUrl("institutional", invitation.id),
+        signerIp: remoteIp || null,
       });
       if (signedPdfBytes.byteLength > 10 * 1024 * 1024) {
         return { error: "O PDF assinado excedeu 10 MB. Solicite à equipe a compactação do documento antes de assinar." };
@@ -487,8 +490,6 @@ export async function completeSignatureInvitationAction(input: {
         contentType: "application/pdf", upsert: false, cacheControl: "0",
       });
       if (signedPdfError) return { error: "Falha ao guardar o documento com assinatura. Contate a equipe." };
-      const h = await headers();
-      const remoteIp = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
       const audit = {
         signedAt, consent: "contract-v1",
         ipHash: remoteIp ? createHash("sha256").update(remoteIp).digest("hex") : null,

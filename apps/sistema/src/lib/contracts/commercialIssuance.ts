@@ -23,6 +23,8 @@ export interface IssuableCommercialDocument {
   templateVersion: number;
   templateTitle: string;
   text: string;
+  /** Referência legível da venda (rodapé "tipo e número" do documento). */
+  reference?: string;
   /** Cabeçalho CONTRATADA/CONTRATANTE — só quando os dados da empresa (Etapa 1) estão cadastrados. */
   parties?: ContractPartiesBlock;
 }
@@ -153,6 +155,7 @@ export async function compileCommercialDocuments(
       serviceId:slot.serviceId,templateId:model.id,
       templateVersion:model.version as number,templateTitle:model.title as string,
       text:rendered.text,
+      reference:sale.reference,
       parties:contractor.configured
         ? {
             contractor:contractor.headerLines,contractee:buildContracteeHeaderLines(qualification.variables),

@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "../supabase/server";
@@ -304,7 +305,12 @@ export function createCompanySigningDeps(): CompanySigningDeps {
 
     actor: async () => {
       const actor = await currentActor();
-      return { profileId: actor.profileId, name: actor.name };
+      return { profileId: actor.profileId, name: actor.name, email: actor.email || undefined };
+    },
+
+    requestIp: async () => {
+      const h = await headers();
+      return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
     },
 
     audit: async (entityId, action, metadata) => {

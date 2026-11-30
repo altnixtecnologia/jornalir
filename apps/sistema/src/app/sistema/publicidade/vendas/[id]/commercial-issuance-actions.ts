@@ -133,10 +133,12 @@ export async function issueCommercialContractDocumentsAction(
       const id=commercialDocumentId(pkg,doc.serviceId);
       const path="commercial-contracts/"+pkg+"/"+id+".pdf";
       const pdf=await buildContractTemplatePdf({
-        title:doc.templateTitle,content:doc.text,contractReference:sale,
+        title:doc.templateTitle,content:doc.text,contractReference:doc.reference||sale,
         templateTitle:doc.templateTitle,templateVersion:doc.templateVersion,
         generatedAt:new Date().toISOString(),
         parties:doc.parties,
+        // Código de verificação estável: derivado do UUID determinístico deste documento.
+        document:{verificationSeed:id,signatureSection:true},
       });
       if(pdf.byteLength===0 || pdf.byteLength>MAX_BYTES) {
         throw new Error("PDF inválido ou acima de 4 MB: "+doc.templateTitle);

@@ -134,6 +134,8 @@ export interface CompanySigningDeps {
   stampPdf: (input: {
     baseBytes: Uint8Array; fields: PlacedField[]; hasPlaceholders: boolean; signerName: string; signerTitle: string;
     signaturePng?: Uint8Array; signedAtIso: string; baseSha256: string;
+    /** Carimbo técnico do padrão documental (ignorado em PDF sem âncora). */
+    evidence?: { email?: string | null; authId?: string | null; ip?: string | null };
   }) => Promise<Uint8Array>;
   pathFor: (round: { id: string; modality: SigningModality; contractId?: string }, kind: "prepared" | "signed", sequence: number, sha256: string) => string;
   /** Grava SEM sobrescrever; se o objeto já existir com o mesmo hash, reaproveita. */
@@ -151,7 +153,9 @@ export interface CompanySigningDeps {
   loadSignaturePng: (owner: { kind: "profile" | "representative"; id: string }) => Promise<{ bytes: Uint8Array; sha256: string } | null>;
   /** Reconfirma a senha da sessão atual (passo de autenticação explícita). */
   reauthenticate: (password: string) => Promise<boolean>;
-  actor: () => Promise<{ profileId: string; name: string }>;
+  actor: () => Promise<{ profileId: string; name: string; email?: string }>;
+  /** IP de origem da requisição de confirmação (carimbo técnico); opcional. */
+  requestIp?: () => Promise<string | null>;
   audit: (entityId: string, action: string, metadata: Record<string, unknown>) => Promise<void>;
 }
 
@@ -473,9 +477,12 @@ export async function confirmCompanySignature(input: ConfirmInput, deps: Company
     const png = await deps.loadSignaturePng(pngOwner).catch(() => null);
     const signedAt = deps.now();
     const fields = round.layoutFields.filter((field) => field.signerKey === signerKey);
+    const ip = deps.requestIp ? await deps.requestIp().catch(() => null) : null;
     const signedBytes = await deps.stampPdf({
       baseBytes, fields, hasPlaceholders: round.layoutMode === "automatic",
       signerName, signerTitle, signaturePng: png?.bytes, signedAtIso: signedAt.toISOString(), baseSha256: claim.baseSha256,
+      // ID de autenticação = rodada + ordem desta assinatura (registro em contract_company_signatures).
+      evidence: { email: actor.email ?? null, authId: `${round.id}/${claim.nextSequence}`, ip },
     });
     const signedSha = sha256Hex(signedBytes);
     const signedPath = deps.pathFor({ id: round.id, modality: round.modality, contractId: round.contractId ?? undefined }, "signed", claim.nextSequence, signedSha);

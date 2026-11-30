@@ -160,6 +160,7 @@ export async function completeCommercialSignatureAction(input:{
    documentId:invite.commercial_signature_requests.commercial_signature_preparations.document_id,
    baseSha256:originalHash,
   });
+  const h=await headers(),ip=h.get("x-real-ip")??h.get("x-forwarded-for")?.split(",")[0]?.trim()??"";
   const signedCandidate=await buildSignedContractPdf({
    originalBytes:bytes,signatureJpeg:signatureBytes,documentName:source.document_title,
    signerName:person.signer_name,signerEmail:person.signer_email,
@@ -168,6 +169,7 @@ export async function completeCommercialSignatureAction(input:{
    externalAppearance:appearance,
    googleEvidence,
    verificationUrl:getVerificationUrl("commercial",source.invitation_id),
+   signerIp:ip||null,
   });
   if(signedCandidate.byteLength>10*1024*1024)
     throw new Error("PDF assinado excede 10 MB.");
@@ -176,7 +178,6 @@ export async function completeCommercialSignatureAction(input:{
   });
   if(signed.bytes.length>10*1024*1024)
    throw new Error("PDF previamente armazenado excede 10 MB.");
-  const h=await headers(),ip=h.get("x-real-ip")??h.get("x-forwarded-for")?.split(",")[0]?.trim()??"";
   const audit={
    acceptedAt:signedAt,method:"verified-email-otp-and-graphical-consent",
    ipHash:ip?createHash("sha256").update(ip).digest("hex"):null,
