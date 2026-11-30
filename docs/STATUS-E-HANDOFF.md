@@ -1,5 +1,14 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 30/11/2026 (14) — AUDITORIA GERAL CONSOLIDADA concluída localmente; AGUARDANDO autorização do proprietário para publicar
+
+- **Relatório completo:** `docs/AUDITORIA-GERAL-20261130.md` (branches/commits, problemas por gravidade, correções, testes e compilações, segurança, consumo medido x estimado, migrations, ordem de publicação, reversão e impedimentos).
+- Branches de consolidação (locais, em worktrees isoladas): Jornal IR `consolidacao/jornalir-auditoria-20261130`; Informativo/Platform `consolidacao/informativo-auditoria-20261130`. Originais, NovaStar, ALT-CPU-001, NFS-e, stashes e as 13 alterações do checkout principal do Informativo preservados.
+- Correção desta auditoria: rolagem horizontal em 390 px em `/sistema/clientes/[id]` e `/sistema/notificacoes` (verificada no navegador). Verificação visual real só do Jornal IR; Informativo/Platform sem homologação visual.
+- Compilam: Jornal IR sistema e site, `dashboard-next`, `platform-next`. Testes: sistema 1031/1034 (2 ignorados, 1 falha antiga por diretório), site 58/58, core 323/323, SQL OK. As 7 migrations aplicam em ordem num banco construído do zero; seguem **ausentes em produção**.
+- Abertos: dependências vulneráveis (`next` 15.5.29 e outras), Telegram da agenda sem prova em produção (nenhum lembrete configurado), consumo da Vercel sem medição (conta Hobby), histórico de migrations não reproduzível do zero (dívida preexistente).
+- **Nada foi publicado.**
+
 ## 30/11/2026 (13) — Finalização das pendências antes da auditoria geral (SOMENTE LOCAL; nada publicado; auditoria NÃO iniciada)
 
 - **Documento completo:** `docs/FINALIZACAO-PENDENCIAS-20261130.md` (cadastro por sistema, contratos externos nos consumidores, layout financeiro, responsividade, Telegram, organização dos repositórios, testes, migrations e impedimentos).

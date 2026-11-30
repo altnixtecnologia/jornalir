@@ -8848,3 +8848,10 @@ details.pauta-item:has(.workflow-pauta-tools)>.workflow-collapsed-summary{paddin
 @media(max-width:520px){
   .usuarios-new-user-button{padding:10px 12px;font-size:12px}
 }
+/* Auditoria 30/11/2026 (390 px): barras de ações e contadores do cabeçalho quebram linha em vez de gerar rolagem horizontal da página. */
+@media (max-width: 640px) {
+  .materias-toolbar-actions { flex-wrap: wrap; max-width: 100%; }
+  .module-action { max-width: 100%; }
+  .materias-toolbar > *, .materias-toolbar form { min-width: 0; max-width: 100%; }
+  .materias-toolbar .materias-count { white-space: normal; }
+}
