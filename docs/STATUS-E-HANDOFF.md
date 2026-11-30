@@ -1,5 +1,13 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 29/11/2026 (12) — Consolidação final de ajustes: Telegram financeiro, avisos do portal, contratos externos, disponibilidade por sistema, App Links (SOMENTE LOCAL; nada publicado, nenhuma automação ativada)
+
+- **Relatório completo:** `docs/CONSOLIDACAO-FINAL-AJUSTES-20261129.md` (branches/commits, testes, migrations, configurações pendentes, limitações e pendências de publicação). Identidade comercial só documentada: `docs/IDENTIDADE-COMERCIAL-PROPOSTAS-20261129.md` (Vitrinix/inFormare, não aprovadas).
+- Branches empilhadas (integrar nesta ordem): `feat/contratos-comerciais-voltar-20261129` → `feat/telegram-financeiro-notificacoes-20261129` → `feat/deep-links-ir-controle-20261129` → `feat/disponibilidade-cadastral-sistemas-20261129` → `feat/contratos-externos-centralizados-20261129`. App: `feat/ir-controle-app-links-20261129` (worktree próprio, sem build). Informativo: `feat/relatorio-comprovacao-20261129` e `fix/financeiro-individual-20261129`.
+- Migrations novas locais: `20261201110000` (bot financeiro) → `20261201120000` (avisos do portal) → `20261201130000` (disponibilidade Platform) → `20261201140000` (contratos externos). Nenhuma aplicada em produção.
+- Tudo desligado por padrão: `FINANCE_TELEGRAM_ENABLED`, `SITE_REQUEST_TELEGRAM_ENABLED`, `ALTNIX_PLATFORM_CLIENT_SYNC_ENABLED`, `IR_CONTROLE_ANDROID_CERT_SHA256` vazio. Sem novo cron, webhook ou polling.
+- Testes: 1031/1034 TS passam (1 falha antiga e não relacionada por diretório de execução), `tsc` limpo, SQL local de todos os módulos OK. Falta verificação visual autenticada e 390 px.
+
 ## 01/12/2026 (11) — Decisões comerciais finais; módulo de contratos ENCERRADO (SOMENTE LOCAL; nada publicado, automação não ativada)
 
 - Cancelamento parcial de pacote: padrão passa a "preservam-se os valores individuais acordados, salvo condição específica na proposta". Caução e diária de atraso da locação iniciam em R$ 0,00 e são editáveis na revisão. Permuta/comodato/cortesia: campos existentes, sem alteração.
