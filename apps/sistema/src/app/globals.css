@@ -8928,3 +8928,50 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .pauta-tv-aspects input{margin:0;}
 .pauta-tv-open{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:38px;}
 .pauta-tv-open:disabled{opacity:.5;cursor:not-allowed;}
+
+/* Cabeçalho global em telas médias (01/12/2026): em 1.280 px a navegação com os 10 módulos + sino + conta passava
+   da largura da tela (até 160 px de rolagem lateral; "Visão geral" e "NFS-e" quebravam em duas linhas até 1.599 px).
+   A partir de 1.600 px nada muda. Entre 1.240 e 1.599 px a mesma navegação fica compacta (sem quebra de linha, espaçamento
+   menor) e o nome do usuário é limitado com reticências — o nome completo continua no menu da conta. Entre 881 e
+   1.239 px, onde nem a versão compacta cabe, vale o mesmo cabeçalho com botão ☰ já usado até 880 px. */
+@media (min-width: 881px) and (max-width: 1599px) {
+  .app-header-inner {
+    gap: 4px;
+  }
+  .app-brand {
+    margin-right: 8px;
+  }
+  .app-nav {
+    gap: 0;
+  }
+  .app-nav-link {
+    padding: 10px 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .app-header-actions {
+    gap: 8px;
+    padding-left: 4px;
+  }
+  .account-menu-name {
+    max-width: 110px;
+  }
+}
+@media (min-width: 881px) and (max-width: 1239px) {
+  .app-nav {
+    display: none;
+  }
+  .app-header-inner > .ir-header-bell {
+    margin-left: auto;
+  }
+  .menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 19px;
+  }
+}

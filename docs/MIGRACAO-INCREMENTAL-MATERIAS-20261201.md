@@ -209,3 +209,38 @@ e ficam como estão: títulos parecidos ou cobertura do mesmo evento não são c
 - **Auditoria:** registrados `archive` (duplicata) e `consolidate` (mantida).
 - **Sem efeitos colaterais:** notificações (30) e destaques (31) inalterados.
 - Nenhuma varredura, importação ou download nesta etapa. **A migração incremental está encerrada.**
+
+## Finalização editorial (01/12/2026): os 10 rascunhos do PDF
+
+Autorizada pelo proprietário. É a mesma análise da entrada (27) de `docs/STATUS-E-HANDOFF.md`, agora executada.
+
+- **Excluídas (2):**
+  - HORÓSCOPO DA SEMANA `b9b9b93d…`: exclusão determinada pelo proprietário. O candidato do PDF `74df9701…` foi
+    preservado como `discarded`, com `created_article_id` anulado, porque a FK impedia a exclusão e a restrição do
+    banco exige matéria vinculada em `converted`.
+  - SUPERCOOPER II `9bf5d0ed…`: duplicata comprovada de `ed526ead…` (29/10, mais antiga, mantida). A mantida recebeu
+    `newspaper_edition_id` (edição 776), `newspaper_page = 2` e a região de captura `7804ad2d…`. A excluída não tinha
+    fotos, créditos, legendas nem fonte. O texto e o título dela ficaram no registro de auditoria.
+  - Feito em transação única, com condições de estado. Auditoria: `delete` (2) e `merge_duplicate` (1).
+- **Publicadas com a data do site antigo (5):** `gap-apply.mjs --only=novas,pdf --commit` com o inventário restrito
+  `output/aprovados-20261201.json`, que contém apenas as 5 correspondências aprovadas e a matéria do site do
+  motociclista. A execução fez:
+  - registro da fonte;
+  - inclusão de 35 fotos, só as faltantes;
+  - publicação condicional via `publishLinkedPdfArticle`.
+
+  Registro: `output/gap-apply-changes-2026-12-01T23-42-31-736Z.ndjson`.
+- **Importada do site (1):** "MOTOCICLISTA MORRE APÓS COLIDIR NA TRASEIRA DE CARRETA EM SÃO JOÃO DO SUL" (09/11 15:52,
+  `f9c834f7…`, 3 fotos, polícia).
+- **Publicadas com a data da edição (3):** são o motociclista (continuação distinta, 777), o IX Rodeio (776) e a
+  Mulher Segura (777).
+  - Gravadas com `${data da edição}T12:00:00Z` (padrão `date_only`), editoria da matéria relacionada (sociais ou
+    polícia) e localidade "geral".
+  - Ficaram sem fotos, porque não há foto de origem.
+  - A atualização foi condicional (rascunho sem edição posterior) e a auditoria registrou `publish`.
+- **Totais depois da etapa:**
+  - publicadas: 23.780;
+  - rascunhos do PDF: 0;
+  - mídias: 46.117 (+38 fotos do site);
+  - notificações: 30;
+  - destaques: 31 (inalterados).

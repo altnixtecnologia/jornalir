@@ -1,5 +1,56 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (28) — Finalização editorial: 10 rascunhos do PDF resolvidos e cabeçalho global em 1.280 px
+
+Autorização do proprietário ("FINALIZAÇÃO E PUBLICAÇÃO EDITORIAL"). Banco do Jornal IR alterado só nos registros
+abaixo; nenhuma migration; publicação somente do `jornalir-sistema` (resultado em `docs/PUBLICACAO-BLOCOS-20261201.md`).
+Detalhes na seção "Finalização editorial" de `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.
+
+### Matérias (os 10 rascunhos da entrada 27)
+
+| Rascunho | Resultado |
+| --- | --- |
+| HORÓSCOPO DA SEMANA `b9b9b93d` | **Excluído** (determinação do proprietário). O candidato do PDF `74df9701` foi preservado e passou de `converted` para `discarded` (a restrição do banco exige matéria vinculada em `converted`). |
+| SUPERCOOPER II INAUGURA NOVA SEDE `9bf5d0ed` (776/p2) | **Excluído como duplicata comprovada** (é o 1º parágrafo da matéria do portal). Mantido o registro mais antigo, `ed526ead` (29/10), que recebeu a edição 776, a página 2 e a região de captura do PDF. Não havia fotos, legendas nem créditos a transferir. |
+| INAUGURADO O NOVO SUPERCOOPER `353eebd8` | Publicada em 10/11 08:16 (horário do site); +20 fotos; sociais |
+| TOMAIZINHO REELEITO `ff417d11` | Publicada em 08/11 14:59; +2 fotos; sociais |
+| TAÇA CIDADE DE VÔLEI `c63fc310` | Publicada em 03/11 15:27; +11 fotos; esporte |
+| SURF TOW-IN NA ILHA DOS LOBOS `4a1f4512` | Publicada em 10/11 17:52; +1 foto; geral |
+| CVC `2f86e456` | Publicada em 09/11 14:09; +1 foto; geral |
+| JOVEM MOTOCICLISTA… VILA CONCEIÇÃO `359dff09` (777/p8) | **Matéria distinta** (continuação que identifica a vítima). Publicada com a data da edição 777 (12/11); polícia; sem foto. A matéria original do site (09/11 15:52, "MOTOCICLISTA MORRE…", 3 fotos) foi importada como `f9c834f7`. |
+| IX RODEIO CRIOULO `021c219e` (776/p6) | Exclusiva do impresso: publicada com a data da edição 776 (05/11); sociais; sem foto |
+| OPERAÇÃO "MULHER SEGURA" `987c4011` (777/p20) | Exclusiva do impresso: publicada com a data da edição 777 (12/11); polícia; sem foto |
+
+- **Datas apenas com dia** (edição impressa): 12:00 UTC, o padrão já usado (`date_only`). Nenhum horário, foto,
+  legenda ou crédito foi inventado. As fotos do site antigo não têm legenda nem crédito.
+- **Sem efeitos colaterais:**
+  - notificações (30) e destaques (31) inalterados; `notification_mode = none` em todas;
+  - nenhum rascunho do PDF pendente;
+  - nenhum arquivo, PDF histórico ou registro de auditoria apagado;
+  - 11 eventos de auditoria registrados.
+- **Portal novo:** as 10 páginas respondem com título e data corretos. O horóscopo mostra "Matéria não encontrada".
+
+### Cabeçalho global (só CSS, `apps/sistema/src/app/globals.css`)
+
+- **Causa:** os 10 módulos da navegação, o sino e a conta não cabiam abaixo de cerca de 1.600 px:
+  - rolagem lateral de 2 px em 1.440, 75 px em 1.366, 160 px em 1.280 e 419 px em 1.024;
+  - "Visão geral" e "NFS-e (preparação)" quebravam em duas linhas.
+- **Correção:**
+  - de 1.600 px para cima, nada muda;
+  - de 1.240 a 1.599 px, a mesma navegação fica compacta (sem quebra de linha, espaçamento de 6 px, fonte de 12 px) e o
+    nome do usuário é limitado a 110 px com reticências (o nome completo continua no menu da conta);
+  - de 881 a 1.239 px, onde nem a versão compacta cabe, vale o cabeçalho com botão ☰ já usado até 880 px.
+- **Verificado no navegador** (preview local, nome de usuário longo provisório, revertido):
+  - 17 larguras de 390 a 1.920 px, sem rolagem lateral, sem itens quebrados e com a mesma altura do cabeçalho;
+  - menus suspensos e menu da conta dentro da tela em 1.280 px;
+  - menu ☰ abrindo em 1.024 px.
+- **Testes:**
+  - novo `app-header-medium-widths.test.ts` e `materias-list-columns.test.ts`: 6/6;
+  - suíte completa do sistema: 1.105 de 1.109 aprovados.
+    - Uma falha é preexistente: `asaas-late-payment-reconciliation`, do financeiro, falha igualmente na base `57689b95`;
+      não foi alterada.
+    - Outra depende do diretório de execução: passa quando rodada da raiz.
+
 ## 01/12/2026 (27) — Listagem de matérias (colunas e Remover) e situação dos 10 rascunhos do PDF (SOMENTE LOCAL)
 
 Branch `fix/listagem-materias-20261201`, a partir de `57689b95` (oficial). Nada publicado.
