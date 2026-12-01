@@ -1,5 +1,65 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (22) — PUBLICADO: Jornal IR (sistema e portal), Informativo e Platform + 10 migrations
+
+Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLOCOS-20261201.md` (seção "Resultado").
+
+- **GitHub (fast-forward, sem force, sem Actions disparadas):**
+  - Jornal `solicitacoes-financeiro-contratos-irc-20261031`: `49e3884b` → `3a3f1d01`; branch
+    `consolidacao/jornalir-auditoria-20261130` também enviada.
+  - Informativo `main`: `cc5da88e` → `3491c2df`; branch `consolidacao/informativo-auditoria-20261130` enviada.
+- **Supabase Jornal IR (`iqnzrpdccecgalqboeyf`):**
+  - backup físico de 01/12 07:11 UTC conferido;
+  - ensaio das 10 migrations em transação com ROLLBACK, sem erro;
+  - aplicação uma a uma, cada uma em transação própria com o registro no ledger. O ledger foi de 276 para 286
+    versões, com a última em `20261202110000`;
+  - `20261203100000` não aplicada (descartada);
+  - as 9 tabelas novas estão com RLS e sem leitura `anon`;
+  - os 20 modelos seguem todos inativos e sem aprovação;
+  - crons inalterados;
+  - dados preservados: 23.643 matérias, 499 edições, 4 clientes, 1 recebível.
+- **Vercel (conta `suportealtnix@gmail.com`, `team_ZOEjrZL5CvliWPx1SWvMYykJ`):**
+  - método: build pré-compilado em contêiner Linux a partir do commit exato, `deploy --prebuilt --prod --skip-domain`,
+    smoke e `promote`;
+  - o `VERCEL_TOKEN` de ambiente aponta para a conta ANTIGA, então foi sempre removido (`env -u VERCEL_TOKEN`); a
+    sessão salva do CLI é a oficial.
+
+  | Projeto | Novo | Anterior (rollback) | Domínios |
+  | --- | --- | --- | --- |
+  | `jornalir-sistema` | `dpl_2TxMCu9HUbpmnRkWHQG7D7L5wjoN` (`3a3f1d01`) | `dpl_3sdLs4AA38MG59mfuP2SiTgaCSrE` | `controle.altnix.com.br` |
+  | `jornalir` (portal) | `dpl_sRYHvWMzF3nrN31Xp3dKaxbpq2Ji` (`3a3f1d01`) | `dpl_7N1iJ9c9nhqT1N8LuzN4DGfUHuwr` | só `jornalir.vercel.app`; `informativoregional.net` segue na hospedagem externa (Apache/PHP), sem DNS alterado |
+  | `altnix-informativo` | `dpl_ApzZ1ACfC1xz6iiutiCnmP6WkCUB` (`3491c2df`) | `dpl_3iWR49FduXMWjSGP73UgyvudmQSn` | `painel`, `cliente` |
+  | `altnix-platform` | `dpl_5nEGi3ck9NFFiSPvsZceMw9Lnax6` (`3491c2df`) | `dpl_2vJkqqDdedBRy9nLGqcpGZSz95yb` | `app.altnix.com.br` |
+
+- **Configuração alterada (única):** `SITE_REQUEST_TELEGRAM_ENABLED=true` (plain, Production) no `jornalir-sistema`.
+  - Motivo: liberar os avisos de solicitações do portal (etapa A).
+  - Sem ela, a nova condição do cron da agenda chamaria a rota a cada minuto enquanto houvesse aviso pendente
+    não consumido. Ligada, cada aviso é enviado ou limitado a 3 tentativas.
+- **Informativo:** variáveis públicas do Supabase (sensíveis, vazias no `pull`) obtidas do bundle público da produção
+  anterior (`vzrywxsslnrusiucshva`), sem copiar de outro banco.
+- **Verificação:**
+  - zero erros e zero 5xx nos quatro deployments novos, numa consulta única;
+  - equipamentos sincronizando (`/apk/api/device/sync` e `manifest` 200);
+  - rotas públicas e protegidas iguais às anteriores;
+  - portal com matérias, editorias, imagens do R2 e Jornal Online;
+  - **sem sessão autenticada nesta rodada**: as telas internas ficam para conferência do proprietário.
+- **Mantido inativo:**
+  - modelos novos (sem aprovação jurídica);
+  - IP no carimbo;
+  - NFS-e;
+  - Telegram financeiro;
+  - lembretes de saldo parcial;
+  - suspensão automática (nenhum vínculo ativo, política vazia);
+  - worker financeiro e entrega operacional;
+  - pagamento pelo portal;
+  - consulta da Platform a clientes e contratos externos do Jornal (`ALTNIX_PLATFORM_CLIENT_SYNC_*` não configurado);
+  - `assetlinks` (sem fingerprint).
+- **Ambiente local:**
+  - o Docker Desktop estava parado e foi iniciado para o build; `altnix-n8n` e `altnix-whatsapp-bridge` subiram
+    sozinhos pela política de reinício e não foram tocados;
+  - os contêineres de build foram removidos;
+  - worktrees, stashes, NovaStar, Android e NFS-e preservados.
+
 ## 01/12/2026 (21) — Encerramento dos ajustes pendentes e organização da publicação (SOMENTE LOCAL; nada publicado)
 
 - **Publicação organizada em blocos:** `docs/PUBLICACAO-BLOCOS-20261201.md` traz:

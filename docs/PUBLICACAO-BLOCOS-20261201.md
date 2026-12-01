@@ -113,3 +113,25 @@ site. O proprietário verifica o portal depois. Nenhuma auditoria ou mudança no
 - Templates de WhatsApp aprovados pela Meta, necessários para os avisos automáticos.
 - Certificado da NFS-e e autorização do teste real do Asaas.
 - Conferência autenticada das telas após o deploy. A verificação visual desta rodada foi só por PDFs de exemplo e testes.
+
+## Resultado da publicação (01/12/2026, autorizada pelo proprietário)
+
+- **Código publicado:**
+  - Jornal IR: `3a3f1d01` em `solicitacoes-financeiro-contratos-irc-20261031`.
+  - Informativo/Platform: `3491c2df` em `main`.
+- **Migrations:** as 10 da lista foram aplicadas em ordem, cada uma em transação própria com o registro no ledger,
+  depois de um ensaio completo com ROLLBACK no próprio banco de produção. O ledger tem 286 versões, com a última em
+  `20261202110000`. `20261203100000` não foi aplicada.
+- **Deploys:** pré-compilados em contêiner Linux, smoke no URL do deployment e depois promoção. Os IDs e os rollbacks
+  estão em `STATUS-E-HANDOFF.md` (21/22).
+  - Etapa A, `jornalir-sistema`: `dpl_2TxMCu9HUbpmnRkWHQG7D7L5wjoN` em `controle.altnix.com.br`.
+  - Etapa B, `jornalir`: `dpl_sRYHvWMzF3nrN31Xp3dKaxbpq2Ji`, somente nos domínios `*.vercel.app`. O portal público
+    `informativoregional.net` continua na hospedagem externa; a troca de hospedagem ou DNS exige decisão própria.
+  - Etapa C, `altnix-informativo`: `dpl_ApzZ1ACfC1xz6iiutiCnmP6WkCUB` em `painel` e `cliente`.
+  - Etapa D, `altnix-platform`: `dpl_5nEGi3ck9NFFiSPvsZceMw9Lnax6` em `app.altnix.com.br`.
+- **Flag nova:** `SITE_REQUEST_TELEGRAM_ENABLED=true` no sistema (avisos de solicitações do portal). As demais flags
+  continuam ausentes ou desligadas.
+- **Pendente de conferência autenticada pelo proprietário:**
+  - IR Controle: editor, fotos, capa, legenda e crédito, Voltar, edições, Agenda e Pauta, Pauta TV, 390 px;
+  - Informativo: ficha, financeiro, portal do cliente e mídias;
+  - Platform.
