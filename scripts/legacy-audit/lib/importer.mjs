@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 // Motor de importação/reconciliação compartilhado entre migrate.mjs (lotes
 // históricos) e sync-recent.mjs (sincronização incremental) — extraído do
 // migrate.mjs original (Fase 35) para que os dois nunca divirjam na regra
@@ -150,9 +151,10 @@ async function optimizeLegacyImageForR2(orig) {
   return { finalBuf, finalMime, width, height };
 }
 
-export async function uploadLegacyImageToR2(articleSlug, sortOrder, orig) {
+export async function uploadLegacyImageToR2(articleSlug, sortOrder, orig, keySuffix = "") {
   const { finalBuf, finalMime, width, height } = await optimizeLegacyImageForR2(orig);
-  const storagePath = `legacy/${articleSlug}/${sortOrder}.${extForMime(finalMime)}`;
+  // keySuffix (modo "só acrescentar"): nome único por imagem de origem — nunca sobrescreve um objeto já usado.
+  const storagePath = `legacy/${articleSlug}/${sortOrder}${keySuffix ? `-${keySuffix}` : ""}.${extForMime(finalMime)}`;
   const bucket = requiredEnv("R2_BUCKET");
   const publicBase = requiredEnv("R2_PUBLIC_BASE_URL").replace(/\/$/, "");
   const s3 = r2Client();
@@ -232,8 +234,15 @@ export async function findExistingArticleId(sb, identity) {
  * `imageExceptionsFile` é o arquivo .ndjson onde falhas de imagem são
  * registradas (cada chamador passa o seu próprio caminho de output).
  */
-export async function reconcileArticleImages(sb, articleId, expectedRefs, { articleSlug, throttle, log, dryRun, imageExceptionsFile }) {
-  const outcome = { uploaded: 0, reused: 0, alreadyLinked: 0, corrected: 0, failed: 0 };
+/**
+ * `addOnly` (01/12/2026 — complementação de matérias existentes: do PDF, manuais ou do legado já editadas pela
+ * equipe): NUNCA altera os vínculos existentes (capa, ordem, legenda e crédito escolhidos pela equipe ficam como
+ * estão) — só acrescenta as imagens de origem que ainda não estão vinculadas, depois das existentes. A capa da origem
+ * só vira capa se a matéria ainda não tiver capa. O arquivo no R2 recebe nome único (nunca sobrescreve outro objeto).
+ * Sem `addOnly`, o comportamento é exatamente o anterior (matérias do próprio legado).
+ */
+export async function reconcileArticleImages(sb, articleId, expectedRefs, { articleSlug, throttle, log, dryRun, imageExceptionsFile, addOnly = false }) {
+  const outcome = { uploaded: 0, reused: 0, alreadyLinked: 0, corrected: 0, failed: 0, added: [] };
   if (dryRun) return outcome;
 
   const { data: existingLinks, error: linksErr } = await sb
@@ -245,6 +254,9 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
   const linkByNormalizedUrl = new Map(
     (existingLinks ?? []).filter((l) => l.media_assets?.origin_source_url).map((l) => [l.media_assets.origin_source_url, l]),
   );
+  const linkedMediaIds = new Set((existingLinks ?? []).map((l) => l.media_id));
+  let hasCover = (existingLinks ?? []).some((l) => l.role === "cover");
+  let nextSortOrder = (existingLinks ?? []).reduce((max, l) => Math.max(max, Number(l.sort_order) || 0), -1) + 1;
 
   for (let index = 0; index < expectedRefs.length; index += 1) {
     const ref = expectedRefs[index];
@@ -253,6 +265,10 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
     const expectedSortOrder = index; // capa = 0 sempre, galeria na ordem original — nunca incremental pós-existentes.
 
     const existingLink = linkByNormalizedUrl.get(normalized);
+    if (existingLink && addOnly) {
+      outcome.alreadyLinked += 1; // já vinculada: preservada exatamente como a equipe deixou
+      continue;
+    }
     if (existingLink) {
       if (existingLink.role !== expectedRole || existingLink.sort_order !== expectedSortOrder) {
         const { error: updateErr } = await sb
@@ -278,6 +294,7 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
     } else {
       await throttle();
       const result = await downloadImage(ref.src);
+      if (result.ok && addOnly) result.keySuffix = createHash("sha1").update(normalized).digest("hex").slice(0, 10);
       if (!result.ok) {
         if (imageExceptionsFile) {
           await appendFile(
@@ -292,7 +309,7 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
       }
       let uploaded;
       try {
-        uploaded = await uploadLegacyImageToR2(articleSlug, expectedSortOrder, result.buffer);
+        uploaded = await uploadLegacyImageToR2(articleSlug, addOnly ? nextSortOrder : expectedSortOrder, result.buffer, result.keySuffix || "");
       } catch (uploadError) {
         if (imageExceptionsFile) {
           await appendFile(
@@ -347,6 +364,23 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
         mediaId = media.id;
         outcome.uploaded += 1;
       }
+    }
+
+    if (addOnly) {
+      // Mesma mídia já vinculada à matéria por outro caminho (ex.: reaproveitada): nada a fazer.
+      if (linkedMediaIds.has(mediaId)) { outcome.alreadyLinked += 1; continue; }
+      const role = expectedRole === "cover" && !hasCover ? "cover" : "gallery";
+      const sortOrder = nextSortOrder;
+      const { error: addErr } = await sb.from("article_media").insert({
+        article_id: articleId, media_id: mediaId, role, sort_order: sortOrder,
+        caption_override: ref.caption || null, credit_override: ref.credit || null,
+      });
+      if (addErr) throw addErr;
+      if (role === "cover") hasCover = true;
+      nextSortOrder += 1;
+      linkedMediaIds.add(mediaId);
+      outcome.added.push({ mediaId, role, sortOrder, source: normalized });
+      continue;
     }
 
     // Corrigir uma capa errada de uma execução anterior (nunca inserir uma

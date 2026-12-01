@@ -1,5 +1,41 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (24) — Migração incremental de matérias (26/10 a 01/12) EXECUTADA; editorial pronto para publicar
+
+Detalhes, lista de revisão e comandos: `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.
+
+- **Janela:** 26/10 a 01/12/2026 (decisão do proprietário). A varredura completa iniciada antes foi interrompida e
+  descartada.
+- **Importadas:** 214 matérias novas, publicadas pela política histórica do legado, com 739 fotos.
+  - Datas originais em Brasília: as 244 conferem com o texto do site.
+  - `notification_mode='none'` e nenhum destaque criado.
+- **Matérias do PDF complementadas:** 30, todas sem foto antes. Receberam a origem registrada e 73 fotos.
+  - Título, texto, estado (rascunho), edição 776/777 e `updated_at` preservados.
+  - Nenhuma segunda matéria criada.
+- **Banco:**
+  - matérias 23.643 → 23.857;
+  - fontes do legado 23.597 → 23.841;
+  - mídias 45.267 → 46.079;
+  - notificações (30) e destaques (31) inalterados.
+- **Revisão humana (nada alterado):**
+  - 9 correspondências duvidosas;
+  - 3 publicações repetidas da mesma matéria do PDF;
+  - 3 republicações na origem;
+  - 1 duplicidade antiga no banco;
+  - 4 "classificados" em quarentena.
+- **Falhas:** 2 fotos, ambas recuperadas na retomada, sem duplicar. A segunda execução não encontrou nada pendente.
+- **Ferramentas** (`scripts/legacy-audit`), sem efeito em produção ou em deploy:
+  - `gap-inventory.mjs`, somente leitura;
+  - `gap-apply.mjs`, simulação por padrão, com progresso e registro de alterações;
+  - `lib/existing-match.mjs`;
+  - modo `addOnly` no importador.
+  - Testes: 26/26.
+- **Editorial para publicar:** o único código diferente da produção (`3a3f1d01`) é a correção de navegação
+  (`45701739`). Preservados os 39 fluxos de navegador e os 170 testes da rodada (23).
+  - Pendente: homologar o salvamento real de uma matéria após o deploy.
+- Nada publicado: sem push, deploy, migrations ou Actions. Credenciais usadas: as do `.env.local` da cópia principal
+  (mesmo banco e bucket oficiais das migrações anteriores).
+
 ## 01/12/2026 (23) — Correção da navegação editorial (SOMENTE LOCAL; branch `fix/navegacao-editorial-20261201`)
 
 Base: `98c6a93a` (oficial publicado). Código no commit `45701739`. Nada publicado; pronto para uma única publicação do
