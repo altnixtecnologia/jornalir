@@ -1,5 +1,59 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (27) — Listagem de matérias (colunas e Remover) e situação dos 10 rascunhos do PDF (SOMENTE LOCAL)
+
+Branch `fix/listagem-materias-20261201`, a partir de `57689b95` (oficial). Nada publicado.
+
+### Listagem de matérias (só CSS, `apps/sistema/src/app/globals.css`)
+
+- **Causa:** a regra de compactação da listagem fixava `table-layout: fixed`, `min-width: 1340px` e só 6% para Ações
+  e 7% para Notificação e Destaque.
+  - O botão Remover (sem quebra) passava da célula e era cortado.
+  - Os rótulos "Não enviar notificação" e "Faixa de destaques" invadiam a coluna vizinha.
+  - Abaixo de ~1.366 px, a tabela saía da tela.
+- **Correção:**
+  - mínimo de 1.180 px;
+  - proporções redistribuídas (Matéria 23%, Publicação 12%, Notificação 8%, Destaque 9%, Ações 8%; soma 100%);
+  - rótulos de Notificação e Destaque quebram linha só dentro da tabela;
+  - cabeçalhos quebram na barra ("PUBLICAÇÃO/") quando a coluna estreita.
+  - Cores, ordem das colunas, cartões do celular e editor inalterados.
+- **Verificado no navegador** (preview local, dados fictícios temporários, removidos):
+  - 1920, 1440, 1366 e 1280 px: todos os botões inteiros e nenhuma sobreposição;
+  - 1100 a 768 px: a tabela rola dentro do próprio contêiner (comportamento existente);
+  - 390 px: cartões sem transbordo;
+  - ordenação pelo cabeçalho e confirmação do Remover funcionando.
+- **Observação fora do escopo:** em 1.280 px o grupo de ações do cabeçalho global transborda no preview, por causa do
+  nome longo do usuário de demonstração. Não foi alterado.
+- **Testes:** novo `materias-list-columns.test.ts` e suítes editoriais vizinhas, 28/28.
+
+### Os 10 rascunhos do PDF (somente leitura; nada publicado, excluído ou duplicado)
+
+Ficaram em rascunho porque a migração só publica correspondência **confirmada**: 6 tiveram correspondência
+**duvidosa** com o site antigo (título diferente no impresso, ou texto do impresso mais longo ou mais curto) e 4 não
+têm correspondente. Os textos foram comparados com as páginas do site já em cache (sem novo download). Nenhum dos 10
+tem fotos ou fonte registrada; editoria e localidade estão vazias.
+
+| Rascunho (edição/página) | Site antigo | Conclusão |
+| --- | --- | --- |
+| INAUGURADO O NOVO SUPERCOOPER… R$ 22 MILHÕES `353eebd8` (777/p3) | 10/11 08:16 "INAUGUROU EM SÃO JOÃO DO SUL O NOVO SUPERCOOPER COM INVESTIMENTO SUPERIOR A R$ 22 MILHÕES", 20 fotos; 64% do texto do site contido no impresso (impresso mais completo) | **Pronta** (mesma matéria; o título do site só acrescenta o município) |
+| TOMAZ FELICIANO (TOMAIZINHO) É REELEITO… Z-27 `ff417d11` (777/p6) | 08/11 14:59 "TOMAIZINHO É REELEITO PRESIDENTE DA COLÔNIA DE PESCADORES Z-27 DE SÃO JOÃO DO SUL", 2 fotos; texto 89%/97%, 18 nomes em comum | **Pronta** (ficou 1 ponto abaixo do critério automático de 90%) |
+| TAÇA CIDADE DE VÔLEI TEVE INÍCIO… `c63fc310` (776/p3) | 03/11 15:27 "SÃO JOÃO DO SUL DÁ INÍCIO À TAÇA CIDADE DE VÔLEI", 11 fotos; texto 97%/65%, 6 nomes | **Pronta** |
+| ESTUDO CIENTÍFICO… SURF TOW-IN NA ILHA DOS LOBOS `4a1f4512` (777/p19) | 10/11 17:52 "PREFEITURA DE TORRES RECEBE INSTITUIÇÕES… SURF TOW-IN NA ILHA DOS LOBOS", 1 foto; 84% do impresso contido no site, 8 nomes | **Pronta** |
+| MUNICÍPIO BUSCA INCLUSÃO… CVC `2f86e456` (777/p20) | 09/11 14:09 "TORRES BUSCA INCLUSÃO EM PACOTE TURÍSTICO NACIONAL DA CVC", 1 foto; 65% do site contido no impresso | **Pronta** |
+| JOVEM MOTOCICLISTA MORRE… VILA CONCEIÇÃO `359dff09` (777/p8) | 09/11 15:52 "MOTOCICLISTA MORRE…": mesmo acidente, mas o impresso é a **continuação** (identifica a vítima: Kaio Santos Teixeira, 22 anos; o site dizia "aproximadamente 35 anos") | Decisão editorial (texto diferente do publicado no site) |
+| SUPERCOOPER II INAUGURA NOVA SEDE… 09 DE NOVEMBRO `9bf5d0ed` (776/p2) | Já existe no portal: "NOVO EMPREENDIMENTO DO SUPERCOOPER II SERÁ INAUGURADO EM 9 DE NOVEMBRO" (`ed526ead`, 29/10), com 95% do texto do impresso contido | Não publicar (duplicaria a matéria do portal) |
+| REALIZADO COM SUCESSO O IX RODEIO… `021c219e` (776/p6) | Sem correspondente (o site tem o anúncio de 29/10 e o IV Rodeio de 31/10, outros textos) | Exclusiva do impresso: decisão editorial |
+| OPERAÇÃO "MULHER SEGURA"… `987c4011` (777/p20) | Sem correspondente na janela | Exclusiva do impresso: decisão editorial |
+| HORÓSCOPO DA SEMANA `b9b9b93d` (777/p23) | Sem correspondente | Exclusiva do impresso: decisão editorial |
+
+Para as 5 prontas, o procedimento já existe (`gap-apply.mjs` com a regra de publicação):
+- registrar a origem;
+- acrescentar as fotos do site, reaproveitando o cache;
+- publicar com a data e o horário do site.
+
+Executa somente com autorização. Legendas e créditos: as páginas do site antigo dessas matérias não trazem legenda nem
+crédito nas fotos.
+
 ## 01/12/2026 (26) — Migração encerrada (Outubro Rosa consolidado) e publicação da correção editorial
 
 - **Consolidação aprovada:**

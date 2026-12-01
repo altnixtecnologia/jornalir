@@ -1973,6 +1973,16 @@ textarea:focus {
   color: #a6afa3;
   font-weight: 400;
 }
+/* Listagem de matérias (01/12/2026): os rótulos de Notificação e Destaque ("Não enviar notificação", "Faixa de
+   destaques"…) não quebravam linha — invadiam a coluna vizinha e forçavam a tabela a ~1.340 px, empurrando a
+   coluna Ações (Remover) para fora da tela abaixo de ~1.366 px. Dentro da tabela eles quebram linha; o botão
+   Remover continua inteiro (a coluna Ações segue sem quebra). Fora da tabela, nada muda. */
+.materias-table .notification-pill,
+.materias-table .placement-pill {
+  display: inline-block;
+  white-space: normal;
+  line-height: 1.3;
+}
 .media-indicator {
   font-size: 11px;
   color: var(--muted);
@@ -8658,11 +8668,18 @@ details.pauta-item:has(.workflow-pauta-tools)>.workflow-collapsed-summary{paddin
 .materias-mobile-page .materias-list-root .materias-toolbar-meta{gap:9px}
 .materias-mobile-page .materias-list-root .materias-table{
   table-layout:fixed;
-  min-width:1340px;
+  /* 01/12/2026: 1340px criava rolagem horizontal até ~1366px de tela e cortava a coluna Ações (Remover). */
+  min-width:1180px;
 }
 .materias-mobile-page .materias-list-root .materias-table thead th{
   padding:6px 10px;
   letter-spacing:.35px;
+}
+/* 01/12/2026: cabeçalho longo ("Publicação/Programação") quebra linha quando a coluna estreita, em vez de
+   encostar no cabeçalho vizinho. Em telas largas continua em uma linha. */
+.materias-mobile-page .materias-list-root .materias-table thead th,
+.materias-mobile-page .materias-list-root .materias-table thead th .materia-sort-link{
+  white-space:normal;
 }
 .materias-mobile-page .materias-list-root .materia-sort-link{
   min-height:24px;
@@ -8677,17 +8694,19 @@ details.pauta-item:has(.workflow-pauta-tools)>.workflow-collapsed-summary{paddin
   overflow-wrap:anywhere;
 }
 /* Proporções explícitas impedem que a coluna Matéria consuma o espaço
-   livre e afaste Origem/Editorias por centenas de pixels. */
+   livre e afaste Origem/Editorias por centenas de pixels. 01/12/2026: Matéria e
+   Publicação cedem um pouco para Notificação, Destaque e Ações (o botão Remover
+   inteiro e os rótulos sem invadir a coluna vizinha). Soma = 100%. */
 .materias-mobile-page .materias-list-root .materias-table thead th:nth-child(1){width:8%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(2){width:25%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(3){width:9%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(2){width:23%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(3){width:8%}
 .materias-mobile-page .materias-list-root .materias-table thead th:nth-child(4){width:8%}
 .materias-mobile-page .materias-list-root .materias-table thead th:nth-child(5){width:9%}
 .materias-mobile-page .materias-list-root .materias-table thead th:nth-child(6){width:7%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(7){width:14%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(8){width:7%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(9){width:7%}
-.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(10){width:6%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(7){width:12%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(8){width:8%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(9){width:9%}
+.materias-mobile-page .materias-list-root .materias-table thead th:nth-child(10){width:8%}
 .materias-mobile-page .materias-list-root .materias-table thead th.is-active-sort{
   background:#e2e8f4;
   box-shadow:inset 0 -3px var(--brand);
