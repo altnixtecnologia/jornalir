@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ARTICLE_LIST_PATH, ARTICLE_LIST_RETURN_PARAM, sanitizeArticleListQuery } from "../../../../lib/editorial/articleListReturn";
 import type { ArticleStatus } from "@ir/types";
 import { EditorialSummaryCards } from "../../../../features/editorial/EditorialSummaryCards";
 import { getEditorialArticleStats } from "../../../../features/editorial/editorialArticleStats";
@@ -87,6 +88,13 @@ export default async function MateriasPage(
     dateFrom: asDateOnly(one(searchParams?.dateFrom)),
     dateTo: asDateOnly(one(searchParams?.dateTo)),
   };
+  // Consulta atual da listagem, levada para a nova matéria (o Voltar retorna a esta mesma página e filtros).
+  const currentQuery = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams ?? {})) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) currentQuery.append(key, item);
+  }
+  const listQuery = sanitizeArticleListQuery(currentQuery.toString());
+  const newArticleHref = `${ARTICLE_LIST_PATH}/nova${listQuery ? `?${ARTICLE_LIST_RETURN_PARAM}=${encodeURIComponent(listQuery)}` : ""}`;
   const requestedPage = Math.max(1, Number(one(searchParams?.page)) || 1);
   const requestedPageSize = Number(one(searchParams?.pageSize)) || 48;
 
@@ -118,7 +126,7 @@ export default async function MateriasPage(
         eyebrowAction={<Link className="secondary-link" href="/sistema/editorial/audiencia">Ver audiência do portal</Link>}
         middle={<EditorialSummaryCards stats={stats} />}
         action={
-          <Link className="header-action" href="/sistema/editorial/materias/nova">
+          <Link className="header-action" href={newArticleHref}>
             + Nova matéria
           </Link>
         }

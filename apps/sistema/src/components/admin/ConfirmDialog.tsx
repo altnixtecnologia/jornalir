@@ -13,6 +13,9 @@ import { useEffect, useRef, type JSX, type ReactNode } from "react";
  * poderá ser reutilizado por Cadastros/Anexos/Assinaturas/etc. depois,
  * sem alterá-los agora.
  */
+/** Intervalo após abrir em que um clique no fundo não cancela (duplo clique/toque no botão de origem). */
+export const BACKDROP_CLICK_GUARD_MS = 350;
+
 export function ConfirmDialog({
   open,
   title,
@@ -33,11 +36,15 @@ export function ConfirmDialog({
   onCancel: () => void;
 }): JSX.Element {
   const ref = useRef<HTMLDialogElement>(null);
+  const openedAtRef = useRef(0);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      openedAtRef.current = performance.now();
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -51,7 +58,9 @@ export function ConfirmDialog({
         onCancel();
       }}
       onClick={(event) => {
-        if (event.target === ref.current) onCancel();
+        // Clique no fundo = cancelar. Ignorado logo após abrir: o 2º clique de um duplo clique (ou toque repetido) no
+        // botão que abriu a confirmação cai no fundo e a fechava sozinho, como se o usuário escolhesse "cancelar".
+        if (event.target === ref.current && performance.now() - openedAtRef.current > BACKDROP_CLICK_GUARD_MS) onCancel();
       }}
     >
       <h2 id="ir-confirm-title">{title}</h2>

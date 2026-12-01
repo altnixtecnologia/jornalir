@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ARTICLE_LIST_FOCUS_STORAGE_KEY, articleEditHref } from "../../lib/editorial/articleListReturn";
 import { removeUnpublishedArticle } from "../../app/sistema/editorial/materias/actions";
 import { notify } from "../../lib/feedback/notify";
 import { confirmDialog } from "../../lib/feedback/confirmStore";
@@ -108,6 +109,23 @@ export function MateriasList({
   // imediato em vez dos filtros tomarem a primeira tela inteira.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const router = useRouter();
+  // Consulta atual da listagem (página, tamanho, pesquisa, filtros, ordenação): vai no link da matéria para o Voltar
+  // retornar exatamente aqui.
+  const listQuery = useSearchParams()?.toString() ?? "";
+  // Ao voltar de uma matéria, traz para a vista a linha (ou o cartão, no celular) da matéria que estava aberta.
+  useEffect(() => {
+    let focusId: string | null = null;
+    try {
+      focusId = window.sessionStorage.getItem(ARTICLE_LIST_FOCUS_STORAGE_KEY);
+      if (focusId) window.sessionStorage.removeItem(ARTICLE_LIST_FOCUS_STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (!focusId) return;
+    const target = Array.from(document.querySelectorAll<HTMLElement>("[data-materia-id]"))
+      .find((element) => element.dataset.materiaId === focusId && element.getClientRects().length > 0);
+    target?.scrollIntoView({ block: "center" });
+  }, [articles]);
   const [removing, startRemoving] = useTransition();
   const [removingId, setRemovingId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -364,10 +382,10 @@ export function MateriasList({
                   const edition = article.editionId ? editionById.get(article.editionId) : undefined;
                   const hasPlacement = article.placement.type !== "none";
                   return (
-                    <tr key={article.id}>
+                    <tr key={article.id} data-materia-id={article.id}>
                       <td className="materia-reference">{article.reference}</td>
                       <td>
-                        <Link className="materia-title materia-title-link" href={`/sistema/editorial/materias/${article.id}`}>{article.urgent ? <span className="urgent-badge">Urgente</span> : null}{article.title}</Link>
+                        <Link className="materia-title materia-title-link" href={articleEditHref(article.id, listQuery)}>{article.urgent ? <span className="urgent-badge">Urgente</span> : null}{article.title}</Link>
                         {article.subtitle ? <span className="materia-subtitle">{article.subtitle}</span> : null}
                       </td>
                       <td className="materia-edition-cell">
@@ -398,8 +416,8 @@ export function MateriasList({
               const edition = article.editionId ? editionById.get(article.editionId) : undefined;
               const hasPlacement = article.placement.type !== "none";
               return (
-                <li key={article.id}>
-                  <Link className="materia-card" href={`/sistema/editorial/materias/${article.id}`}>
+                <li key={article.id} data-materia-id={article.id}>
+                  <Link className="materia-card" href={articleEditHref(article.id, listQuery)}>
                     <div className="materia-card-head">
                       <span className={`status-pill status-pill--${article.status}`}>{articleStatusLabels[article.status]}</span>
                       <span className="materia-reference">{article.reference}</span>

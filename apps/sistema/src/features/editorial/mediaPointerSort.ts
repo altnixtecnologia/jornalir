@@ -29,6 +29,18 @@ export function sortStartElement<T>(isTouch: boolean, eventTarget: T, elementAtP
   return isTouch && elementAtPoint ? elementAtPoint : eventTarget;
 }
 
+interface ContainsLike { contains(other: unknown): boolean }
+
+/**
+ * Depois de soltar uma imagem, o navegador pode gerar um clique residual (ex.: na estrela onde o dedo começou). Só esse
+ * clique — DENTRO da lista de imagens — é descartado. Cliques em qualquer outra área (Voltar, cabeçalho, confirmações)
+ * seguem normalmente. Causa comprovada em 01/12/2026: quando o navegador não gera o clique residual (lista reordenada
+ * sob o ponteiro, toque com movimento), o descarte global engolia o próximo clique do usuário, inclusive o do Voltar.
+ */
+export function isResidualSortClick(target: unknown, list: ContainsLike | null | undefined): boolean {
+  return Boolean(list && target && list.contains(target));
+}
+
 export function sortPlacement(clientY: number, rect: { top: number; height: number }): "before" | "after" {
   return clientY > rect.top + rect.height / 2 ? "after" : "before";
 }

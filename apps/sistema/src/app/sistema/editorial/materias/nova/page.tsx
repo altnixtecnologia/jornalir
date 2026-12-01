@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ModuleHeader } from "../../../../../components/admin/ModuleHeader";
 import { ArticleForm } from "../../../../../features/editorial/ArticleForm";
+import { articleListHref } from "../../../../../lib/editorial/articleListReturn";
 import {
   getEditorialSectionService,
   getLocalityService,
@@ -36,7 +37,7 @@ export default async function NovaMateriaPage(
         title="Nova matéria"
         description="Título, subtítulo, corpo, editoria, localidade, imagens e programação em um só lugar."
       />
-      <ArticleForm mode="create" sections={sections} localities={localities} mediaAssets={mediaAssets} initialTitle={linkedPauta?.title ?? ""} initialBody={linkedPauta?.description ?? ""} pautaId={linkedPauta?.id ?? undefined} />
+      <ArticleForm mode="create" listReturnHref={typeof searchParams?.lista === "string" ? articleListHref(searchParams.lista) : undefined} sections={sections} localities={localities} mediaAssets={mediaAssets} initialTitle={linkedPauta?.title ?? ""} initialBody={linkedPauta?.description ?? ""} pautaId={linkedPauta?.id ?? undefined} />
     </>
   );
 }

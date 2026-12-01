@@ -1,6 +1,9 @@
 "use client";
 
 import { ADMIN_BEFORE_BACK_EVENT } from "../../lib/adminBackNavigation";
+import {
+  ARTICLE_LIST_FOCUS_STORAGE_KEY, ARTICLE_LIST_PATH, ARTICLE_LIST_RETURN_STORAGE_PREFIX, articleListHref,
+} from "../../lib/editorial/articleListReturn";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type {
@@ -53,7 +56,6 @@ import { DEFAULT_TEXT_STYLE, textStyleToCss } from "./textStyle";
 import { UFS } from "./geoStates";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
 
-const LIST_HREF = "/sistema/editorial/materias";
 const UNSAVED_CHANGES_MESSAGE =
   "Existem alterações não salvas nesta matéria. Deseja realmente sair sem salvar?";
 
@@ -70,6 +72,8 @@ interface ArticleFormProps {
   initialTitle?: string;
   initialBody?: string;
   pautaId?: string;
+  /** Listagem de origem (página, filtros e ordenação), já validada no servidor. Ausente = listagem padrão. */
+  listReturnHref?: string;
 }
 
 const PLACEMENT_OPTIONS: EditorialPlacementType[] = [
@@ -93,8 +97,34 @@ export function ArticleForm({
   initialTitle = "",
   initialBody = "",
   pautaId,
+  listReturnHref,
 }: ArticleFormProps): JSX.Element {
   const router = useRouter();
+  // Destino do Voltar: a listagem de onde a matéria foi aberta. O contexto vem no link (?lista=) e fica guardado nesta
+  // aba do navegador para sobreviver aos redirecionamentos depois de salvar/publicar (que voltam à própria matéria).
+  const [listHref, setListHref] = useState(listReturnHref ?? ARTICLE_LIST_PATH);
+  useEffect(() => {
+    const key = ARTICLE_LIST_RETURN_STORAGE_PREFIX + (article?.id ?? "nova");
+    try {
+      if (listReturnHref) {
+        window.sessionStorage.setItem(key, listReturnHref);
+        return;
+      }
+      const own = window.sessionStorage.getItem(key);
+      // Matéria recém-criada: herda o contexto da "nova matéria" uma única vez.
+      const justCreated = article ? Date.now() - Date.parse(article.createdAt) < 30 * 60 * 1000 : false;
+      const fromNew = !own && justCreated ? window.sessionStorage.getItem(ARTICLE_LIST_RETURN_STORAGE_PREFIX + "nova") : null;
+      if (fromNew) window.sessionStorage.removeItem(ARTICLE_LIST_RETURN_STORAGE_PREFIX + "nova");
+      const stored = own ?? fromNew;
+      if (stored) {
+        const safe = articleListHref(stored.startsWith(ARTICLE_LIST_PATH) ? stored.slice(ARTICLE_LIST_PATH.length) : "");
+        setListHref(safe);
+        if (article) window.sessionStorage.setItem(key, safe);
+      }
+    } catch {
+      // Armazenamento indisponível (modo restrito): usa a listagem padrão.
+    }
+  }, [article, listReturnHref]);
   const [activeTab, setActiveTab] = useState<ArticleEditorTab>(initialTab);
   const [title, setTitle] = useState(article?.title ?? initialTitle);
   const [titleStyle, setTitleStyle] = useState<EditorialTextStyle>(article?.titleStyle ?? DEFAULT_TEXT_STYLE);
@@ -240,10 +270,12 @@ export function ArticleForm({
   const isDirtyRef = useRef(isDirty);
   isDirtyRef.current = isDirty;
   const justSavedRef = useRef(false);
+  /** Saída sem salvar confirmada pelo usuário: a proteção não interfere nesta navegação. */
+  const discardingRef = useRef(false);
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
-      if (!isDirtyRef.current || justSavedRef.current) return;
+      if (!isDirtyRef.current || justSavedRef.current || discardingRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     }
@@ -262,17 +294,17 @@ export function ArticleForm({
     return () => window.removeEventListener(ADMIN_BEFORE_BACK_EVENT, onBeforeBack);
   }, []);
 
-  async function handleBack(): Promise<void> {
-    if (
-      isDirty &&
-      !(await confirmDialog({
-        title: "Sair sem salvar?",
-        description: UNSAVED_CHANGES_MESSAGE,
-        confirmLabel: "Sair sem salvar",
-        cancelLabel: "Continuar editando",
-      }))
-    ) {
-      return;
+  // Saída do editor (Voltar): uma única confirmação por vez; a proteção só é liberada para a saída autorizada e volta a
+  // valer se a navegação não acontecer (o editor nunca fica preso nem desprotegido).
+  const exitInProgressRef = useRef(false);
+  const exitTimerRef = useRef<number | null>(null);
+  useEffect(() => () => { if (exitTimerRef.current !== null) window.clearTimeout(exitTimerRef.current); }, []);
+
+  function goToList(): void {
+    try {
+      if (article) window.sessionStorage.setItem(ARTICLE_LIST_FOCUS_STORAGE_KEY, article.id);
+    } catch {
+      // sem armazenamento: só não restaura a posição da rolagem
     }
     // A listagem pode ter sido visitada (e cacheada pelo Router Cache do
     // App Router) antes de uma ação de servidor mudar destaque/status/etc.
@@ -281,8 +313,39 @@ export function ArticleForm({
     // navegação de volta de fato descarte qualquer árvore RSC já em cache
     // no cliente, em vez de reaproveitar o snapshot visitado antes da
     // edição — mesmo padrão já usado no login (app/login/page.tsx).
-    router.push(LIST_HREF);
+    router.push(listHref);
     router.refresh();
+  }
+
+  async function handleBack(): Promise<void> {
+    if (exitInProgressRef.current) return; // confirmação já aberta ou saída em andamento: não duplica
+    exitInProgressRef.current = true;
+    let leaving = false;
+    try {
+      if (
+        isDirtyRef.current &&
+        !(await confirmDialog({
+          title: "Sair sem salvar?",
+          description: UNSAVED_CHANGES_MESSAGE,
+          confirmLabel: "Sair sem salvar",
+          cancelLabel: "Continuar editando",
+        }))
+      ) {
+        return; // continuar editando: alterações e proteção preservadas
+      }
+      leaving = true;
+      // Saída autorizada: libera a proteção só para esta navegação (sem salvar nada). Se a rota não mudar em alguns
+      // segundos (falha de rede, por exemplo), a proteção e o Voltar voltam a funcionar normalmente.
+      discardingRef.current = true;
+      exitTimerRef.current = window.setTimeout(() => {
+        exitTimerRef.current = null;
+        discardingRef.current = false;
+        exitInProgressRef.current = false;
+      }, 8000);
+      goToList();
+    } finally {
+      if (!leaving) exitInProgressRef.current = false;
+    }
   }
 
   handleBackRef.current = handleBack;
@@ -345,8 +408,8 @@ export function ArticleForm({
       }
       justSavedRef.current = true;
       notify.success("Matéria removida", "Ela continua consultável no filtro Status → Arquivado.");
-      router.push(LIST_HREF);
-      router.refresh();
+      // Volta à listagem de origem; se a página deixou de existir, a listagem mostra a página válida mais próxima.
+      goToList();
     });
   }
 

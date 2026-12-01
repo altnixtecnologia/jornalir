@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ArticleNotFoundError } from "@ir/core";
 import { ModuleHeader } from "../../../../../components/admin/ModuleHeader";
 import { ArticleForm } from "../../../../../features/editorial/ArticleForm";
+import { articleListHref } from "../../../../../lib/editorial/articleListReturn";
 import {
   getArticleService,
   getEditorialSectionService,
@@ -17,7 +18,7 @@ import {
 export default async function MateriaEditPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams?: Promise<{ aba?: string; aviso?: string }>;
+    searchParams?: Promise<{ aba?: string; aviso?: string; lista?: string | string[] }>;
   }
 ): Promise<JSX.Element> {
   const searchParams = await props.searchParams;
@@ -62,7 +63,11 @@ export default async function MateriaEditPage(
         </p>
       ) : null}
       <ArticleForm
+        // Remonta depois de salvar (o servidor devolve a matéria atualizada): o "sem alterações" volta a valer e o
+        // Voltar não pede para "sair sem salvar" o que acabou de ser salvo.
+        key={article.updatedAt}
         mode="edit"
+        listReturnHref={typeof searchParams?.lista === "string" ? articleListHref(searchParams.lista) : undefined}
         article={article}
         sections={sections}
         localities={localities}

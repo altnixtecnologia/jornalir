@@ -6,7 +6,7 @@ import { PreUploadImageCrop } from "./PreUploadImageCrop";
 import { DesktopArticleImageCrop } from "./DesktopArticleImageCrop";
 import styles from "./ArticleMediaPicker.module.css";
 import {
-  isNoopSort, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, sortStartElement,
+  isNoopSort, isResidualSortClick, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, sortStartElement,
   MEDIA_SORT_MOUSE_THRESHOLD_PX, MEDIA_SORT_TOUCH_CANCEL_PX, MEDIA_SORT_TOUCH_HOLD_MS,
 } from "./mediaPointerSort";
 
@@ -194,10 +194,17 @@ export function ArticleMediaPicker({
       const wasActive = sortActiveRef.current;
       const finalTarget = target;
       cleanup();
-      // Depois de um arraste, descarta o clique residual (ex.: na estrela onde o dedo começou).
+      // Depois de um arraste, descarta o clique residual (ex.: na estrela onde o dedo começou) — somente sobre a
+      // lista de imagens. O primeiro clique após soltar encerra a verificação; fora da lista ele segue normalmente.
       if (wasActive) {
-        const swallow = (click: MouseEvent): void => { click.preventDefault(); click.stopPropagation(); };
-        window.addEventListener("click", swallow, { capture: true, once: true });
+        const list = sortListRef.current;
+        const swallow = (click: MouseEvent): void => {
+          window.removeEventListener("click", swallow, true);
+          if (!isResidualSortClick(click.target, list)) return;
+          click.preventDefault();
+          click.stopPropagation();
+        };
+        window.addEventListener("click", swallow, { capture: true });
         setTimeout(() => window.removeEventListener("click", swallow, true), 400);
       }
       if (wasActive && finalTarget) onReorderRef.current(mediaAssetId, finalTarget.id, finalTarget.placement);

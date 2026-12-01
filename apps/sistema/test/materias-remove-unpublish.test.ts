@@ -40,7 +40,8 @@ test("telas: Remover só para rascunho/em ajuste/programada; Despublicar só den
 
 test("Remover também dentro da matéria não publicada, voltando à listagem; Arquivar fica só para as demais", () => {
   assert.match(FORM, /const canRemove =\s*mode === "edit" &&\s*\(article\?\.status === "draft" \|\| article\?\.status === "adjusting" \|\| article\?\.status === "scheduled"\)/);
-  assert.match(FORM, /await removeUnpublishedArticle\(article\.id\)[\s\S]*?router\.push\(LIST_HREF\)/);
+  // 01/12/2026: volta à listagem de ORIGEM (página/filtros), não mais a um endereço fixo.
+  assert.match(FORM, /await removeUnpublishedArticle\(article\.id\)[\s\S]*?goToList\(\)/);
   assert.match(FORM, /\{renderRemoveButton\("article-remove-top"\)\}/);
   assert.match(FORM, /article\?\.status !== "archived" && !canRemove \?/);
 });

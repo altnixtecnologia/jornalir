@@ -71,7 +71,9 @@ test("componente: card inteiro por ponteiro, sem nova biblioteca, controles pres
   assert.match(picker, /onPointerDown=\{\(event\) => startCardSort\(event, item\.mediaAssetId\)\}/);
   assert.match(picker, /isSortBlockedTarget\(sortStartElement\(isTouch, event\.target as Element, document\.elementFromPoint\(event\.clientX, event\.clientY\)\)\)/);
   assert.match(picker, /addEventListener\("contextmenu", onContextMenu, true\)/);
-  assert.match(picker, /addEventListener\("click", swallow, \{ capture: true, once: true \}\)/);
+  // 01/12/2026: o clique residual só é descartado dentro da lista de imagens (antes engolia também o Voltar).
+  assert.match(picker, /addEventListener\("click", swallow, \{ capture: true \}\)/);
+  assert.match(picker, /isResidualSortClick\(click\.target, list\)/);
   assert.match(picker, /addEventListener\("touchmove", block, \{ passive: false \}\)/);
   assert.match(picker, /MEDIA_SORT_TOUCH_HOLD_MS/);
   assert.match(picker, /onReorderRef\.current\(mediaAssetId, finalTarget\.id, finalTarget\.placement\)/);

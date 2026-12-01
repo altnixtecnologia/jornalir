@@ -634,13 +634,19 @@ export async function listArticlesAdminPageSupabase(
   // acima) — nunca usados para clampar a página pedida: uma subestimativa
   // clamparia o usuário pra baixo e esconderia página(s) reais mais
   // adiante. Só reage ao fato observado — a página pedida voltou vazia
-  // (ex.: usuário foi direto a uma página alta pela URL) — voltando pra
-  // página 1 em vez de renderizar uma tela vazia.
+  // (ex.: usuário foi direto a uma página alta pela URL, ou voltou da matéria
+  // para uma página que deixou de existir depois de uma remoção) — vai para a
+  // página válida mais próxima (a última estimada) e, se ainda vazia, para a 1.
   let page = requestedPage;
   if ((data ?? []).length === 0 && requestedPage > 1) {
-    page = 1;
-    const retry = await buildQuery(page);
+    page = Math.max(1, Math.min(requestedPage - 1, totalPages));
+    let retry = await buildQuery(page);
     if (retry.error) throw new Error(retry.error.message);
+    if ((retry.data ?? []).length === 0 && page > 1) {
+      page = 1;
+      retry = await buildQuery(page);
+      if (retry.error) throw new Error(retry.error.message);
+    }
     data = retry.data;
   }
 
