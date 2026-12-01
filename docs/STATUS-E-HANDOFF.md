@@ -1,5 +1,16 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (26) — Migração encerrada (Outubro Rosa consolidado) e publicação da correção editorial
+
+- **Consolidação aprovada:**
+  - `a186da23` (equipe) mantida e enriquecida com as 3 fotos da galeria e a fonte do site antigo;
+  - `879be06f` (duplicata) arquivada, sem exclusão;
+  - sem arquivos, notificações ou destaques novos.
+  - Detalhes na seção "Encerramento" de `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.
+- **Demais possíveis duplicidades:** não analisadas a fundo, por decisão do proprietário; mantidas como estão.
+- **Publicação do `jornalir-sistema`** (correção de navegação `45701739`): resultado registrado em
+  `docs/PUBLICACAO-BLOCOS-20261201.md`.
+
 ## 01/12/2026 (25) — Migração incremental FINALIZADA: 30 matérias do PDF publicadas com a data original
 
 Detalhes: seção "Finalização" de `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.

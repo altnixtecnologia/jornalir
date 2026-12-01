@@ -187,3 +187,25 @@ Comando:
 
     node --env-file=<.env.local> scripts/legacy-audit/gap-apply.mjs --only=publicar-pdf            # simulação
     node --env-file=<.env.local> scripts/legacy-audit/gap-apply.mjs --only=publicar-pdf --commit
+
+## Encerramento (01/12/2026): consolidação aprovada de Outubro Rosa
+
+Executada numa transação única, com condições de estado, após a aprovação do proprietário. Só esta duplicidade
+comprovada foi tratada. As demais possíveis duplicidades **não** foram analisadas a fundo, por decisão do proprietário,
+e ficam como estão: títulos parecidos ou cobertura do mesmo evento não são considerados duplicidade.
+
+- **Mantida: `a186da23-6070-4b14-8253-52ee94d89638`**, a matéria da equipe.
+  - Continua publicada em 16/11, com edição 776 e página 6, o destaque escolhido pela equipe, a capa original da
+    equipe, título e texto (1.662 caracteres) inalterados.
+  - Recebeu as **3 fotos da galeria** (ordem 1 a 3, depois da capa), reaproveitando as mesmas mídias já importadas.
+    Nenhum arquivo novo foi criado (46.079 mídias, antes e depois).
+  - Recebeu a fonte do site antigo (`external_id 15488510`, registro `e3565ccf…`) com
+    `raw_metadata.consolidatedFrom = 879be06f…`.
+  - O gatilho padrão do sistema `article_media_track_editorial_edit` marcou `updated_at`/`editorial_edited_at`, porque
+    as fotos foram acrescentadas a uma matéria publicada. A data de publicação não mudou.
+- **Arquivada: `879be06f-cdcd-4755-9a47-726e1286d241`**, a duplicata importada do site antigo.
+  - `status = archived`, sem exclusão; as 4 fotos ficam no histórico.
+  - No portal novo, retorna "Matéria não encontrada".
+- **Auditoria:** registrados `archive` (duplicata) e `consolidate` (mantida).
+- **Sem efeitos colaterais:** notificações (30) e destaques (31) inalterados.
+- Nenhuma varredura, importação ou download nesta etapa. **A migração incremental está encerrada.**
