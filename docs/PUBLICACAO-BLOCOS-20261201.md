@@ -135,3 +135,25 @@ site. O proprietário verifica o portal depois. Nenhuma auditoria ou mudança no
   - IR Controle: editor, fotos, capa, legenda e crédito, Voltar, edições, Agenda e Pauta, Pauta TV, 390 px;
   - Informativo: ficha, financeiro, portal do cliente e mídias;
   - Platform.
+
+## Publicação da correção editorial (01/12/2026, autorizada)
+
+- **GitHub:** `solicitacoes-financeiro-contratos-irc-20261031` foi de `98c6a93a` para `385c4dd7` (fast-forward, sem
+  force, sem Actions); a branch `fix/navegacao-editorial-20261201` também foi enviada.
+  - O código publicado é a correção de navegação `45701739`; os demais commits são ferramentas de migração e
+    documentação, fora do app.
+- **`jornalir-sistema`** (`prj_feFmo15MHIg709l6QFW27LLnJhpU`, conta `suportealtnix@gmail.com`, com o
+  `VERCEL_TOKEN` antigo removido do ambiente): `dpl_8zdBrnN6UALb4AQGPLCnaTvFfE7k` (commit `385c4dd7`), READY e
+  promovido em `controle.altnix.com.br`.
+  - Rollback: `dpl_2TxMCu9HUbpmnRkWHQG7D7L5wjoN`.
+  - Build pré-compilado em contêiner Linux a partir do commit exato; contêiner removido em seguida.
+- **Verificação não destrutiva:**
+  - rotas iguais às da produção anterior;
+  - correção presente no build (chaves de retorno da listagem nos chunks do editor e da listagem);
+  - 0 erros e 0 respostas 5xx no novo deployment.
+- **Não publicados nesta etapa:** portal, Informativo e Platform. Nenhuma migration, flag ou funcionalidade nova.
+- **Pendente (proprietário):** homologação autenticada do editor, incluindo:
+  - saída sem salvar;
+  - retorno à página, filtros e rolagem da listagem;
+  - arraste das fotos;
+  - salvamento real de uma matéria.
