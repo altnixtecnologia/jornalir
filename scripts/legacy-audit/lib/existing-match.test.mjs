@@ -15,8 +15,9 @@ const pdfRow = (overrides = {}) => ({
   body: body(), ...overrides,
 });
 
-test("data de referência: publicação > edição impressa > cadastro", () => {
-  assert.equal(referenceDateIso({ published_at: "2026-11-03T10:00:00Z", edition_date: "2026-11-05", created_at: "2026-11-08" }), "2026-11-03");
+test("data de referência: edição impressa > publicação > cadastro (a equipe pode publicar dias depois)", () => {
+  assert.equal(referenceDateIso({ published_at: "2026-11-16T20:06:00Z", edition_date: "2026-11-05", created_at: "2026-11-16" }), "2026-11-05");
+  assert.equal(referenceDateIso({ published_at: "2026-11-03T10:00:00Z", edition_date: null, created_at: "2026-11-08" }), "2026-11-03");
   assert.equal(referenceDateIso({ published_at: null, edition_date: "2026-11-05", created_at: "2026-11-08T00:00:00Z" }), "2026-11-05");
   assert.equal(referenceDateIso({ created_at: "2026-11-08T00:00:00Z" }), "2026-11-08");
 });
@@ -42,7 +43,7 @@ test("fora da janela de datas não corresponde (matéria antiga com título pare
 });
 
 test("manual usa janela curta (4 dias); PDF usa a da edição (10 dias)", () => {
-  const manual = prepareExisting([pdfRow({ id: "m-1", origin: "manual", published_at: "2026-11-01T12:00:00Z" })]);
+  const manual = prepareExisting([pdfRow({ id: "m-1", origin: "manual", published_at: "2026-11-01T12:00:00Z", edition_date: null, edition_number: null })]);
   assert.equal(matchLegacyAgainstExisting({ title: pdfRow().title, dateIso: "2026-11-08", bodyText: body() }, manual), null);
   const pdf = prepareExisting([pdfRow()]);
   assert.equal(matchLegacyAgainstExisting({ title: pdfRow().title, dateIso: "2026-11-03", bodyText: body() }, pdf)?.verdict, "confirmed");
@@ -65,4 +66,9 @@ test("repetição na origem: mesmo título e mesmo texto; coluna recorrente (mes
   assert.equal(isSameText("Polo da UCS em Torres tem nova coordenadora", body(), "POLO DA UCS EM TORRES TEM NOVA COORDENADORA", body()), true);
   const otherWeek = "<p>Nesta semana a coluna trata da coleta seletiva, reciclagem de plásticos, compostagem doméstica, economia de água nas residências, preservação das nascentes do rio Mampituba e plantio de mudas nativas nas escolas.</p>";
   assert.equal(isSameText("O papo é meio ambiente", body(), "O PAPO É MEIO AMBIENTE", otherWeek), false);
+});
+
+test("matéria do PDF publicada pela equipe dias depois ainda corresponde pela data da edição", () => {
+  const existing = prepareExisting([pdfRow({ status: "published", published_at: "2026-11-16T20:06:00Z", edition_date: "2026-11-05" })]);
+  assert.equal(matchLegacyAgainstExisting({ title: pdfRow().title, dateIso: "2026-11-04", bodyText: body() }, existing)?.verdict, "confirmed");
 });

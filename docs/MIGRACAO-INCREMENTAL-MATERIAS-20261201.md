@@ -113,3 +113,77 @@ Na cópia principal:
 
 Os registros (inventários, alterações com IDs, progresso e exceções de imagem) ficam em
 `scripts/legacy-audit/output/`, que é ignorado pelo git e fica só na máquina local.
+
+## Finalização (01/12/2026): publicação das 30 matérias do PDF e conferência das novas
+
+### Regra definitiva
+
+Quando uma matéria do site antigo corresponde com segurança a uma matéria já cadastrada pela equipe (PDF), o registro
+existente é reaproveitado e **publicado com a data e o horário originais do site antigo**:
+
+- preservados: título, subtítulo, texto, edição e página, capa, legendas, créditos e ordem;
+- acrescentados: só as fotos faltantes e o registro da origem;
+- sem notificação, sem destaque e sem segunda matéria.
+
+A importação integral fica só para quem não tem correspondente. As correspondências duvidosas continuam para análise
+manual.
+
+Implementação em `lib/publish-linked.mjs`, usada pelo grupo `pdf` do `gap-apply.mjs` (próximas migrações) e pelo novo
+grupo `publicar-pdf` (matérias já vinculadas). A publicação **só** acontece quando todas estas condições valem:
+
+- vínculo confirmado (`raw_metadata.linkedToExisting = "pdf"`);
+- matéria em rascunho, sem agendamento e sem data própria;
+- nenhuma edição depois do vínculo (`updated_at` anterior ao vínculo);
+- capa presente;
+- data original disponível.
+
+Se houver impedimento, a decisão da equipe prevalece e o registro vai para revisão. A gravação é condicional e,
+portanto, idempotente. Editoria e localidade, exigidas pelo sistema para publicar, só são preenchidas quando vazias,
+com a regra da importação do legado (categoria do site antigo e localidade "geral").
+
+### Resultado
+
+- **30 de 30 publicadas, 0 pendentes.** A conferência prévia não encontrou edição manual, mudança de estado nem
+  agendamento posterior à migração.
+- Todas com a data igual à da origem (ex.: 13/11 08:44 em Brasília), edição e página preservadas e texto inalterado.
+- 30 capas e 73 fotos intactas, nenhuma baixada de novo.
+- Nenhum registro novo, notificação ou destaque. Nenhuma marcação de "edição editorial". Auditoria `publish`
+  registrada.
+- Editorias: geral 9, esporte 6, sociais 6, política 4, saúde 2, polícia 2, colunistas 1. Disponíveis no portal (amostra 200).
+- A segunda execução publicou 0 (30 já publicadas).
+- Matérias do PDF: 31 publicadas e 10 em rascunho, que não têm correspondente no site antigo.
+
+### Conferência das novas × matérias do PDF (`review-new-vs-pdf.mjs`, somente leitura)
+
+A comparação foi além do título: texto nos dois sentidos, nomes próprios, números, municípios e distância até a data
+da edição. Foram 315 matérias do legado importadas desde 25/10 (as 214 desta rodada mais as de 26 a 29/10) contra as
+41 do PDF.
+
+| Matéria nova (legado) | Matéria do PDF | Evidências | Conclusão |
+| --- | --- | --- | --- |
+| `879be06f-cdcd-4755-9a47-726e1286d241` "PASSO DE TORRES PROMOVE ENCONTRO SOBRE AUTOESTIMA, AUTOCUIDADO E PREVENÇÃO NO OUTUBRO ROSA" (site 04/11 17:46, 4 fotos) | `a186da23-6070-4b14-8253-52ee94d89638` "PREFEITURA PROMOVE ENCONTRO SOBRE AUTOESTIMA…" (ed. 776, p. 6, publicada pela equipe em 16/11, 1 foto) | 93% do texto em comum nos dois sentidos, 8 nomes próprios, mesmos municípios, 1 dia da edição | **Duplicidade** |
+| `894bca42-abdc-4d92-8afe-a96e103472c9` "CTG … REALIZA NESTE FIM DE SEMANA O IX RODEIO" (28/10) | `021c219e-24ec-4bb5-929c-72f74ec7531b` "REALIZADO COM SUCESSO O IX RODEIO…" (ed. 776, rascunho) | 28% do texto; anúncio × resultado do mesmo evento | Não é duplicidade |
+| `c55fba80-932e-4ba9-bf88-d1883c528bae` "ABERTURA DO IV RODEIO…" | o mesmo `021c219e…` | 9% do texto; outro rodeio | Não é duplicidade |
+
+**Por que a duplicidade passou:** o comparador usava a data de **publicação** da matéria do PDF (16/11, feita pela
+equipe) em vez da data da **edição** (05/11), e ficou fora da janela de 10 dias. Corrigido: para matérias do PDF, a
+referência é a data da edição, com teste.
+
+**Proposta de consolidação (não executada; depende de aprovação):**
+
+1. Preservar `a186da23` (registro editorial do PDF, já publicado pela equipe), sem mudar título, texto nem data.
+2. Transferir a fonte do legado de `879be06f` para `a186da23`, para que futuras execuções a reconheçam.
+3. Acrescentar a `a186da23` as 3 fotos que faltam, como galeria, mantendo a capa da equipe e reaproveitando as mídias
+   já importadas.
+4. Retirar `879be06f` do portal (arquivar), sem excluir.
+
+### Casos pendentes (inalterados, para conferência manual)
+
+Os 15 casos listados acima: 9 correspondências duvidosas, 3 publicações repetidas da mesma matéria do PDF e 3
+republicações. Também ficam a duplicidade antiga ZÉ MILTON (`87b20f6e…` × `d34bad18…`) e os 4 classificados em
+quarentena.
+
+Comando:
+
+    node --env-file=<.env.local> scripts/legacy-audit/gap-apply.mjs --only=publicar-pdf            # simulação
+    node --env-file=<.env.local> scripts/legacy-audit/gap-apply.mjs --only=publicar-pdf --commit

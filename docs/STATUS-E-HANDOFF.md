@@ -1,5 +1,38 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (25) — Migração incremental FINALIZADA: 30 matérias do PDF publicadas com a data original
+
+Detalhes: seção "Finalização" de `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.
+
+- **Regra definitiva:** a matéria do PDF que corresponde com segurança a uma publicação do site antigo é reaproveitada
+  e publicada com a data e o horário originais.
+  - Texto, edição e página, capa, legendas e ordem preservados; só as fotos faltantes são acrescentadas.
+  - Sem notificação, destaque ou segunda matéria.
+  - Duvidosas continuam para análise manual.
+- **Ferramenta:**
+  - nova `lib/publish-linked.mjs`, que só publica com vínculo confirmado, em rascunho, sem agendamento ou data
+    própria, sem edição posterior e com capa;
+  - a gravação é condicional e idempotente;
+  - grupo `pdf` do `gap-apply` publica após complementar, e o novo grupo `publicar-pdf` trata as já vinculadas;
+  - comparador usa a data da **edição** para matérias do PDF (antes usava a publicação pela equipe e perdeu uma
+    duplicidade);
+  - nova conferência somente leitura `review-new-vs-pdf.mjs`;
+  - testes: 31/31.
+- **Produção:**
+  - 30 de 30 publicadas, com a data igual à da origem, edição, página, texto e 73 fotos preservados;
+  - editoria e localidade (vazias e obrigatórias para publicar) preenchidas pela regra do legado;
+  - nenhuma notificação, destaque, registro novo ou download;
+  - matérias do PDF: 31 publicadas e 10 rascunhos sem correspondente.
+- **Duplicidade encontrada (não alterada; proposta de consolidação no documento):** nova `879be06f` × PDF `a186da23`
+  (AUTOESTIMA / Outubro Rosa).
+- **Pendentes para conferência manual:**
+  - 9 duvidosas;
+  - 3 publicações repetidas;
+  - 3 republicações;
+  - ZÉ MILTON;
+  - 4 classificados em quarentena.
+- Nada publicado no GitHub ou na Vercel: sem push, deploy, migrations ou Actions.
+
 ## 01/12/2026 (24) — Migração incremental de matérias (26/10 a 01/12) EXECUTADA; editorial pronto para publicar
 
 Detalhes, lista de revisão e comandos: `docs/MIGRACAO-INCREMENTAL-MATERIAS-20261201.md`.

@@ -53,9 +53,13 @@ function daysBetween(isoA, isoB) {
   return Math.abs(new Date(`${isoA}T00:00:00Z`).getTime() - new Date(`${isoB}T00:00:00Z`).getTime()) / 86400000;
 }
 
-/** Data de referência de uma matéria não-legada: publicação (se houver) > data da edição impressa > cadastro. */
+/**
+ * Data de referência de uma matéria não-legada: data da EDIÇÃO impressa > publicação > cadastro. A edição vem antes
+ * porque a equipe pode publicar a matéria do PDF dias depois (caso real: edição 05/11, publicada pela equipe em 16/11,
+ * site antigo 04/11 — pela data de publicação ficava fora da janela e a duplicidade passava despercebida).
+ */
 export function referenceDateIso(row) {
-  return (row.published_at || row.edition_date || row.created_at || "").slice(0, 10);
+  return (row.edition_date || row.published_at || row.created_at || "").slice(0, 10);
 }
 
 /** Prepara as matérias não-legadas (uma consulta só, feita pelo chamador) para comparação repetida. */

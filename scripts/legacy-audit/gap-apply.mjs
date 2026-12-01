@@ -31,6 +31,7 @@ import { CATEGORY_TO_SECTION_SLUG } from "./lib/batches.mjs";
 import { parseBrDateTime, toPublishedAtIso } from "./lib/dates.mjs";
 import { dedupeByIdentity, candidateKey, collectImageRefs } from "./lib/pipeline.mjs";
 import { supabaseAdmin, resolveGeralLocalityId, importCandidate, reconcileArticleImages } from "./lib/importer.mjs";
+import { publishLinkedPdfArticle } from "./lib/publish-linked.mjs";
 
 const HERE = fileURLToPath(new URL("./", import.meta.url));
 const OUT_ROOT = path.join(HERE, "output");
@@ -51,7 +52,7 @@ const safeName = (s) => s.replace(/[^a-z0-9_-]+/gi, "_");
 const log = (...m) => console.log(...m);
 
 if (ONLY.size === 0) {
-  console.error("Informe --only=novas,semfotos,incompletas,pdf,manual (um ou mais).");
+  console.error("Informe --only=novas,semfotos,incompletas,pdf,manual,publicar-pdf (um ou mais).");
   process.exit(2);
 }
 
@@ -110,7 +111,42 @@ async function main() {
   const throttle = createRateLimiter(RPS);
   const localityId = COMMIT ? await resolveGeralLocalityId(sb) : null;
   const sectionCache = new Map();
-  const totals = { processed: 0, skippedDone: 0, imported: 0, alreadyExisting: 0, sourcesLinked: 0, imagesUploaded: 0, imagesReused: 0, imagesAlreadyLinked: 0, imagesFailed: 0, photosSkippedHasMedia: 0, errors: 0 };
+  const totals = { processed: 0, skippedDone: 0, imported: 0, alreadyExisting: 0, sourcesLinked: 0, imagesUploaded: 0, imagesReused: 0, imagesAlreadyLinked: 0, imagesFailed: 0, photosSkippedHasMedia: 0, published: 0, alreadyPublished: 0, publishBlocked: 0, errors: 0 };
+
+  // Regra definitiva (01/12/2026): matéria do PDF com correspondência confirmada é publicada com a data original do
+  // site antigo, se não houver impedimento editorial (ver lib/publish-linked.mjs). Nunca publica outras matérias.
+  const pending = [];
+  async function tryPublish(group, key, articleId, url) {
+    const out = await publishLinkedPdfArticle(sb, articleId, { dryRun: !COMMIT, sectionCache, localityId, log });
+    if (out.published) {
+      totals.published += 1;
+      await record(CHANGES_FILE, { group, key, url, articleId, action: "publicada com a data original do site antigo", fields: out.fields, publishedAt: out.publishedAt });
+      log(`  [publicada] ${articleId} em ${out.publishedAt} (${out.fields.join(", ")})`);
+    } else if (out.alreadyPublished) {
+      totals.alreadyPublished += 1;
+    } else if (out.wouldPublish) {
+      totals.published += 1;
+      log(`  [simulação] publicaria ${articleId} em ${out.publishedAt} (${out.fields.join(", ")})`);
+    } else {
+      totals.publishBlocked += 1;
+      pending.push({ articleId, url, blockers: out.blockers });
+      log(`  [não publicada] ${articleId}: ${out.blockers.join("; ")}`);
+    }
+  }
+
+  // Matérias do PDF JÁ vinculadas (execuções anteriores): consulta direta ao banco, sem inventário nem download.
+  if (ONLY.has("publicar-pdf")) {
+    const { data: linked, error } = await sb.from("article_external_sources").select("article_id, source_url, external_id")
+      .eq("provider", PROVIDER).contains("raw_metadata", { linkedToExisting: "pdf" });
+    if (error) throw error;
+    log(`Matérias do PDF vinculadas ao site antigo: ${linked?.length ?? 0}`);
+    for (const row of linked ?? []) {
+      if (totals.processed >= LIMIT) break;
+      totals.processed += 1;
+      try { await tryPublish("publicar-pdf", `id:${row.external_id}`, row.article_id, row.source_url); }
+      catch (e) { totals.errors += 1; log(`  [ERRO] publicar-pdf ${row.article_id}: ${String(e?.message || e)}`); }
+    }
+  }
 
   const work = [];
   if (ONLY.has("novas")) for (const r of results.A) work.push({ group: "novas", key: r.key, row: r });
@@ -191,6 +227,7 @@ async function main() {
           if (COMMIT) await record(CHANGES_FILE, { group: item.group, key: item.key, url: c.primary.url, articleId, action: "origem registrada; fotos NÃO alteradas (a matéria já tem fotos — revisão editorial)", fields: changes });
           if (COMMIT) await record(PROGRESS_FILE, { group: item.group, key: item.key, ok: true, articleId });
           log(`  [${COMMIT ? "ok" : "simulação"}] ${item.group} ${articleId}: origem ${changes.length ? "registrada" : "já registrada"}; já tem ${count} foto(s) — não alteradas`);
+          if (item.group === "pdf" && COMMIT) await tryPublish(item.group, item.key, articleId, c.primary.url);
           continue;
         }
       }
@@ -202,6 +239,7 @@ async function main() {
       await record(CHANGES_FILE, { group: item.group, key: item.key, url: c.primary.url, articleId, action: "complementada", fields: changes, added: outcome.added, failed: outcome.failed });
       await record(PROGRESS_FILE, { group: item.group, key: item.key, ok: outcome.failed === 0, articleId });
       log(`  [complementada] ${item.group} ${articleId}: +${outcome.added.length} foto(s)${outcome.failed ? ` (falhas ${outcome.failed})` : ""}`);
+      if (item.group === "pdf" && outcome.failed === 0) await tryPublish(item.group, item.key, articleId, c.primary.url);
     } catch (error) {
       totals.errors += 1;
       if (COMMIT) await record(PROGRESS_FILE, { group: item.group, key: item.key, ok: false, error: String(error?.message || error) });
@@ -209,6 +247,10 @@ async function main() {
     }
   }
   log(JSON.stringify(totals, null, 1));
+  if (pending.length) {
+    log("Não publicadas (revisão):");
+    for (const p of pending) log(`  ${p.articleId} ${p.url ?? ""}: ${p.blockers.join("; ")}`);
+  }
   if (COMMIT) log(`Alterações registradas em ${CHANGES_FILE}`);
 }
 
