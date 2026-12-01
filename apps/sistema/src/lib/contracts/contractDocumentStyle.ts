@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
+import { isValidCnpj, isValidCpf } from "@ir/core";
 import { IR_HEADER_LOGO_PNG_BASE64, IR_WATERMARK_MARK_PNG_BASE64 } from "./contractBrandAssets.generated";
 
 /**
@@ -60,6 +61,8 @@ export interface PartySummary {
   label: string;
   name: string;
   taxId: string;
+  /** Representante legal cadastrado da parte (nome e CPF já validados no cadastro), quando houver. */
+  representative?: { name: string; cpf: string | null } | null;
 }
 
 export interface DocumentAnchor {
@@ -325,7 +328,9 @@ export interface EvidenceInput {
   condition?: string | null;
   /** Pessoa jurídica (ou física) representada, com o documento DELA (ex.: "Padaria Ltda — CNPJ 12..."). */
   represents?: string | null;
-  /** CPF do próprio signatário, somente quando efetivamente conhecido. */
+  /** Rótulo da parte representada ("Empresa representada" para CNPJ; "Parte representada" para pessoa física). */
+  representsLabel?: string | null;
+  /** CPF do próprio signatário, somente quando efetivamente conhecido e válido. */
   cpf?: string | null;
   email?: string | null;
   authId?: string | null;
@@ -339,10 +344,12 @@ export function formatBrasilia(iso: string): string {
 }
 
 export function evidenceLines(input: EvidenceInput): string[] {
-  const lines = [`Assinado por: ${input.signerName}`];
+  // CPF é sempre da PESSOA que assina; CNPJ/CPF da parte só aparece na linha da parte representada.
+  // O CPF fica na linha de quem assina (mantém o carimbo em 8 pt); o documento da parte vai na linha da parte.
+  const cpf = validCpfText(input.cpf);
+  const lines = [`Assinado por: ${input.signerName}${cpf ? ` — CPF ${cpf}` : ""}`];
   if (input.condition) lines.push(`Condição: ${input.condition}`);
-  if (input.represents) lines.push(`Representa: ${input.represents}`);
-  if (input.cpf) lines.push(`CPF do signatário: ${input.cpf}`);
+  if (input.represents) lines.push(`${input.representsLabel || "Representa"}: ${input.represents}`);
   if (input.email) lines.push(`E-mail: ${input.email}`);
   if (input.authId) lines.push(`ID de autenticação: ${input.authId}`);
   if (input.ip) lines.push(`IP: ${input.ip}`);
@@ -409,9 +416,10 @@ export function taxIdFromLines(lines: string[] | undefined): string {
   for (const line of lines ?? []) {
     const match = /^(?:CPF\/CNPJ|CNPJ|CPF)[:\s]+(.+)$/i.exec(line.trim());
     if (match && !/PENDENTE/i.test(match[1])) {
+      const chars = match[1].toUpperCase().replace(/[^A-Z0-9]/g, "");
       const digits = match[1].replace(/\D/g, "");
-      if (digits.length === 14) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
-      if (digits.length === 11) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+      if (chars.length === 14) return `${chars.slice(0, 2)}.${chars.slice(2, 5)}.${chars.slice(5, 8)}/${chars.slice(8, 12)}-${chars.slice(12)}`;
+      if (digits.length === 11 && chars.length === 11) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
       return match[1].trim();
     }
   }
@@ -423,6 +431,39 @@ export function nameFromLines(lines: string[] | undefined): string {
   return /PENDENTE/i.test(first) ? "" : first;
 }
 
-export const isCompanyTaxId = (taxId: string): boolean => taxId.replace(/\D/g, "").length === 14;
+const formatCpfDigits = (d: string): string => `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+const formatCnpjDigits = (d: string): string => `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+
+/** CPF formatado somente se tiver 11 dígitos com dígitos verificadores válidos; senão null (nunca imprime CPF inválido). */
+export function validCpfText(value: string | null | undefined): string | null {
+  const digits = (value ?? "").replace(/\D/g, "");
+  return digits.length === 11 && isValidCpf(digits) ? formatCpfDigits(digits) : null;
+}
+
+/** Documento da parte já validado: CNPJ (empresa) ou CPF (pessoa física). Inválido/ausente => null. */
+export function validPartyDocument(taxId: string | null | undefined): { kind: "CNPJ" | "CPF"; text: string } | null {
+  // CNPJ alfanumérico (desde 07/2026): letras são preservadas; CPF continua só com dígitos.
+  const chars = (taxId ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (chars.length === 14 && isValidCnpj(chars)) return { kind: "CNPJ", text: formatCnpjDigits(chars) };
+  if (/^\d{11}$/.test(chars) && isValidCpf(chars)) return { kind: "CPF", text: formatCpfDigits(chars) };
+  return null;
+}
+
+/**
+ * Representante legal declarado nas linhas de qualificação ("Representante: Nome, CPF ..." do cliente;
+ * "Representante legal: Nome, nacionalidade, CPF ..., cargo" da CONTRATADA). CPF só quando válido.
+ */
+export function representativeFromLines(lines: string[] | undefined): { name: string; cpf: string | null } | null {
+  for (const line of lines ?? []) {
+    const match = /^Representante(?: legal)?:\s*(.+)$/i.exec(line.trim());
+    if (!match || /PENDENTE/i.test(match[1])) continue;
+    const name = match[1].split(",")[0].trim();
+    const cpf = /CPF\s*([\d.\-\s]{11,18})/i.exec(match[1]);
+    return name ? { name, cpf: validCpfText(cpf?.[1]) } : null;
+  }
+  return null;
+}
+
+export const isCompanyTaxId = (taxId: string): boolean => taxId.toUpperCase().replace(/[^A-Z0-9]/g, "").length === 14;
 export const normalizePersonName = (value: string): string =>
   value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();

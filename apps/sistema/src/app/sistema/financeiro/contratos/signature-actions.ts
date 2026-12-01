@@ -81,8 +81,6 @@ export async function createSignatureInvitationAction(input: {
   contractId: string; documentId: string; signerName: string;
   signerEmail: string; signerPhone?: string;
   sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean;
-  /** Função do participante, definida ANTES da assinatura (padrão: contratante). Testemunha só por decisão expressa. */
-  signerRole?: "contratante" | "testemunha";
   /** Preenchido só quando este convite é um REENVIO de um convite anterior revogado/expirado do mesmo documento/signatário (Item 5, Lote 2, Tarefa 2). */
   previousInvitationId?: string;
 }): Promise<Result<{ invitationId: string; urlPath: string; deliveryError?: string }>> {
@@ -144,13 +142,8 @@ export async function createSignatureInvitationAction(input: {
         expires_at: expiresAt,
         notification_channel: input.sendWhatsapp ? "whatsapp" : "manual",
         previous_invitation_id: previousInvitationId,
-        // Só grava a função quando diferente do padrão: sem a migration 20261203100000, convites de contratante seguem iguais.
-        ...(input.signerRole === "testemunha" ? { signer_role: "testemunha" } : {}),
       }).select("id").single();
     if (error || !data) {
-      if (input.signerRole === "testemunha" && /signer_role/.test(error?.message ?? "")) {
-        throw new Error("Convite de testemunha indisponível: a migration de funções dos participantes ainda não foi aplicada.");
-      }
       throw new Error("Não foi possível criar o convite: " + (error?.message ?? ""));
     }
     const urlPath = "/assinar-contrato/" + token;
@@ -201,7 +194,7 @@ export async function createSignatureInvitationAction(input: {
  */
 export async function createSignatureRequestAction(input: {
   contractId: string; documentId: string;
-  signers: Array<{ name: string; email: string; phone?: string; sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean; signerRole?: "contratante" | "testemunha" }>;
+  signers: Array<{ name: string; email: string; phone?: string; sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean }>;
 }): Promise<Result<{
   requestId: string;
   invitations: Array<{ invitationId: string; signerName: string; urlPath: string; deliveryError?: string }>;
@@ -267,7 +260,6 @@ export async function createSignatureRequestAction(input: {
       token_sha256: hashInvitationToken(tokens[index]),
       created_by: actorId, expires_at: expiresAt,
       notification_channel: signer.sendWhatsapp ? "whatsapp" : "manual",
-      ...(signer.signerRole === "testemunha" ? { signer_role: "testemunha" } : {}),
     }));
 
     const { data: created, error: insertError } = await admin.from("contract_signature_invitations")

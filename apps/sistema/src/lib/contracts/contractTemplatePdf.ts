@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } 
 import {
   BODY_BOTTOM, BODY_TOP, CELL_HEIGHT, COMPLETION_SPACE, INK, MARGIN_X, PAGE, SIGNATURE_FLOOR,
   cellAt, documentVerificationCode, drawDocumentFooter, drawDocumentHeader, drawSignatureCell,
-  nameFromLines, taxIdFromLines, wrapText, writeAnchor, type DocFonts,
+  nameFromLines, representativeFromLines, taxIdFromLines, wrapText, writeAnchor, type DocFonts,
 } from "./contractDocumentStyle";
 
 /** Bloco de identificação das partes, desenhado no início da 1ª página (Etapa 2 de Contratos, 08/11/2026). */
@@ -335,8 +335,8 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
   if (layout.signature) {
     writeAnchor(pdf, {
       v: 1, code, label, client,
-      contractor: { label: contractorLabel, name: nameFromLines(parties?.contractor), taxId: taxIdFromLines(parties?.contractor) },
-      contractee: { label: contracteeLabel, name: nameFromLines(parties?.contractee), taxId: taxIdFromLines(parties?.contractee) },
+      contractor: { label: contractorLabel, name: nameFromLines(parties?.contractor), taxId: taxIdFromLines(parties?.contractor), representative: representativeFromLines(parties?.contractor) },
+      contractee: { label: contracteeLabel, name: nameFromLines(parties?.contractee), taxId: taxIdFromLines(parties?.contractee), representative: representativeFromLines(parties?.contractee) },
       signature: { page: layout.signature.page, top: layout.signature.top, floor: SIGNATURE_FLOOR },
       pages: pages.length,
     });

@@ -1,5 +1,42 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (21) — Encerramento dos ajustes pendentes e organização da publicação (SOMENTE LOCAL; nada publicado)
+
+- **Publicação organizada em blocos:** `docs/PUBLICACAO-BLOCOS-20261201.md` traz:
+  - o que é editorial (A), cadastros/contratos/financeiro (B) e portal (C);
+  - as 10 migrations em ordem;
+  - flags, bloqueios e a ordem recomendada.
+  - A e B saem no mesmo deploy do sistema, com B inativo ou desligado.
+- **Contratos (textos v3, pendentes de aprovação jurídica):**
+  - assinatura do jornal: dados da CONTRATADA declarados (antes podiam aparecer literais); 4.2 sem tolerância em dias
+    e com suspensão só por decisão expressa;
+  - locação: 3.5 sem referência à suspensão (`encargos_atraso_locacao`); 10.2 informa a ausência de diária
+    (`clausula_diaria_atraso`);
+  - combinada: 4.6 com suspensão e restabelecimento automáticos só no LED;
+  - cláusula 2 e Anexo: linha própria "Condições adicionais negociadas".
+- **Carimbo:** CPF de quem assina (validado) na linha do nome; CNPJ só na linha "Empresa representada". Aceita CNPJ
+  alfanumérico. Documento inválido não é impresso.
+- **Testemunhas (decisão do proprietário):**
+  - não existem mais nos fluxos novos, comercial e institucional; o histórico continua compatível;
+  - a migration local `20261203100000` foi **descartada**, porque nunca foi aplicada e nada depende dela;
+  - painel do institucional: os campos `contratada.*` deixam de ser pedidos ao operador.
+- **Contratos externos e de cartório:** usam só o registro existente, que guarda o PDF original com SHA-256 sem
+  inserir nada nele. Nenhuma mudança foi necessária.
+- **Testes direcionados:** 230 de 230 em 20 arquivos (contratos, assinaturas, termos, externos), e `tsc` limpo.
+- **Revisão na Área de Trabalho:** `CONTRATOS-IR-REVISAO-FINAL`, atualizada com:
+  - os 7 modelos;
+  - a assinatura do jornal (PF) e a locação assinadas;
+  - o TXT dos modelos;
+  - o comparativo com a seção "desta rodada".
+  - O exemplo com testemunha foi movido para `_DESCONTINUADO-testemunhas`.
+- **Aguardando:**
+  - aprovação jurídica e ativação dos modelos;
+  - impressão de IP;
+  - consulta por código;
+  - NFS-e (certificado);
+  - teste real do Asaas;
+  - autorização de publicação.
+
 ## 03/12/2026 (20) — Simplificação e padronização definitiva dos contratos (SOMENTE LOCAL; nada publicado)
 
 - **Documento:** `docs/PADRAO-DOCUMENTAL-CONTRATOS-20261201.md`, atualizado.

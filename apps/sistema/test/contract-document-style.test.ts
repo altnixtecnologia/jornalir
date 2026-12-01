@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 
 import { buildContractTemplatePdf, splitSignatureTail } from "../src/lib/contracts/contractTemplatePdf";
-import { documentVerificationCode, isCompleted, readAnchor, readPlan, stampedSlots } from "../src/lib/contracts/contractDocumentStyle";
+import { documentVerificationCode, isCompleted, readAnchor, readPlan, representativeFromLines, stampedSlots, validCpfText } from "../src/lib/contracts/contractDocumentStyle";
 import { prepareSignaturePdf, stampCompanySignature } from "../src/lib/signatures/companySignaturePdf";
 import { buildSignedContractPdf } from "../src/lib/signatures/signedContractPdf";
 import { appearanceForSlot, slotKeyFor } from "../src/lib/signatures/externalSignaturePlacement";
@@ -29,7 +29,7 @@ const CODE = documentVerificationCode(SEED);
 const CONTENT = [
   "CONTRATO DE PUBLICIDADE DE TESTE",
   "CONTRATANTE: Padaria Teste Ltda — CNPJ 12.345.678/0001-95 — Rua A, 10, Centro, Cidade, SC",
-  "CONTRATADA: Editora Teste Ltda, CNPJ 98.765.432/0001-10, com sede em Av Central, 100, Cidade/SC.",
+  "CONTRATADA: Editora Teste Ltda, CNPJ 98.765.432/0001-98, com sede em Av Central, 100, Cidade/SC.",
   ...Array.from({ length: 24 }, (_, i) => `${i + 1}. CLÁUSULA ${i + 1}\n${i + 1}.1 Texto jurídico fictício da cláusula ${i + 1}, sem efeito contratual, apenas para conferir a paginação do documento em várias páginas.\n${i + 1}.2 Segundo item fictício da cláusula ${i + 1}.`),
   "Local e data: conforme o registro da assinatura eletrônica de cada parte.",
   "____________________________________________\nCONTRATANTE",
@@ -39,8 +39,8 @@ const CONTENT = [
 ].join("\n\n");
 
 const PARTIES = {
-  contractor: ["Editora Teste Ltda", "CNPJ 98.765.432/0001-10", "Av Central, 100, Cidade/SC", "Representante legal: Diretor Teste"],
-  contractee: ["Padaria Teste Ltda", "CPF/CNPJ: 12345678000195", "Endereço: Rua A, 10, Centro, Cidade, SC"],
+  contractor: ["Editora Teste Ltda", "CNPJ 98.765.432/0001-98", "Av Central, 100, Cidade/SC", "Representante legal: Diretor Teste"],
+  contractee: ["Padaria Teste Ltda", "CPF/CNPJ: 12345678000195", "Endereço: Rua A, 10, Centro, Cidade, SC", "Representante: Maria Cliente, CPF 529.982.247-25"],
 };
 
 async function issue(seed: string | null = SEED, content = CONTENT): Promise<Uint8Array> {
@@ -177,9 +177,9 @@ test("fluxo completo: sem folha extra; carimbos legíveis; marca d'água e concl
   const partial = await PDFDocument.load(company);
   assert.equal(isCompleted(partial), false, "parcialmente assinado não é apresentado como concluído");
   assert.doesNotMatch(partial.getKeywords() ?? "", /marca-dagua/, "sem marca d'água antes da conclusão");
-  const companyText = (await pagesText(company)).join("\n");
-  for (const expected of ["Assinado por: Diretor Teste", "Condição: Diretor — representante legal", "Representa: Editora Teste Ltda — CNPJ 98.765.432/0001-10",
-    "CPF do signatário: 390.533.447-05", "E-mail: diretor@exemplo.invalid", "ID de autenticação: rodada-teste/1", "IP: 203.0.113.10",
+  const companyText = (await pagesText(company)).join("\n").replace(/\s+/g, " ");
+  for (const expected of ["Assinado por: Diretor Teste — CPF 390.533.447-05", "Condição: Diretor — representante legal", "Empresa representada: Editora Teste Ltda — CNPJ 98.765.432/0001-98",
+    "E-mail: diretor@exemplo.invalid", "ID de autenticação: rodada-teste/1", "IP: 203.0.113.10",
     "Data e hora: 01/12/2026 10:05:00 (Brasília)", `Cód. Verificação: ${CODE}`]) {
     assert.ok(companyText.includes(expected), `carimbo da empresa: ${expected}`);
   }
@@ -192,14 +192,16 @@ test("fluxo completo: sem folha extra; carimbos legíveis; marca d'água e concl
   assert.equal(done.getPageCount(), pageCount);
   assert.equal(isCompleted(done), true);
   assert.equal(((done.getKeywords() ?? "").match(/marca-dagua/g) ?? []).length, 1, "marca d'água uma única vez");
-  const clientText = (await pagesText(client)).join("\n");
-  assert.match(clientText, /Representa: Padaria Teste Ltda — CNPJ 12\.345\.678\/0001-95/);
+  const clientText = (await pagesText(client)).join("\n").replace(/\s+/g, " ");
+  assert.match(clientText, /Empresa representada: Padaria Teste Ltda — CNPJ 12\.345\.678\/0001-95/);
+  // CPF de QUEM ASSINA (representante cadastrado do cliente), distinto do CNPJ da empresa representada.
+  assert.match(clientText, /Assinado por: Maria Cliente — CPF 529\.982\.247-25\s+Condição: Representante legal da parte CONTRATANTE/);
   assert.doesNotMatch(clientText, /IP: 198/, "IP não impresso sem autorização");
   assert.match(clientText, /Documento assinado eletronicamente por todos os signatários previstos/);
   assert.equal(sha(original), originalHash, "documento emitido permanece imutável");
 });
 
-test("função pela VAGA, não pela ordem: testemunha que assina primeiro não ocupa o bloco do CONTRATANTE", async () => {
+test("compatibilidade (listas históricas com testemunha): função pela VAGA, não pela ordem; testemunha não ocupa o bloco do CONTRATANTE", async () => {
   const original = await issue();
   const signers = signerSlotsFor("commercial", 1, clientSlotsFromParticipants([
     { signer_role: "testemunha", signing_order: 1 }, { signer_role: "contratante", signing_order: 2 },
@@ -219,7 +221,7 @@ test("função pela VAGA, não pela ordem: testemunha que assina primeiro não o
   const witnessStamp = /Assinado por: Ana Testemunha([\s\S]*?)verificação/.exec(text)?.[1] ?? "";
   assert.match(witnessStamp, /Condição: Testemunha/);
   assert.doesNotMatch(witnessStamp, /Representa|CPF|CNPJ/, "testemunha sem CPF/CNPJ de parte");
-  assert.match(text, /Assinado por: Maria Cliente\s+Condição: Assina pela parte CONTRATANTE\s+Representa: Padaria Teste Ltda/);
+  assert.match(text, /Assinado por: Maria Cliente — CPF 529\.982\.247-25\s+Condição: Representante legal da parte CONTRATANTE\s+Empresa representada: Padaria Teste Ltda/);
   // vaga já assinada nunca é reutilizada
   assert.equal(await appearanceForSlot({ layout_mode: "automatic", layout_fields: prepared.layout.fields }, final, "contratante-1"), null);
   await assert.rejects(stampCompanySignature({
@@ -292,4 +294,37 @@ test("Anexo Operacional: sem anexo no serviço único; resumo + anexo detalhado 
   assert.equal(legacy.annex, undefined, "modelo anterior: anexo anterior");
   assert.equal(channelLabel("social_media"), "Publicidade em redes sociais");
   assert.equal(channelLabel("codigo_desconhecido"), "Outro serviço", "código interno nunca aparece");
+});
+
+test("carimbo: pessoa física que assina por si mostra o CPF dela sem 'parte representada'; CPF inválido nunca é impresso", async () => {
+  const original = await buildContractTemplatePdf({
+    title: "Contrato de publicidade de teste", content: CONTENT, contractReference: "VD-TESTE-2",
+    templateTitle: "Contrato de publicidade de teste", templateVersion: 3, generatedAt: "2026-12-01T12:00:00.000Z",
+    parties: { contractor: PARTIES.contractor, contractee: ["João da Silva", "CPF/CNPJ: 111.444.777-35", "Endereço: Rua B, 1, Cidade, SC"] },
+    document: { verificationSeed: "seed-pf", signatureSection: true, label: "Contrato · Venda nº VD-TESTE-2" },
+  });
+  const prepared = await prepareSignaturePdf({ originalBytes: original, signers: SIGNERS, documentTitle: "Contrato" });
+  const { png } = await images();
+  const company = await stampCompanySignature({
+    baseBytes: prepared.bytes, fields: prepared.layout.fields.filter((field) => field.signerKey === "contratada-1"),
+    hasPlaceholders: true, signerName: "Diretor Teste", signerTitle: "Diretor", signaturePng: png,
+    signedAtIso: "2026-12-01T13:05:00.000Z", baseSha256: sha(prepared.bytes),
+    evidence: { email: "diretor@exemplo.invalid", cpf: "111.111.111-11", condition: "Diretor — representante legal" },
+  });
+  const companyText = (await pagesText(company)).join("\n").replace(/\s+/g, " ");
+  assert.doesNotMatch(companyText, /Diretor Teste — CPF|111\.111\.111-11/, "CPF inválido não é impresso");
+  assert.match(companyText, /Empresa representada: Editora Teste Ltda — CNPJ 98\.765\.432\/0001-98/);
+  const final = await externalSign(company, prepared.layout.fields, "contratante-1", "contratante", "João da Silva", "6b1f1d1e-4a6e-4c55-9d0a-2f1c0e3b9a11", "2026-12-01T18:22:00.000Z");
+  const stamp = /Assinado por: João da Silva([\s\S]*?)Cód\. Verificação/.exec((await pagesText(final)).join("\n"))?.[1] ?? "";
+  assert.match(stamp, /^ — CPF 111\.444\.777-35/);
+  assert.match(stamp, /Condição: CONTRATANTE \(a própria parte\)/);
+  assert.doesNotMatch(stamp, /representada|CNPJ/);
+});
+
+test("representante declarado na qualificação: nome e CPF (somente válido)", () => {
+  assert.deepEqual(representativeFromLines(["Padaria", "Representante: Maria Cliente, CPF 529.982.247-25"]), { name: "Maria Cliente", cpf: "529.982.247-25" });
+  assert.deepEqual(representativeFromLines(["Editora", "Representante legal: Diretor Teste, brasileiro, CPF 111.111.111-11, Diretor"]), { name: "Diretor Teste", cpf: null });
+  assert.equal(representativeFromLines(["Editora", "Representante legal: [PENDENTE]"]), null);
+  assert.equal(validCpfText("52998224725"), "529.982.247-25");
+  assert.equal(validCpfText("12345678900"), null);
 });

@@ -12,7 +12,7 @@ import { qualifyCommercialClient } from "../src/lib/contracts/commercialQualific
 import { buildCommercialContractPreview, type CommercialServiceForPreview } from "../src/lib/contracts/commercialContractPreview";
 import { renderCommercialLegalDraft } from "../src/lib/contracts/commercialLegalDraft";
 import { buildContractorProfile } from "../src/lib/contracts/contractorProfile";
-import { commercialNumberedClauses, commercialPredefinedVariables, isRentalOnly } from "../src/lib/contracts/commercialTemplateVariables";
+import { commercialDocumentSections, commercialNumberedClauses, commercialPredefinedVariables, isRentalOnly } from "../src/lib/contracts/commercialTemplateVariables";
 import { BODY_SIZE, buildContractTemplatePdf, lineStyle } from "../src/lib/contracts/contractTemplatePdf";
 import {
   AUTO_RENEWAL_BLOCKED_MESSAGE, OWNER_DEFAULT_TERMS, TERMS_POLICY, validateContractTerms, type ContractTerms,
@@ -164,7 +164,7 @@ test("suspensão: só o serviço da cobrança vencida, com aviso prévio, restab
   }
   const s = byCat("assinaturas").content;
   assert.match(s, /\*\*4\.2 O atraso no pagamento não suspende automaticamente a entrega/);
-  assert.match(s, /por decisão expressa e mediante aviso prévio/);
+  assert.match(s, /somente por decisão expressa \(sem suspensão automática\) e mediante aviso prévio/);
   assert.match(s, /negociação em andamento ou pagamentos parciais acordados, a entrega poderá ser mantida/);
   assert.match(s, /não cancela a assinatura/);
 });
@@ -200,7 +200,10 @@ test("locação: LOCADORA/LOCATÁRIO, obrigações, sublocação, vistoria, desg
   assert.match(r, /vedada a retomada dos equipamentos sem o consentimento do LOCATÁRIO ou ordem judicial/);
   // 30/11/2026: devolução da caução em até 10 dias úteis após devolução e vistoria (decisão do proprietário).
   assert.match(r, /\{\{valor_caucao\}\}[\s\S]*restituída ao LOCATÁRIO em até 10 \(dez\) dias úteis contados da devolução dos equipamentos e da conclusão da vistoria, deduzidos somente os valores de danos comprovados/);
-  assert.match(r, /\{\{valor_diaria_atraso\}\} por dia de atraso/);
+  assert.match(r, /\*\*10\.2 \{\{clausula_diaria_atraso\}\}\*\*/);
+  // 3.5: encargos da locação sem remeter a suspensão (a locação não tem cláusula de suspensão)
+  assert.match(r, /3\.5 \{\{encargos_atraso_locacao\}\}/);
+  assert.doesNotMatch(r, /\{\{encargos_inadimplencia\}\}|\{\{tolerancia_inadimplencia_dias\}\}/);
   assert.match(r, /\{\{logistica_retirada_entrega\}\}/);
 });
 
@@ -281,7 +284,7 @@ test("condições alternativas: encargos máximos, à vista, permuta, cortesia; 
   assert.match(renderCommercial(news, { condition: "courtesy" }).text, /Cortesia \(sem custo para o CONTRATANTE\)/);
 });
 
-test("locação gerada: LOCADORA/LOCATÁRIO na cláusula 2 e no Anexo; caução e diária R$ 0,00 por padrão", () => {
+test("locação gerada: LOCADORA/LOCATÁRIO; caução; sem diária acordada o contrato informa que não há essa cobrança", () => {
   const r = renderCommercial(byCat("commercial_equipment_rental"));
   assert.deepEqual(r.missing, []);
   assert.match(r.text, /2\. EQUIPAMENTOS LOCADOS/);
@@ -290,7 +293,12 @@ test("locação gerada: LOCADORA/LOCATÁRIO na cláusula 2 e no Anexo; caução 
   assert.match(r.text, /ITEM LOCADO 1/);
   assert.match(r.text, /Locatário: Padaria Teste Ltda/);
   assert.match(r.text, /Caução: R\$ 0,00/);
-  assert.match(r.text, /cobrança de R\$ 0,00 por dia de atraso/);
+  assert.doesNotMatch(r.text, /R\$ 0,00 por dia/);
+  assert.match(r.text, /10\.2 Não há cobrança de diária por atraso na devolução dos equipamentos; aplica-se o disposto na cláusula 10\.3\./);
+  assert.match(r.text, /3\.5 O atraso no pagamento não gera multa nem juros de mora\.\n/);
+  assert.doesNotMatch(r.text, /suspensão prevista nesta cláusula/);
+  const paid = renderCommercial(byCat("commercial_equipment_rental"), { terms: { ...terms, rentalLateDailyFee: "R$ 40,00" } });
+  assert.match(paid.text, /10\.2 A devolução fora do prazo gera a cobrança de R\$ 40,00 por dia de atraso/);
   assert.ok(isRentalOnly([{ service_channel: "equipment_rental" }]));
   assert.ok(!isRentalOnly([{ service_channel: "equipment_rental" }, { service_channel: "led_panel" }]));
 });
@@ -407,4 +415,35 @@ test("institucional: qualificação completa exigida (empresa sem CPF do represe
   // modelo sem a chave nova não é afetado (contratos administrativos preservados)
   const legacy = resolveTemplateVariables({ content: "Contrato {{cliente.nome}}", variables: [], client: incomplete, contract, customValues: {}, generatedAt: new Date() });
   assert.deepEqual(legacy.missingRequired, []);
+});
+
+test("01/12/2026: assinatura do jornal sem tolerância herdada do LED, suspensão manual; dados da CONTRATADA declarados", () => {
+  const a = byCat("assinaturas");
+  assert.doesNotMatch(a.content, /tolerancia_inadimplencia_dias|dias corridos/);
+  assert.match(a.content, /somente por decisão expressa \(sem suspensão automática\)/);
+  assert.ok(!a.variables.some((v) => v.key === "tolerancia_inadimplencia_dias"));
+  for (const key of ["contratada.razao_social", "contratada.cnpj", "contratada.endereco", "contratada.representante"]) {
+    assert.ok(a.variables.some((v) => v.key === key), `assinatura declara ${key}`);
+  }
+});
+
+test("01/12/2026: combinada explicita que suspensão e restabelecimento automáticos valem só para painel LED", () => {
+  const c = byCat("commercial_combined").content;
+  assert.match(c, /4\.6 A suspensão e o restabelecimento automáticos aplicam-se exclusivamente aos serviços de painel LED/);
+  assert.match(c, /Nos demais serviços deste contrato não há suspensão nem restabelecimento automáticos/);
+  for (const other of ["commercial_newspaper", "commercial_website", "commercial_generic"]) {
+    assert.doesNotMatch(byCat(other).content, /automaticamente pelo sistema de gestão/, other);
+  }
+});
+test("01/12/2026: sem Anexo, nada se perde — local e condições adicionais negociadas aparecem na cláusula 2 e no Anexo da combinada", () => {
+  const withConditions = entries(["led_panel"]).map((e) => ({ ...e, execution_conditions: "Exibição extra aos domingos sem custo adicional" }));
+  const single = commercialDocumentSections(byCat("commercial_led_panel").content, "separate", withConditions, 0, terms, "VD-2026-777");
+  assert.equal(single.annex, null);
+  assert.match(single.numberedClauses, /Entrega\/veiculação: Local: Praça Central/);
+  assert.match(single.numberedClauses, /Condições adicionais negociadas: Exibição extra aos domingos sem custo adicional/);
+  const combined = commercialDocumentSections(byCat("commercial_combined").content, "combined",
+    entries(["led_panel", "newspaper"]).map((e, i) => ({ ...e, execution_conditions: i === 1 ? "Página ímpar" : null })), 0, terms, "VD-2026-777");
+  assert.match(combined.annex ?? "", /Condições adicionais negociadas: Página ímpar/);
+  // versões anteriores (sem seções novas): mesma linha única de entrega de antes
+  assert.match(commercialNumberedClauses("separate", withConditions, 0, terms), /Entrega\/veiculação: Local: Praça Central\. Exibição extra aos domingos sem custo adicional/);
 });

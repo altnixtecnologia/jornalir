@@ -42,7 +42,7 @@ As partes acima qualificadas celebram o presente contrato de assinatura (referê
 
 4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO
 4.1 {{encargos_inadimplencia}}
-**4.2 O atraso no pagamento não suspende automaticamente a entrega dos exemplares. Persistindo o atraso de um vencimento por mais de {{tolerancia_inadimplencia_dias}} dias corridos e não havendo acordo de pagamento, a CONTRATADA poderá, por decisão expressa e mediante aviso prévio ao CONTRATANTE pelos canais de comunicação previstos neste contrato, suspender a entrega. Durante a suspensão não haverá entrega de exemplares.**
+**4.2 O atraso no pagamento não suspende automaticamente a entrega dos exemplares. Persistindo o atraso e não havendo acordo de pagamento, a CONTRATADA poderá, somente por decisão expressa (sem suspensão automática) e mediante aviso prévio ao CONTRATANTE pelos canais de comunicação previstos neste contrato, suspender a entrega. Durante a suspensão não haverá entrega de exemplares.**
 4.3 Enquanto houver negociação em andamento ou pagamentos parciais acordados, a entrega poderá ser mantida normalmente.
 4.4 Confirmada a regularização do pagamento ou firmado acordo, a CONTRATADA restabelecerá a entrega a partir da edição seguinte possível.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas e não cancela a assinatura.
@@ -117,13 +117,28 @@ CONTRATADA$content$,
     "required": true
   },
   {
-    "key": "tolerancia_inadimplencia_dias",
-    "label": "Tolerância (dias) para suspensão por inadimplência (condições acordadas)",
+    "key": "comarca_foro",
+    "label": "Foro (condições acordadas da contratação)",
     "required": true
   },
   {
-    "key": "comarca_foro",
-    "label": "Foro (condições acordadas da contratação)",
+    "key": "contratada.razao_social",
+    "label": "Razão social da contratada (Dados da empresa)",
+    "required": true
+  },
+  {
+    "key": "contratada.cnpj",
+    "label": "CNPJ da contratada (Dados da empresa)",
+    "required": true
+  },
+  {
+    "key": "contratada.endereco",
+    "label": "Endereço da contratada (Dados da empresa)",
+    "required": true
+  },
+  {
+    "key": "contratada.representante",
+    "label": "Representante legal da contratada (Dados da empresa)",
     "required": true
   }
 ]'::jsonb,
@@ -618,6 +633,7 @@ Contratação combinada dos serviços discriminados na cláusula 2 e detalhados 
 4.3 A suspensão somente decorre de cobrança vencida e efetivamente devida referente ao próprio serviço. Cobranças canceladas, indevidas ou sem vínculo comprovado com o serviço não autorizam a suspensão.
 4.4 Confirmada a regularização do pagamento, a CONTRATADA restabelecerá o serviço suspenso.
 4.5 A suspensão não extingue as obrigações financeiras já vencidas.
+**4.6 A suspensão e o restabelecimento automáticos aplicam-se exclusivamente aos serviços de painel LED: a suspensão da exibição em painel LED poderá ser executada automaticamente pelo sistema de gestão no dia seguinte ao término da tolerância, somente se o débito do próprio serviço de painel LED permanecer vencido na data da execução, e o restabelecimento ocorrerá automaticamente após a confirmação da regularização. Nos demais serviços deste contrato não há suspensão nem restabelecimento automáticos: aplicam-se as cláusulas 4.2 e 4.4.**
 
 5. CONDIÇÕES ESPECÍFICAS DE CADA SERVIÇO
 5.1 Aplicam-se a cada serviço as condições técnicas e operacionais da cláusula 2 e do Anexo Operacional, com valores, períodos e encerramentos independentes.
@@ -932,7 +948,7 @@ Locação, pela LOCADORA ao LOCATÁRIO, dos equipamentos discriminados na cláus
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela LOCADORA e enviados pelos canais de comunicação previstos neste contrato.
-3.5 {{encargos_inadimplencia}}
+3.5 {{encargos_atraso_locacao}}
 3.6 Cada parte responde pelos tributos de que for contribuinte ou responsável, nos termos da legislação. O documento fiscal correspondente será emitido conforme a legislação aplicável.
 
 4. CAUÇÃO
@@ -963,7 +979,7 @@ A entrega e a devolução dos equipamentos serão registradas em termo de vistor
 
 10. DEVOLUÇÃO E ATRASO
 10.1 Os equipamentos serão devolvidos ao término do período de locação ou do encerramento do contrato, na forma da cláusula 5.
-**10.2 A devolução fora do prazo gera a cobrança de {{valor_diaria_atraso}} por dia de atraso, até a efetiva devolução (art. 575 do Código Civil).**
+**10.2 {{clausula_diaria_atraso}}**
 10.3 Encerrado o contrato, inclusive por inadimplência, e não ocorrendo a devolução, a LOCADORA notificará o LOCATÁRIO e adotará as medidas legais cabíveis para a restituição, vedada a retomada dos equipamentos sem o consentimento do LOCATÁRIO ou ordem judicial.
 
 11. VIGÊNCIA, RENOVAÇÃO E REAJUSTE
@@ -1039,13 +1055,13 @@ LOCADORA$content$,
     "required": true
   },
   {
-    "key": "valor_diaria_atraso",
-    "label": "Diária por atraso na devolução (condições acordadas; padrão R$ 0,00)",
+    "key": "clausula_diaria_atraso",
+    "label": "Diária por atraso na devolução (condições acordadas; sem diária, o contrato informa que não há essa cobrança)",
     "required": true
   },
   {
-    "key": "encargos_inadimplencia",
-    "label": "Encargos por atraso (condições acordadas; multa até 2% e juros até 1% ao mês; 0% = sem encargo)",
+    "key": "encargos_atraso_locacao",
+    "label": "Encargos por atraso da locação (condições acordadas; multa até 2% e juros até 1% ao mês; 0% = sem encargo)",
     "required": true
   },
   {

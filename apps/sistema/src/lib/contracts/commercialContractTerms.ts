@@ -67,6 +67,8 @@ export const TERM_VARIABLE_KEYS = [
   "encargos_inadimplencia", "tolerancia_inadimplencia_dias", "prazo_cancelamento_dias", "prazo_material_horas",
   "criterio_compensacao", "comarca_foro", "regra_renovacao", "cancelamento_parcial_pacote",
   "valor_caucao", "valor_diaria_atraso", "logistica_retirada_entrega",
+  // 01/12/2026 (locação, versões novas): encargos sem referência a suspensão e cláusula da diária por atraso.
+  "encargos_atraso_locacao", "clausula_diaria_atraso",
 ] as const;
 const TERM_KEY_SET = new Set<string>(TERM_VARIABLE_KEYS);
 export const isTermVariableKey = (key: string): boolean => TERM_KEY_SET.has(key);
@@ -161,12 +163,21 @@ export function termsFromRow(row: Raw | null | undefined): ContractTerms | null 
 
 const pct = (n: number): string => `${n.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 
-/** Texto dos encargos por atraso. Multa e juros zerados NÃO geram encargo financeiro. */
-export function lateChargesText(terms: Pick<ContractTerms, "lateFeePercent" | "monthlyInterestPercent">): string {
+/**
+ * Texto dos encargos por atraso. Multa e juros zerados NÃO geram encargo financeiro. `withSuspension: false` para
+ * cláusulas que não tratam de suspensão (locação): nunca remete a uma suspensão inexistente no contrato.
+ */
+export function lateChargesText(
+  terms: Pick<ContractTerms, "lateFeePercent" | "monthlyInterestPercent">, options: { withSuspension?: boolean } = {},
+): string {
   const parts: string[] = [];
   if (terms.lateFeePercent > 0) parts.push(`multa de ${pct(terms.lateFeePercent)} sobre o valor em atraso`);
   if (terms.monthlyInterestPercent > 0) parts.push(`juros de ${pct(terms.monthlyInterestPercent)} ao mês`);
-  if (!parts.length) return "O atraso no pagamento não gera multa nem juros de mora, sem prejuízo da suspensão prevista nesta cláusula.";
+  if (!parts.length) {
+    return options.withSuspension === false
+      ? "O atraso no pagamento não gera multa nem juros de mora."
+      : "O atraso no pagamento não gera multa nem juros de mora, sem prejuízo da suspensão prevista nesta cláusula.";
+  }
   return `O atraso no pagamento de qualquer vencimento sujeita o devedor a ${parts.join(" e ")}, respeitada a legislação aplicável.`;
 }
 
@@ -190,7 +201,30 @@ export function contractTermVariables(terms: ContractTerms | null | undefined): 
     cancelamento_parcial_pacote: terms.partialCancellationRule,
   };
   if (terms.rentalDeposit) variables.valor_caucao = terms.rentalDeposit;
-  if (terms.rentalLateDailyFee) variables.valor_diaria_atraso = terms.rentalLateDailyFee;
+  if (terms.rentalLateDailyFee) {
+    variables.valor_diaria_atraso = terms.rentalLateDailyFee;
+    variables.clausula_diaria_atraso = lateReturnClauseText(terms.rentalLateDailyFee);
+  }
   if (terms.rentalLogistics) variables.logistica_retirada_entrega = terms.rentalLogistics;
+  variables.encargos_atraso_locacao = lateChargesText(terms, { withSuspension: false });
   return variables;
+}
+
+/** Valor "sem cobrança": vazio de valor (R$ 0,00, 0) ou declarado como não aplicável. */
+export function isNoChargeText(value: string): boolean {
+  const text = value.trim().toLowerCase();
+  if (!text) return true;
+  if (/^(n[ãa]o se aplica|n[ãa]o h[áa]|sem\b|isento|nenhum|nenhuma|inexistente)/.test(text)) return true;
+  const digits = text.replace(/[^\d]/g, "");
+  return /^(r\$\s*)?[\d.,\s]+$/.test(text) && digits.length > 0 && /^0+$/.test(digits);
+}
+
+/**
+ * Cláusula da devolução fora do prazo (locação). Sem diária acordada, informa expressamente que NÃO há essa cobrança
+ * (nunca "R$ 0,00 por dia"); o dever de restituir e as medidas da cláusula seguinte permanecem.
+ */
+export function lateReturnClauseText(fee: string): string {
+  return isNoChargeText(fee)
+    ? "Não há cobrança de diária por atraso na devolução dos equipamentos; aplica-se o disposto na cláusula 10.3."
+    : `A devolução fora do prazo gera a cobrança de ${fee.trim()} por dia de atraso, até a efetiva devolução (art. 575 do Código Civil).`;
 }

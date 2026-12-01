@@ -234,6 +234,10 @@ export function buildContractorProfile(
 export function buildContracteeHeaderLines(values: Record<string, string>): string[] {
   const pick = (key: string, label: string): string => `${label}: ${values[key]?.trim() ? values[key].trim() : "[PENDENTE]"}`;
   const lines = [values["cliente.nome"]?.trim() || "[PENDENTE: nome do cliente]", `CPF/CNPJ: ${(values["cliente.cpf_cnpj"] ?? values["cliente.documento"] ?? "").trim() || "[PENDENTE]"}`, pick("cliente.endereco", "Endereço")];
-  if (values["cliente.representante"]?.trim()) lines.push(`Representante: ${values["cliente.representante"].trim()}`);
+  if (values["cliente.representante"]?.trim()) {
+    // CPF do representante (já validado no cadastro) junto ao nome: o carimbo distingue o CPF de quem assina do CNPJ da empresa.
+    const cpf = values["cliente.representante_cpf"]?.trim();
+    lines.push(`Representante: ${values["cliente.representante"].trim()}${cpf ? `, CPF ${cpf}` : ""}`);
+  }
   return lines;
 }

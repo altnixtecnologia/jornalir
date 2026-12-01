@@ -79,6 +79,28 @@ export interface CompositionServiceInput {
   deliveryNote?: string;
   renewalNote?: string;
   terminationNote?: string;
+  /** Vindos do snapshot da venda (versões sem Anexo): local e condições adicionais negociadas, em linhas próprias. */
+  location?: string;
+  additionalConditions?: string;
+}
+
+/**
+ * Linhas de entrega das versões simplificadas (cláusula 2 compacta e Anexo da combinada, 03/12/2026): o local e as
+ * condições adicionais NEGOCIADAS aparecem explicitamente, para que nada se perca com a retirada do Anexo. Serviço sem
+ * esses dados (montagem institucional) mantém a linha de entrega de antes.
+ */
+function deliveryLines(service: CompositionServiceInput, rental: boolean): string[] {
+  if (service.location === undefined && service.additionalConditions === undefined) {
+    return [rental
+      ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
+      : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`];
+  }
+  return [
+    rental
+      ? `Entrega e uso: ${service.location ? `Local: ${service.location}` : "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
+      : `Entrega/veiculação: ${service.location ? `Local: ${service.location}` : "Conforme especificação deste serviço."}`,
+    ...(service.additionalConditions ? [`Condições adicionais negociadas: ${service.additionalConditions}`] : []),
+  ];
 }
 
 export interface CompositionServiceTotals {
@@ -223,9 +245,7 @@ function serviceDetailLines(service: CompositionServiceInput, noun: string, rent
     `Valor total deste ${noun}: ${formatMoney(totals.negotiatedTotal)}${totals.isNegotiated ? ` (valor de tabela ${formatMoney(totals.listTotal)}; ${totals.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} negociado de ${formatMoney(Math.abs(totals.adjustmentAmount))})` : ""}${unitIsExact ? "" : "; o valor total prevalece sobre o unitário arredondado"}`,
     ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
     `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
-    rental
-      ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
-      : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
+    ...deliveryLines(service, rental),
     `Renovação: ${service.renewalNote ?? defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
     `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
   ];
@@ -293,9 +313,12 @@ export function buildNumberedServiceClauses(
       // A justificativa do valor negociado é informação INTERNA (auditoria e notas da proposta): não vai ao contrato.
       ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
       `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
-      rental
-        ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
-        : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
+      // Versões anteriores (v1/v2): mesma linha única de entrega de antes (documentos idênticos aos já emitidos).
+      ...(options?.compactSingle
+        ? deliveryLines(service, rental)
+        : [rental
+          ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
+          : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`]),
       `Renovação: ${service.renewalNote ?? options?.defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
       `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
     ];
@@ -360,6 +383,9 @@ export function servicesFromSaleSnapshots(entries: SaleServiceSnapshotInput[]): 
       startsOn: entry.starts_on ?? "",
       endsOn: entry.ends_on ?? "",
       deliveryNote: delivery || undefined,
+      // Usados somente pelas versões simplificadas (linhas próprias); v1/v2 continuam com `deliveryNote`.
+      location: entry.service_location?.trim() || "",
+      additionalConditions: entry.execution_conditions?.trim() || "",
     } satisfies CompositionServiceInput;
   });
 }

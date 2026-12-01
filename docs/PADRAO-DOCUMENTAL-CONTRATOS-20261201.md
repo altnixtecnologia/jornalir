@@ -59,16 +59,22 @@ Descartados:
 ## Signatários
 
 - **Padrão:** dois blocos. Pessoa jurídica fica identificada no próprio carimbo: "Representa: <empresa> — CNPJ" e a condição de quem assina. Representante legal não vira terceira assinatura.
+- **Sem testemunhas (decisão do proprietário, 01/12/2026).** Contratos assinados eletronicamente pelo sistema têm só
+  CONTRATADA e CONTRATANTE. O representante legal assina em nome da parte, e o cliente pessoa jurídica não gera
+  assinatura adicional.
+  - A opção de testemunha saiu dos fluxos novos: a preparação comercial recusa "testemunha" com mensagem clara e o
+    convite institucional não tem mais a escolha de função.
+  - Mais de um representante da mesma parte só em representação conjunta (comercial).
+  - A adequação jurídica do fluxo sem testemunhas depende de aprovação profissional.
 - **Função pela vaga, nunca pela ordem de assinatura** (correção definitiva). As vagas são definidas antes de qualquer aceite:
   - comercial: participantes da preparação de signatários (`signer_role` + ordem dentro da mesma função);
-  - institucional: nova coluna `contract_signature_invitations.signer_role`, migration local `20261203100000`, com padrão `contratante`.
+  - institucional: todo convite é do CONTRATANTE; a posição segue a ordem de cadastro na rodada.
   - A vaga é gravada no PDF preparado. Uma vaga já assinada nunca é reutilizada.
-  - Testemunha nunca ocupa o bloco do CONTRATANTE.
-- **Situações excepcionais**, só por decisão expressa do operador:
-  - testemunhas e participantes adicionais entram como vagas extras na página de assinaturas;
-  - se não couberem, seguem numa folha de continuação no mesmo padrão;
-  - participante não previsto na preparação recebe uma "Folha complementar de assinatura", com evidências próprias e o código do documento;
-  - nesses casos o CPF/CNPJ de nenhuma parte é atribuído à pessoa.
+  - A migration `20261203100000` (função nos convites institucionais) foi **descartada** antes de qualquer aplicação:
+    servia só para testemunhas, e nenhum código depende dela.
+- **Compatibilidade:** listas e documentos históricos com testemunha continuam legíveis e assináveis na vaga que já
+  tinham. O participante não previsto continua recebendo a "Folha complementar de assinatura", sem o CPF/CNPJ de
+  nenhuma parte. Esse recurso não recebe mais melhorias.
 
 ## Carimbo eletrônico
 
@@ -76,10 +82,15 @@ Fonte de 8 pt, com quebra de linha, sempre dentro do bloco do próprio signatár
 
 Campos impressos:
 
-- Assinado por;
-- Condição;
-- Representa (parte e documento dela);
-- CPF do signatário, só quando conhecido (representante legal cadastrado);
+- Assinado por, com o CPF **da pessoa que assina** na mesma linha ("Nome — CPF ..."). O CPF só sai quando foi
+  identificado e validado (dígitos verificadores), vindo de uma destas fontes:
+  - o representante cadastrado da empresa;
+  - o representante cadastrado do cliente, quando o nome de quem assina é o dele;
+  - a própria parte pessoa física que assina por si.
+- Condição: "Representante legal da parte CONTRATANTE", "CONTRATANTE (a própria parte)" ou o cargo do representante da
+  CONTRATADA.
+- Empresa representada: nome e **CNPJ** da parte, inclusive CNPJ alfanumérico. "Parte representada" é usado quando a
+  parte é pessoa física e quem assina é outra pessoa. Documento inválido nunca é impresso.
 - E-mail;
 - ID de autenticação: rodada/ordem da assinatura, para a empresa; convite, para o cliente;
 - IP;
@@ -106,20 +117,31 @@ Comparativo completo, com motivo e impacto: `CONTRATOS-IR-REVISAO-FINAL/COMPARAT
 - Repetições retiradas.
 - "seu Anexo" inexistente corrigido.
 - Cláusula de assinatura eletrônica com IP e privacidade: **alteração jurídica proposta**.
+- **Encerramento (01/12/2026)**, também pendente de aprovação:
+  - assinatura do jornal com os dados da CONTRATADA declarados, o que corrige os marcadores literais;
+  - 4.2 da assinatura do jornal sem tolerância em dias (não herda os 3 dias do LED), com suspensão só por decisão
+    expressa;
+  - locação 3.5: encargos sem a referência indevida à suspensão;
+  - locação 10.2: sem diária acordada, informa que não há essa cobrança (nunca "R$ 0,00 por dia");
+  - combinada 4.6: suspensão e restabelecimento automáticos só nos serviços de painel LED;
+  - cláusula 2 e Anexo: linha própria "Condições adicionais negociadas", para que nada se perca sem o Anexo.
 - v1/v2 e documentos emitidos permanecem intactos. O sistema decide cláusula 2 e anexo pelo texto do modelo, então versões anteriores geram exatamente o mesmo documento de antes.
 
 ## Páginas (mesmas condições, antes → depois)
 
 | Modelo | Antes | Depois |
 | --- | --- | --- |
-| Assinatura | 3 | 3 |
+| Assinatura | 3 | 4 (\*) |
 | Impresso | 5 | 5 |
 | Site | 6 | 5 |
 | LED | 6 | 5 |
 | Combinada | 7 | 6 |
 | Genérico | 6 | 5 |
 | Locação | 5 | 5 |
-| Excepcional (PJ + testemunha) | 6 → 7 ao assinar | 5 |
+
+(\*) O "3" anterior saiu de um exemplo que mostrava os dados da CONTRATADA como marcadores literais, mais curtos. Com
+os dados reais (correção de 01/12/2026), o bloco "foro + assinaturas" não cabe na 3ª página por poucos pontos e segue
+para a 4ª, pela regra de não deixar as assinaturas sozinhas. O cenário excepcional com testemunha foi retirado.
 
 ## Verificação de autenticidade (avaliada, não implementada)
 

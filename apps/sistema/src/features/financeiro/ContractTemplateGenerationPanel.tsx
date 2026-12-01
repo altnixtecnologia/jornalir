@@ -78,7 +78,8 @@ export function ContractTemplateGenerationPanel({
             {templates.map((t) => <option key={t.id} value={t.id}>{t.title} (v{t.version})</option>)}
           </select>
         </label>
-        {selectedTemplate?.variables.map((variable) => (
+        {/* contratada.* vem SEMPRE de Configurações → Dados da empresa (o servidor prevalece): nunca é redigitada aqui. */}
+        {selectedTemplate?.variables.filter((variable) => !variable.key.startsWith("contratada.")).map((variable) => (
           <label className="form-field" key={variable.key}>
             <span className="field-label">{variable.label}{variable.required ? " *" : ""}</span>
             <input value={customValues[variable.key] ?? ""} onChange={(e) => setValue(variable.key, e.target.value)} />

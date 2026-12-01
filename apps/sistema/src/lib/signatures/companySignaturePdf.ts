@@ -5,7 +5,7 @@ import {
   BODY_TOP, CELL_HEIGHT, COMPLETION_SPACE, INITIALS_BAND, MARGIN_X, PAGE,
   arrangeSlots, cellAt, completeDocument, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawInitialsMark,
   drawSignatureCell, drawVerificationQr, evidenceLines, isCompanyTaxId, markStamped, normalizePersonName, readAnchor,
-  readPlan, stampedSlots, writePlan,
+  readPlan, stampedSlots, validCpfText, validPartyDocument, writePlan,
   type DocFonts, type DocumentAnchor, type PlannedSlot,
 } from "../contracts/contractDocumentStyle";
 import {
@@ -246,16 +246,34 @@ export interface StampInput {
 }
 
 /** Condição e parte representada no carimbo, a partir da VAGA (papel definido na preparação). */
-function representation(anchor: DocumentAnchor, slotKey: string, signerName: string, title: string): { condition: string | null; represents: string | null } {
-  if (slotKey.startsWith("testemunha")) return { condition: "Testemunha", represents: null };
+type Representation = { condition: string | null; represents: string | null; representsLabel: string | null; cpf: string | null };
+
+/**
+ * Condição, parte representada e CPF do signatário no carimbo, a partir da VAGA (papel definido na preparação).
+ * O CPF impresso é sempre o da PESSOA que assina; o CNPJ (ou CPF) da parte vai só na linha da parte representada.
+ * Somente dados identificados e válidos: CPF do signatário informado pelo cadastro do representante, ou o CPF da
+ * própria parte pessoa física quando é ela quem assina, ou o CPF do representante cadastrado da parte quando o nome
+ * de quem assina é o dele. Documento inválido nunca é impresso.
+ */
+function representation(anchor: DocumentAnchor, slotKey: string, signerName: string, title: string, givenCpf?: string | null): Representation {
+  const known = validCpfText(givenCpf);
+  if (slotKey.startsWith("testemunha")) return { condition: "Testemunha", represents: null, representsLabel: null, cpf: known };
   const party = slotKey.startsWith("contratada") ? anchor.contractor : slotKey.startsWith("contratante") ? anchor.contractee : null;
-  if (!party) return { condition: title || null, represents: null };
-  const partyText = party.name ? `${party.name}${party.taxId ? ` — ${isCompanyTaxId(party.taxId) ? "CNPJ" : "CPF"} ${party.taxId}` : ""}` : null;
-  // Pessoa física que assina por si mesma: o documento é o dela; caso contrário, assina representando a parte.
-  if (party.taxId && !isCompanyTaxId(party.taxId) && normalizePersonName(party.name) === normalizePersonName(signerName)) {
-    return { condition: `${party.label} (a própria parte)`, represents: partyText };
+  if (!party) return { condition: title || null, represents: null, representsLabel: null, cpf: known };
+  const doc = validPartyDocument(party.taxId);
+  const same = (a: string | undefined | null) => Boolean(a) && normalizePersonName(a as string) === normalizePersonName(signerName);
+  // Pessoa física que assina por si mesma: o CPF é o dela e não há "parte representada".
+  if (doc?.kind === "CPF" && same(party.name)) {
+    return { condition: `${party.label} (a própria parte)`, represents: null, representsLabel: null, cpf: doc.text };
   }
-  return { condition: title ? `${title}` : `Assina pela parte ${party.label}`, represents: partyText };
+  const represents = party.name ? `${party.name}${doc ? ` — ${doc.kind} ${doc.text}` : ""}` : null;
+  const representsLabel = doc?.kind === "CNPJ" || (!doc && isCompanyTaxId(party.taxId)) ? "Empresa representada" : "Parte representada";
+  const rep = party.representative && same(party.representative.name) ? party.representative : null;
+  return {
+    condition: title ? title : rep ? `Representante legal da parte ${party.label}` : `Assina pela parte ${party.label}`,
+    represents, representsLabel,
+    cpf: known ?? validCpfText(rep?.cpf),
+  };
 }
 
 function formatBrasilia(iso: string): string {
@@ -304,7 +322,7 @@ export async function stampCompanySignature(input: StampInput): Promise<Uint8Arr
     const plan = readPlan(pdf);
     const slot = plan?.slots.find((item) => item.key === slotKey);
     const roleLabel = slot ? (slot.role === "contratada" ? anchor.contractor.label : slot.role === "contratante" ? anchor.contractee.label : slot.label) : "";
-    const who = representation(anchor, slotKey, input.signerName, input.evidence?.condition ?? input.signerTitle);
+    const who = representation(anchor, slotKey, input.signerName, input.evidence?.condition ?? input.signerTitle, input.evidence?.cpf);
     for (const field of input.fields) {
       const page = pdf.getPage(field.page - 1);
       const rect = toRect(page, field);
@@ -321,7 +339,7 @@ export async function stampCompanySignature(input: StampInput): Promise<Uint8Arr
         }
       } else {
         const lines = evidenceLines({
-          signerName: input.signerName, condition: who.condition, represents: who.represents, cpf: input.evidence?.cpf,
+          signerName: input.signerName, condition: who.condition, represents: who.represents, representsLabel: who.representsLabel, cpf: who.cpf,
           email: input.evidence?.email, authId: input.evidence?.authId, ip: input.evidence?.ip,
           signedAtIso: input.signedAtIso, code: anchor.code,
         }).map(safe);

@@ -13,11 +13,13 @@ test("prepara dois representantes com e-mails normalizados",()=>{
  assert.equal(result[0].email,"maria@exemplo.com");
  assert.equal(result[0].phone,"48999991111");
 });
-test("suporta testemunhas sem duplicar representantes",()=>{
- const result=normalizeCommercialSigners([...pair,{
+test("novas listas não aceitam testemunha (decisão de 01/12/2026: só CONTRATADA e CONTRATANTE)",()=>{
+ assert.throws(()=>normalizeCommercialSigners([...pair,{
    role:"testemunha",name:"Pessoa Testemunha",email:"testemunha@example.com",
- }]);
- assert.equal(result[2].role,"testemunha");
+ }]),/não têm testemunhas/);
+ // representação conjunta continua possível: mais de um representante da mesma parte
+ const joint=normalizeCommercialSigners([...pair,{role:"contratante",name:"Sócio Conjunto",email:"socio@example.com"}]);
+ assert.equal(joint.filter(row=>row.role==="contratante").length,2);
 });
 test("não aceita duas vezes o mesmo e-mail",()=>{
  assert.throws(()=>normalizeCommercialSigners([
@@ -26,7 +28,7 @@ test("não aceita duas vezes o mesmo e-mail",()=>{
 });
 test("requer ao menos um representante de cada parte",()=>{
  assert.throws(()=>normalizeCommercialSigners([
-   {...pair[0],role:"testemunha"},pair[1],
+   {...pair[0],role:"contratada",email:"outra@exemplo.com"},pair[1],
  ]),/representante de cada parte/);
 });
 test("rejeita participantes com endereço de e-mail ou contato inválido",()=>{
@@ -41,7 +43,7 @@ test("limita número de participantes e não permite rodada vazia",()=>{
  assert.throws(()=>normalizeCommercialSigners([]),/2 e 10/);
  assert.throws(()=>normalizeCommercialSigners([
    ...pair,...Array.from({length:9},(_,i)=>({
-    role:"testemunha" as const,name:"Testemunha "+i,email:"test"+i+"@example.com",
+    role:"contratante" as const,name:"Representante "+i,email:"rep"+i+"@example.com",
    })),
  ]),/2 e 10/);
 });

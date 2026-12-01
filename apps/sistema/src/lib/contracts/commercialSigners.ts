@@ -1,4 +1,12 @@
+/**
+ * "testemunha" permanece no tipo SOMENTE para ler listas históricas. Decisão do proprietário (01/12/2026): contratos
+ * assinados eletronicamente pelo sistema não têm testemunhas; novas listas aceitam só CONTRATANTE e CONTRATADA
+ * (representantes legais assinam em nome da respectiva parte).
+ */
 export type CommercialSignerRole = "contratante" | "contratada" | "testemunha";
+export const NEW_SIGNER_ROLES: ReadonlyArray<CommercialSignerRole> = ["contratante", "contratada"];
+export const NO_WITNESS_MESSAGE =
+  "Contratos assinados eletronicamente pelo sistema não têm testemunhas: assinam somente a CONTRATADA e o CONTRATANTE (por seus representantes legais). Remova a testemunha da lista.";
 export interface CommercialSignerDraft {
   role: CommercialSignerRole;
   name: string;
@@ -20,7 +28,8 @@ export function normalizeCommercialSigners(
     const name=String(entry.name??"").trim().replace(/\s+/g," ");
     const email=String(entry.email??"").trim().toLowerCase();
     const phone=String(entry.phone??"").replace(/\D/g,"");
-    if (!["contratante","contratada","testemunha"].includes(role) ||
+    if (role==="testemunha") throw new Error(NO_WITNESS_MESSAGE);
+    if (!NEW_SIGNER_ROLES.includes(role) ||
         name.length<3 || name.length>180 || email.length>254 ||
         !emailPattern.test(email) || (phone && (phone.length<10 || phone.length>13))) {
       throw new Error("Confira papel, nome, e-mail e telefone de cada signatário.");

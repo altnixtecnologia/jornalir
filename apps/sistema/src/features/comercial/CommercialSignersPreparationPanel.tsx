@@ -70,8 +70,9 @@ export function CommercialSignersPreparationPanel({
     <section className="form-section">
       <h2>Preparação dos signatários comerciais</h2>
       <p className="helper-text">
-        Uma lista versionada para cada PDF emitido, com representantes da contratante,
-        contratada e testemunhas opcionais. Esta etapa registra os nomes para
+        Uma lista versionada para cada PDF emitido, com os representantes da contratante
+        e da contratada (contratos assinados pelo sistema não têm testemunhas; o
+        representante legal assina em nome da respectiva parte). Esta etapa registra os nomes para
         conferência. Antes de iniciar a rodada, é possível corrigir a lista;
         após criar os convites ela fica bloqueada para proteger os documentos.
         Os contratos institucionais continuam no módulo próprio.
@@ -121,7 +122,8 @@ export function CommercialSignersPreparationPanel({
                         onChange={e=>edit(index,"role",e.target.value as CommercialSignerRole)}>
                         <option value="contratante">Representante da contratante</option>
                         <option value="contratada">Representante da contratada</option>
-                        <option value="testemunha">Testemunha</option>
+                        {/* Lista histórica com testemunha: exibida para remoção; nova lista não aceita testemunha. */}
+                        {signer.role==="testemunha" ? <option value="testemunha" disabled>Testemunha (não utilizada — remova)</option> : null}
                       </select>
                     </label>
                     <label className="form-field">
@@ -147,8 +149,8 @@ export function CommercialSignersPreparationPanel({
                 ))}
                 <div className="form-actions">
                   <button type="button" disabled={pending||signers.length>=10}
-                    onClick={()=>setSigners(rows=>[...rows,{role:"testemunha",name:"",email:"",phone:""}])}>
-                    Adicionar testemunha
+                    onClick={()=>setSigners(rows=>[...rows,{role:"contratante",name:"",email:"",phone:""}])}>
+                    Adicionar representante (somente representação conjunta)
                   </button>
                   <button type="button" disabled={pending}
                     onClick={()=>save(doc.id)}>{previous ? "Salvar nova versão" : "Salvar lista para conferência"}</button>
