@@ -1,5 +1,51 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 01/12/2026 (23) — Correção da navegação editorial (SOMENTE LOCAL; branch `fix/navegacao-editorial-20261201`)
+
+Base: `98c6a93a` (oficial publicado). Código no commit `45701739`. Nada publicado; pronto para uma única publicação do
+`jornalir-sistema`.
+
+- **Causas comprovadas da saída intermitente** (reproduzidas no navegador, com mouse e toque, antes da correção):
+  1. **Clique engolido pelo arraste.**
+     - Ao soltar uma imagem, um ouvinte global descartava o "próximo clique" por até 400 ms.
+     - Quando a lista é reordenada sob o ponteiro, ou no toque com movimento, o navegador não gera o clique residual.
+     - O próximo clique do usuário era engolido, inclusive o do Voltar.
+     - Medido: Voltar até 300 ms após soltar não respondia (nem confirmação, nem saída); a partir de cerca de 450 ms,
+       funcionava.
+  2. **Confirmação fechada pelo duplo clique ou toque.**
+     - O 2º clique caía no fundo da confirmação recém-aberta.
+     - O fundo cancela o diálogo ("Continuar editando"), que sumia na hora com o usuário ainda no editor.
+- **Correções:**
+  - **Descarte do clique residual:** passa a valer só **dentro da lista de imagens**; Voltar, cabeçalho e confirmações
+    passam normalmente. O arraste não mudou: layout, velocidade, estrela, legendas e créditos são os mesmos.
+  - **`ConfirmDialog`:** ignora o clique no fundo nos primeiros 350 ms depois de abrir. Botões e Escape seguem iguais;
+    o clique fora depois disso continua cancelando.
+  - **Saída do editor:**
+    - uma confirmação por vez;
+    - "Sair sem salvar" não chama nenhuma ação de salvamento e libera a proteção só para aquela navegação;
+    - se a rota não mudar em 8 s, a proteção e o Voltar voltam ao normal.
+  - **Depois de salvar,** a matéria remonta com os dados do servidor (`key=updatedAt`): o Voltar não pede para
+    "sair sem salvar" o que acabou de ser salvo.
+- **Retorno à listagem** (`lib/editorial/articleListReturn.ts`):
+  - os links da listagem levam a consulta atual (`?lista=`), com página, tamanho, pesquisa, filtros, ordenação, campo
+    e intervalo de datas e demais parâmetros;
+  - o destino é validado e sempre reconstruído como `/sistema/editorial/materias?…` (sem host, protocolo, `//`,
+    outro caminho ou fragmento);
+  - fica guardado por aba (`sessionStorage`) para sobreviver aos redirecionamentos de salvar, publicar, despublicar
+    e arquivar;
+  - a rolagem volta à linha ou ao cartão da matéria aberta;
+  - acesso direto usa a listagem padrão;
+  - uma página que deixou de existir vai para a página válida mais próxima, não mais para a 1;
+  - nada é gravado no banco; sem migrations, polling ou consultas novas.
+- **Testes:**
+  - navegador real (Playwright/Chromium) no modo de visualização local, com dados fictícios temporários (removidos
+    antes do commit): 25 fluxos de saída e retorno mais 14 de regressão, todos OK. Inclui 12 repetições de arraste
+    seguido de Voltar entre 0 e 300 ms, toque em 390 px, estrela, legenda e crédito, outras confirmações, Voltar em
+    outro módulo, destinos externos rejeitados e nenhuma chamada de salvamento ao descartar;
+  - unitários: novo `editorial-navigation-return.test.ts`, suítes editoriais e de navegação 170/170, `tsc` limpo.
+- **Limitação:** salvar de verdade não foi exercitado (sem banco local). O retorno depois do redirecionamento de salvar
+  foi validado reproduzindo a mesma URL de destino.
+
 ## 01/12/2026 (22) — PUBLICADO: Jornal IR (sistema e portal), Informativo e Platform + 10 migrations
 
 Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLOCOS-20261201.md` (seção "Resultado").
