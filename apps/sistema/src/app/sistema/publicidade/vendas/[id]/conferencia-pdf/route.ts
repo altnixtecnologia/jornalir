@@ -13,7 +13,7 @@ import { qualifyCommercialClient } from "../../../../../../lib/contracts/commerc
 import { commercialDocumentAmount } from "../../../../../../lib/contracts/commercialDocumentAmount";
 import { CONTRACTOR_FIELDS } from "../../../../../../lib/contracts/commercialPartyRequirements";
 import { loadCommercialTemplateContext } from "../../../../../../lib/contracts/commercialTemplateContext";
-import { commercialNumberedClauses, commercialPredefinedVariables } from "../../../../../../lib/contracts/commercialTemplateVariables";
+import { commercialDocumentSections, commercialPredefinedVariables } from "../../../../../../lib/contracts/commercialTemplateVariables";
 import type { SaleServiceSnapshotInput } from "../../../../../../lib/contracts/contractComposition";
 
 export const dynamic = "force-dynamic";
@@ -109,6 +109,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     const { contractor, schedule, terms } = await loadCommercialTemplateContext(supabase, sale, pkg.id);
     if (!terms) return fail("Revise e salve as condições da contratação antes de gerar a prévia.",422);
     const snapshotEntries = entries as unknown as SaleServiceSnapshotInput[];
+    const sections = commercialDocumentSections(template.content, mode, snapshotEntries, serviceIndex, terms, sale.reference);
     const text = renderCommercialLegalDraft({
       templateText:template.content, reference:sale.reference,
       clientName:clientDisplayName(client),
@@ -119,7 +120,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
         qualification:qualification.variables,contractor,sale,schedule,
         mode,entries:snapshotEntries,docIndex:serviceIndex,terms,
       }),
-      numberedClauses:commercialNumberedClauses(mode,snapshotEntries,serviceIndex,terms),
+      numberedClauses:sections.numberedClauses,annex:sections.annex,
       values:(selected.custom_values ?? {}) as Record<string,string>,
       requiredVariables:[
         ...(Array.isArray(template.variables)
@@ -138,6 +139,9 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
       templateTitle:template.title,
       templateVersion:template.version,
       generatedAt:new Date().toISOString(),
+      // Minuta: identificação discreta, sem código de verificação e sem carimbos.
+      watermark:"MINUTA PARA CONFERÊNCIA — SEM VALOR DE ASSINATURA",
+      document:{label:template.title+" · Venda nº "+sale.reference,clientName:clientDisplayName(client)},
     });
     if (pdf.byteLength>4*1024*1024) return fail("Minuta muito extensa para download.",413);
     const safeName = sale.reference.replace(/[^a-zA-Z0-9_-]/g,"-").slice(0,48);

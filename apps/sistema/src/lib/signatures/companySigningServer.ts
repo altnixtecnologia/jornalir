@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
+import { stampIpEnabled, trustedRequestIp } from "./requestIp";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "../supabase/server";
@@ -17,6 +18,7 @@ import { persistCommercialEvidence } from "./commercialEvidenceStorage";
 import { prepareSignaturePdf, stampCompanySignature } from "./companySignaturePdf";
 import type { PlacedField, SignerSlot } from "./signaturePlacement";
 import {
+  clientSlotsFromParticipants,
   selectRequiredRepresentatives,
   sha256Hex,
   type CompanyRound,
@@ -152,9 +154,16 @@ export function createCompanySigningDeps(): CompanySigningDeps {
           .select("id, title, file_reference, sha256, template_id, template_version, addendum_id")
           .eq("id", ref.commercialDocumentId as string).maybeSingle();
         if (!data) return null;
+        // Participantes já definidos na preparação de signatários (antes de qualquer aceite): reservam suas vagas.
+        const { data: preparation } = await admin.from("commercial_signature_preparations")
+          .select("id, commercial_signature_participants(signer_role, signing_order)")
+          .eq("document_id", ref.commercialDocumentId as string).eq("status", "draft").maybeSingle();
+        const participants = ((preparation as { commercial_signature_participants?: Array<{ signer_role: string; signing_order: number }> } | null)
+          ?.commercial_signature_participants ?? []).filter((p) => p.signer_role !== "contratada");
         return {
           title: String(data.title), path: String(data.file_reference), bytes: await downloadPdf(admin, String(data.file_reference)),
           recordedSha256: String(data.sha256), templateId: data.template_id as string, templateVersion: Number(data.template_version),
+          clientSlots: participants.length ? clientSlotsFromParticipants(participants) : undefined,
         };
       }
       const { data: origin, error: originError } = await admin.from("institutional_contracts").select("extra_data")
@@ -308,10 +317,8 @@ export function createCompanySigningDeps(): CompanySigningDeps {
       return { profileId: actor.profileId, name: actor.name, email: actor.email || undefined };
     },
 
-    requestIp: async () => {
-      const h = await headers();
-      return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
-    },
+    // IP de fonte confiável; impresso no carimbo só após aprovação jurídica/privacidade (SIGNATURE_STAMP_IP_ENABLED).
+    requestIp: async () => (stampIpEnabled() ? trustedRequestIp(await headers()) : null),
 
     audit: async (entityId, action, metadata) => {
       const actor = await currentActor();

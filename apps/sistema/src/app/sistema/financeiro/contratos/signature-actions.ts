@@ -19,7 +19,9 @@ import { institutionalCompanyGate } from "../../../../lib/signatures/companyGate
 export type { SignatureRequest };
 import { buildSignatureReceiptPdf } from "../../../../lib/signatures/signatureReceiptPdf";
 import { buildSignedContractPdf } from "../../../../lib/signatures/signedContractPdf";
-import { loadExternalAppearance } from "../../../../lib/signatures/externalSignaturePlacement";
+import { loadExternalAppearance, slotKeyFor } from "../../../../lib/signatures/externalSignaturePlacement";
+import { institutionalInvitationRole, institutionalPositionInRole } from "../../../../lib/signatures/institutionalInvitationRole";
+import { stampIpEnabled, trustedRequestIp } from "../../../../lib/signatures/requestIp";
 import { googleEvidenceForSignature } from "../../../../lib/signatures/googleSignatureEvidence";
 import { getVerificationUrl } from "../../../../lib/signatures/publicVerification";
 import {
@@ -79,6 +81,8 @@ export async function createSignatureInvitationAction(input: {
   contractId: string; documentId: string; signerName: string;
   signerEmail: string; signerPhone?: string;
   sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean;
+  /** Função do participante, definida ANTES da assinatura (padrão: contratante). Testemunha só por decisão expressa. */
+  signerRole?: "contratante" | "testemunha";
   /** Preenchido só quando este convite é um REENVIO de um convite anterior revogado/expirado do mesmo documento/signatário (Item 5, Lote 2, Tarefa 2). */
   previousInvitationId?: string;
 }): Promise<Result<{ invitationId: string; urlPath: string; deliveryError?: string }>> {
@@ -140,8 +144,15 @@ export async function createSignatureInvitationAction(input: {
         expires_at: expiresAt,
         notification_channel: input.sendWhatsapp ? "whatsapp" : "manual",
         previous_invitation_id: previousInvitationId,
+        // Só grava a função quando diferente do padrão: sem a migration 20261203100000, convites de contratante seguem iguais.
+        ...(input.signerRole === "testemunha" ? { signer_role: "testemunha" } : {}),
       }).select("id").single();
-    if (error || !data) throw new Error("Não foi possível criar o convite: " + (error?.message ?? ""));
+    if (error || !data) {
+      if (input.signerRole === "testemunha" && /signer_role/.test(error?.message ?? "")) {
+        throw new Error("Convite de testemunha indisponível: a migration de funções dos participantes ainda não foi aplicada.");
+      }
+      throw new Error("Não foi possível criar o convite: " + (error?.message ?? ""));
+    }
     const urlPath = "/assinar-contrato/" + token;
     let deliveryError: string | undefined;
     if (input.sendWhatsapp && signerPhone) {
@@ -190,7 +201,7 @@ export async function createSignatureInvitationAction(input: {
  */
 export async function createSignatureRequestAction(input: {
   contractId: string; documentId: string;
-  signers: Array<{ name: string; email: string; phone?: string; sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean }>;
+  signers: Array<{ name: string; email: string; phone?: string; sendWhatsapp?: boolean; operatorConfirmedOptIn?: boolean; signerRole?: "contratante" | "testemunha" }>;
 }): Promise<Result<{
   requestId: string;
   invitations: Array<{ invitationId: string; signerName: string; urlPath: string; deliveryError?: string }>;
@@ -256,6 +267,7 @@ export async function createSignatureRequestAction(input: {
       token_sha256: hashInvitationToken(tokens[index]),
       created_by: actorId, expires_at: expiresAt,
       notification_channel: signer.sendWhatsapp ? "whatsapp" : "manual",
+      ...(signer.signerRole === "testemunha" ? { signer_role: "testemunha" } : {}),
     }));
 
     const { data: created, error: insertError } = await admin.from("contract_signature_invitations")
@@ -455,12 +467,17 @@ export async function completeSignatureInvitationAction(input: {
       // já assinou.
       // Usar a caixa do cliente apenas na versão base assinada pela empresa.
       // Em rodadas cumulativas, preservar todas as marcas já aplicadas.
+      // Vaga pela FUNÇÃO definida no convite (03/12/2026), nunca pela ordem de assinatura. Sem a coluna (migration
+      // ainda não aplicada), o convite é tratado como CONTRATANTE, exatamente como antes.
+      const signerRole = await institutionalInvitationRole(admin, invitation.id);
+      const position = await institutionalPositionInRole(admin, invitation, signerRole);
       const appearance = await loadExternalAppearance(admin, {
         modality: "institutional", documentId: invitation.document_id,
-        baseSha256: originalSha256,
+        baseSha256: originalSha256, baseBytes: originalBytes,
+        slotKey: slotKeyFor(signerRole, position),
       });
       const h = await headers();
-      const remoteIp = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+      const remoteIp = trustedRequestIp(h) ?? "";
       const signedPdfBytes = await buildSignedContractPdf({
         originalBytes, signatureJpeg: jpeg, documentName: source.filename,
         signerName: invitation.signer_name, signerEmail: invitation.signer_email,
@@ -468,7 +485,9 @@ export async function completeSignatureInvitationAction(input: {
         externalAppearance: appearance,
         googleEvidence,
         verificationUrl: getVerificationUrl("institutional", invitation.id),
-        signerIp: remoteIp || null,
+        // IP impresso no carimbo somente após aprovação jurídica/privacidade (SIGNATURE_STAMP_IP_ENABLED).
+        signerIp: stampIpEnabled() && remoteIp ? remoteIp : null,
+        signerRole,
       });
       if (signedPdfBytes.byteLength > 10 * 1024 * 1024) {
         return { error: "O PDF assinado excedeu 10 MB. Solicite à equipe a compactação do documento antes de assinar." };

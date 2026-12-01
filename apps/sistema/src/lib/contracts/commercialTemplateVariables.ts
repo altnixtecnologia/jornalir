@@ -1,6 +1,6 @@
 import { contractTermVariables, renewalRuleText, type ContractTerms } from "./commercialContractTerms";
 import {
-  buildNumberedServiceClauses, formatDateBr, formatMoney, servicesFromSaleSnapshots,
+  buildNumberedServiceClauses, buildServiceAnnex, buildServiceSummaryClauses, formatDateBr, formatMoney, servicesFromSaleSnapshots,
   type SaleServiceSnapshotInput,
 } from "./contractComposition";
 
@@ -87,6 +87,35 @@ export function commercialNumberedClauses(
     ...(terms ? { defaultRenewal: renewalRuleText(terms) } : {}),
     rental,
   });
+}
+
+/**
+ * Cláusula 2 e Anexo Operacional conforme o TEXTO do modelo (03/12/2026), sem alterar documentos de versões anteriores:
+ *  - modelo que não cita o Anexo Operacional (v3 de serviço único): cláusula 2 completa e SEM anexo;
+ *  - modelo combinado que remete os detalhes ao Anexo ("detalhados no Anexo Operacional"): cláusula 2 resumida e
+ *    Anexo com as condições completas de cada serviço, uma única vez;
+ *  - demais (versões anteriores): exatamente o comportamento anterior (cláusula 2 completa + anexo de conferência).
+ * `annex`: null = sem anexo; undefined = anexo anterior (gerado pela prévia); texto = anexo detalhado.
+ */
+export function commercialDocumentSections(
+  templateText: string, mode: "combined" | "separate", entries: SaleServiceSnapshotInput[], docIndex: number,
+  terms?: ContractTerms | null, reference?: string,
+): { numberedClauses: string | undefined; annex: string | null | undefined } {
+  const scoped = mode === "combined" ? entries : [entries[docIndex]];
+  if (scoped.some((item) => !item)) return { numberedClauses: undefined, annex: undefined };
+  const rental = isRentalOnly(scoped);
+  const defaultRenewal = terms ? renewalRuleText(terms) : undefined;
+  const services = servicesFromSaleSnapshots(scoped);
+  if (!/Anexo Operacional/i.test(templateText)) {
+    return { numberedClauses: buildNumberedServiceClauses(services, { defaultRenewal, rental, compactSingle: true }), annex: null };
+  }
+  if (/detalhados no Anexo Operacional/i.test(templateText)) {
+    return {
+      numberedClauses: buildServiceSummaryClauses(services, { rental }),
+      annex: buildServiceAnnex(services, { defaultRenewal, rental, reference }),
+    };
+  }
+  return { numberedClauses: commercialNumberedClauses(mode, entries, docIndex, terms), annex: undefined };
 }
 
 /** Todos os serviços do documento são locação de equipamentos (LOCADORA/LOCATÁRIO). */

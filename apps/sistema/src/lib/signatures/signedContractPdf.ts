@@ -6,9 +6,9 @@ import type { ExternalSignatureAppearance } from "./externalSignaturePlacement";
 import type { GoogleEvidenceSnapshot } from "./googleSignatureEvidence";
 import { winAnsiSafe } from "../contracts/contractTemplatePdf";
 import {
-  INK, MARGIN_X, PAGE,
-  cellGeometry, drawBrandWatermark, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawSignatureCell,
-  evidenceLines, readAnchor, wrapText, type DocFonts, type DocumentAnchor,
+  BODY_TOP, INK, MARGIN_X, PAGE,
+  cellAt, drawBrandWatermark, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawSignatureCell,
+  drawVerificationQr, evidenceLines, isCompleted, readAnchor, wrapText, type DocFonts, type DocumentAnchor,
 } from "../contracts/contractDocumentStyle";
 
 export interface SignedPdfInput {
@@ -27,8 +27,10 @@ export interface SignedPdfInput {
   googleEvidence?: GoogleEvidenceSnapshot | null;
   /** Página pública sem nome, CPF, token de convite ou acesso ao PDF. */
   verificationUrl?: string | null;
-  /** IP de origem da confirmação (impresso no carimbo técnico do padrão documental). */
+  /** IP de origem registrado pelo servidor (impresso só quando a impressão do IP estiver autorizada). */
   signerIp?: string | null;
+  /** Função DEFINIDA no convite (contratante/testemunha). Nunca deduzida da ordem de assinatura. */
+  signerRole?: string | null;
 }
 
 function safeText(s: string): string {
@@ -52,10 +54,10 @@ async function verificationQr(url: string | null | undefined): Promise<Uint8Arra
  * assinatura digital ICP-Brasil: não há transformação criptográfica PAdES. Um comprovante autônomo também é
  * salvo para auditoria.
  *
- *  - Contrato no PADRÃO DOCUMENTAL (âncora no PDF) e caixa reservada ao CONTRATANTE: assinatura, rubricas e
- *    carimbo técnico (com QR de verificação) no próprio bloco "Assinaturas" — sem página extra.
- *  - Padrão documental, signatário adicional (sem caixa reservada): "Folha complementar de assinatura" no mesmo
- *    padrão visual (logotipo, marca d'água, rodapé com o código do documento).
+ *  - Contrato no PADRÃO DOCUMENTAL (âncora no PDF) e VAGA prevista para a função do convite: assinatura, rubricas e
+ *    carimbo técnico (com QR de verificação) no próprio bloco "Assinaturas".
+ *  - Padrão documental, participante NÃO previsto na preparação: "Folha complementar de assinatura" no mesmo padrão,
+ *    vinculada ao documento (código e paginação do contrato), sem ocupar a vaga de outra pessoa.
  *  - PDF sem âncora (externo/antigo): folha de registro de aceite acrescentada, como antes.
  */
 export async function buildSignedContractPdf(input: SignedPdfInput): Promise<Uint8Array> {
@@ -69,7 +71,7 @@ export async function buildSignedContractPdf(input: SignedPdfInput): Promise<Uin
       fields: input.externalAppearance.fields,
       hasPlaceholders: input.externalAppearance.hasPlaceholders,
       signerName: input.signerName,
-      signerTitle: anchor.contractee.label,
+      signerTitle: "",
       signatureJpeg: input.signatureJpeg,
       signedAtIso: input.signedAt,
       baseSha256: input.originalSha256,
@@ -153,38 +155,41 @@ async function appendComplementarySheet(pdf: PDFDocument, anchor: DocumentAnchor
   const supported = new Set<number>(fonts.serif.getCharacterSet());
   const safe = (text: string): string => winAnsiSafe(text, supported);
   const page = pdf.addPage([PAGE.width, PAGE.height]);
-  await drawBrandWatermark(pdf, page);
+  // A marca d'água só existe em documento concluído; folha acrescentada depois da conclusão a recebe também.
+  if (isCompleted(pdf)) await drawBrandWatermark(pdf, page);
   await drawDocumentHeader(pdf, page);
   const sheetNumber = pdf.getPageCount() - anchor.pages;
   drawDocumentFooter(page, fonts.regular, {
-    label: safe(anchor.label), client: safe(anchor.client), code: anchor.code,
-    pageLabel: `Folha complementar ${sheetNumber} (contrato com ${anchor.pages} páginas)`,
+    label: safe(anchor.label), client: safe(anchor.client), clientLabel: anchor.contractee.label.charAt(0) + anchor.contractee.label.slice(1).toLowerCase(),
+    code: anchor.code, pageLabel: `Folha complementar ${sheetNumber} (contrato com ${anchor.pages} páginas)`,
   });
 
-  let y = 730;
+  let y = BODY_TOP;
   const title = "FOLHA COMPLEMENTAR DE ASSINATURA";
   page.drawText(title, { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize(title, 14)) / 2, y, size: 14, font: fonts.serifBold, color: INK });
   y -= 26;
-  const intro = `Assinatura eletrônica adicional do documento "${input.documentName}", registrada após as assinaturas constantes do bloco "Assinaturas". Esta folha integra o documento e não altera o seu conteúdo.`;
+  const intro = `Assinatura eletrônica de participante não previsto no bloco "Assinaturas" do documento "${input.documentName}", com evidências próprias. Esta folha integra o documento identificado pelo código abaixo e não altera o seu conteúdo.`;
   for (const line of wrapText(safe(intro), fonts.serif, 12, PAGE.width - MARGIN_X * 2)) {
     page.drawText(line, { x: MARGIN_X, y, size: 12, font: fonts.serif, color: INK });
     y -= 16;
   }
-  y -= 20;
-  const cell = cellGeometry(y, 0);
-  // Papel neutro: o convite adicional não informa se a pessoa é parte, representante ou testemunha.
-  drawSignatureCell(page, fonts, cell, "SIGNATÁRIO ADICIONAL", safe(input.signerName), false);
+  y -= 14;
+  const cell = cellAt(y, 0);
+  // Função DEFINIDA no convite; sem ela, papel neutro (nunca ocupa o lugar do CONTRATANTE).
+  const role = input.signerRole === "testemunha" ? "TESTEMUNHA" : input.signerRole === "contratante" ? `${anchor.contractee.label} (signatário adicional)` : "SIGNATÁRIO ADICIONAL";
+  drawSignatureCell(page, fonts, cell, safe(role), safe(input.signerName));
   const img = await pdf.embedJpg(input.signatureJpeg);
   const scale = Math.min(cell.image.width / img.width, cell.image.height / img.height);
   page.drawImage(img, {
     x: cell.image.x + (cell.image.width - img.width * scale) / 2, y: cell.image.y + (cell.image.height - img.height * scale) / 2,
     width: img.width * scale, height: img.height * scale,
   });
+  if (qrPng) await drawVerificationQr(pdf, page, fonts, cell.qr, qrPng);
   const lines = evidenceLines({
-    // Sem CPF/CNPJ da parte: não se presume que o signatário adicional seja a CONTRATANTE.
-    signerName: input.signerName, email: input.signerEmail, taxId: null,
-    authId: input.invitationId, ip: input.signerIp ?? null, signedAtIso: input.signedAt, code: anchor.code,
+    // Sem CPF/CNPJ de parte: não se presume que o participante adicional represente a CONTRATANTE.
+    signerName: input.signerName, condition: input.signerRole === "testemunha" ? "Testemunha" : "Participante adicional",
+    email: input.signerEmail, authId: input.invitationId, ip: input.signerIp ?? null, signedAtIso: input.signedAt, code: anchor.code,
   }).map(safe);
-  await drawEvidenceBlock(pdf, page, fonts, { ...cell.evidence, width: cell.evidence.width + (qrPng ? 64 : 0) }, lines, qrPng);
+  drawEvidenceBlock(page, fonts, cell.evidence, lines);
   return pdf.save({ useObjectStreams: false });
 }

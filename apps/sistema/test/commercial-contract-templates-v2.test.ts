@@ -307,7 +307,8 @@ test("os três caminhos (emissão, verificação antes da revisão e PDF de conf
   for (const file of files) {
     const source = readFileSync(resolve(dir, file), "utf8");
     assert.match(source, /commercialPredefinedVariables\(/, file);
-    assert.match(source, /commercialNumberedClauses\(/, file);
+    // 03/12/2026: cláusula 2 e Anexo pela mesma regra nos três caminhos (commercialDocumentSections).
+    assert.match(source, /commercialDocumentSections\(/, file);
     assert.match(source, /loadCommercialTemplateContext\(/, file);
   }
   for (const file of files.slice(1)) {

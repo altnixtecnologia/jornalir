@@ -69,6 +69,11 @@ export interface RoundSource {
   recordedSha256?: string;
   templateId?: string;
   templateVersion?: number;
+  /**
+   * Participantes do lado do cliente JÁ DEFINIDOS antes da assinatura (preparação comercial: contratante-N e, por
+   * decisão expressa, testemunha-N). Ausente => uma vaga de CONTRATANTE (padrão cotidiano).
+   */
+  clientSlots?: SignerSlot[];
 }
 
 export interface PreparedPdf {
@@ -135,7 +140,7 @@ export interface CompanySigningDeps {
     baseBytes: Uint8Array; fields: PlacedField[]; hasPlaceholders: boolean; signerName: string; signerTitle: string;
     signaturePng?: Uint8Array; signedAtIso: string; baseSha256: string;
     /** Carimbo técnico do padrão documental (ignorado em PDF sem âncora). */
-    evidence?: { email?: string | null; authId?: string | null; ip?: string | null };
+    evidence?: { email?: string | null; authId?: string | null; ip?: string | null; cpf?: string | null; condition?: string | null };
   }) => Promise<Uint8Array>;
   pathFor: (round: { id: string; modality: SigningModality; contractId?: string }, kind: "prepared" | "signed", sequence: number, sha256: string) => string;
   /** Grava SEM sobrescrever; se o objeto já existir com o mesmo hash, reaproveita. */
@@ -212,13 +217,29 @@ export function selectRequiredRepresentatives(
   return { ok: true, chosen, required };
 }
 
-function signerSlotsFor(modality: SigningModality, requiredCount: number): SignerSlot[] {
+export function signerSlotsFor(modality: SigningModality, requiredCount: number, clientSlots?: SignerSlot[]): SignerSlot[] {
   const count = modality === "commercial" ? 1 : requiredCount;
   const company: SignerSlot[] = [];
   for (let index = 0; index < count; index += 1) {
     company.push({ key: `contratada-${index + 1}`, role: "contratada", label: count > 1 ? `CONTRATADA - Representante ${index + 1}` : "CONTRATADA" });
   }
-  return [...company, CLIENT_SLOT];
+  // Lado do cliente: participantes definidos previamente; sempre ao menos a vaga do CONTRATANTE.
+  const client = (clientSlots ?? []).filter((slot) => /^(contratante|testemunha)-\d+$/.test(slot.key));
+  if (!client.some((slot) => slot.key === CLIENT_SLOT.key)) client.unshift(CLIENT_SLOT);
+  return [...company, ...client.slice(0, 10 - company.length)];
+}
+
+/** Vagas do lado do cliente a partir dos participantes definidos (função + ordem de cadastro na mesma função). */
+export function clientSlotsFromParticipants(participants: Array<{ signer_role: string; signing_order: number }>): SignerSlot[] {
+  const slots: SignerSlot[] = [];
+  for (const role of ["contratante", "testemunha"] as const) {
+    const same = participants.filter((p) => p.signer_role === role).sort((a, b) => a.signing_order - b.signing_order);
+    same.forEach((_, index) => slots.push({
+      key: `${role}-${index + 1}`, role,
+      label: role === "contratante" ? (index === 0 ? "CONTRATANTE" : `CONTRATANTE (${index + 1}º signatário)`) : (same.length > 1 ? `TESTEMUNHA ${index + 1}` : "TESTEMUNHA"),
+    }));
+  }
+  return slots;
 }
 
 // ---------------------------------------------------------------- abrir rodada
@@ -279,7 +300,7 @@ export async function openCompanyRound(input: OpenRoundInput, deps: CompanySigni
     requiredSignatures = requiredRepresentativeIds.length;
   }
 
-  const slots = signerSlotsFor(input.modality, requiredSignatures);
+  const slots = signerSlotsFor(input.modality, requiredSignatures, verified.source.clientSlots);
   const built = await buildPrepared(verified.source, slots, deps);
   if (!built.ok) return built;
 
@@ -413,6 +434,10 @@ export async function confirmCompanySignature(input: ConfirmInput, deps: Company
   let representativeId: string | undefined;
   let signerKey = "contratada-1";
   let pngOwner: { kind: "profile" | "representative"; id: string };
+  /** CPF do próprio signatário — só do representante legal cadastrado (nunca presumido). */
+  let signerCpf: string | null = null;
+  /** Condição impressa no carimbo (não altera o cargo gravado no registro da assinatura). */
+  let stampCondition = "Usuário autorizado pela empresa (concessão explícita)";
 
   if (round.modality === "commercial") {
     const denied = await deps.checkSigningGrant();
@@ -436,6 +461,9 @@ export async function confirmCompanySignature(input: ConfirmInput, deps: Company
     }
     signerName = mine.full_name;
     signerTitle = mine.role_title;
+    stampCondition = `${mine.role_title} — representante legal`;
+    const cpfDigits = String(mine.cpf ?? "").replace(/\D/g, "");
+    signerCpf = cpfDigits.length === 11 ? `${cpfDigits.slice(0, 3)}.${cpfDigits.slice(3, 6)}.${cpfDigits.slice(6, 9)}-${cpfDigits.slice(9)}` : null;
     powers = mine.powers_description;
     rule = mine.representation_rule;
     representativeId = mine.id;
@@ -482,7 +510,7 @@ export async function confirmCompanySignature(input: ConfirmInput, deps: Company
       baseBytes, fields, hasPlaceholders: round.layoutMode === "automatic",
       signerName, signerTitle, signaturePng: png?.bytes, signedAtIso: signedAt.toISOString(), baseSha256: claim.baseSha256,
       // ID de autenticação = rodada + ordem desta assinatura (registro em contract_company_signatures).
-      evidence: { email: actor.email ?? null, authId: `${round.id}/${claim.nextSequence}`, ip },
+      evidence: { email: actor.email ?? null, authId: `${round.id}/${claim.nextSequence}`, ip, cpf: signerCpf, condition: stampCondition },
     });
     const signedSha = sha256Hex(signedBytes);
     const signedPath = deps.pathFor({ id: round.id, modality: round.modality, contractId: round.contractId ?? undefined }, "signed", claim.nextSequence, signedSha);

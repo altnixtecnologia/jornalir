@@ -12,7 +12,7 @@ import { qualifyCommercialClient } from "../../../../../lib/contracts/commercial
 import { renderCommercialLegalDraft } from "../../../../../lib/contracts/commercialLegalDraft";
 import { CONTRACTOR_FIELDS } from "../../../../../lib/contracts/commercialPartyRequirements";
 import { loadCommercialTemplateContext } from "../../../../../lib/contracts/commercialTemplateContext";
-import { commercialNumberedClauses, commercialPredefinedVariables } from "../../../../../lib/contracts/commercialTemplateVariables";
+import { commercialDocumentSections, commercialPredefinedVariables } from "../../../../../lib/contracts/commercialTemplateVariables";
 import type { SaleServiceSnapshotInput } from "../../../../../lib/contracts/contractComposition";
 import { commercialDocumentAmount } from "../../../../../lib/contracts/commercialDocumentAmount";
 import {
@@ -233,7 +233,10 @@ export async function reviewCommercialContractAction(
             qualification: qualification.variables, contractor, sale, schedule,
             mode: pkg.document_mode as "combined" | "separate", entries, docIndex: slot.index, terms,
           }),
-          numberedClauses: commercialNumberedClauses(pkg.document_mode as "combined" | "separate", entries, slot.index, terms),
+          ...(() => {
+            const sections = commercialDocumentSections(model.content, pkg.document_mode as "combined" | "separate", entries, slot.index, terms, sale.reference);
+            return { numberedClauses: sections.numberedClauses, annex: sections.annex };
+          })(),
           values: (slot.binding!.custom_values ?? {}) as Record<string,string>,
           requiredVariables: [
             ...(Array.isArray(model.variables) ? model.variables as Array<{key:string;label:string;required:boolean}> : []),

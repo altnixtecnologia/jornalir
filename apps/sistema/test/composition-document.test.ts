@@ -105,7 +105,8 @@ test("minuta de modelo em TESTE: PDF válido, marca visível em TODAS as página
   assert.ok(pages >= 2, "o documento longo ocupa mais de uma página");
   const text = drawnText(result.pdf);
   const markings = text.split("MINUTA DE TESTE — SEM EFEITO CONTRATUAL").length - 1;
-  assert.ok(markings >= pages * 3, `marca em cada página (faixa topo, faixa rodapé, tarja): ${markings} ocorrências para ${pages} páginas`);
+  // 03/12/2026: identificação DISCRETA da minuta — faixa no cabeçalho e tarja clara em cada página.
+  assert.ok(markings >= pages * 2, `marca em cada página (faixa e tarja): ${markings} ocorrências para ${pages} páginas`);
   assert.match(text, /CONTRATADA/);
   assert.match(text, /CONTRATANTE/);
   assert.match(text, /Jornal Informativo Regional Ltda/);

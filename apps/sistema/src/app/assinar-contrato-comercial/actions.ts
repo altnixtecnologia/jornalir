@@ -9,7 +9,8 @@ import {
 } from "../../lib/signatures/commercialSignatures";
 import {buildSignatureReceiptPdf} from "../../lib/signatures/signatureReceiptPdf";
 import {buildSignedContractPdf} from "../../lib/signatures/signedContractPdf";
-import {loadExternalAppearance} from "../../lib/signatures/externalSignaturePlacement";
+import {loadExternalAppearance,slotKeyFor} from "../../lib/signatures/externalSignaturePlacement";
+import {stampIpEnabled,trustedRequestIp} from "../../lib/signatures/requestIp";
 import {googleEvidenceForSignature} from "../../lib/signatures/googleSignatureEvidence";
 import {getVerificationUrl} from "../../lib/signatures/publicVerification";
 import {persistCommercialEvidence,sha256Evidence} from "../../lib/signatures/commercialEvidenceStorage";
@@ -155,12 +156,18 @@ export async function completeCommercialSignatureAction(input:{
   });
   // O primeiro signatário usa os campos reservados no PDF da empresa;
   // assinaturas posteriores não sobrepõem rubricas anteriores.
+  // Vaga pela FUNÇÃO definida na preparação (contratante-N/testemunha-N), nunca pela ordem de assinatura.
+  const preparationId=invite.commercial_signature_requests.preparation_id;
+  const {data:sameRole}=await admin.from("commercial_signature_participants")
+   .select("signing_order").eq("preparation_id",preparationId).eq("signer_role",person.signer_role).order("signing_order");
+  const position=(sameRole??[]).findIndex(row=>row.signing_order===person.signing_order)+1;
   const appearance=await loadExternalAppearance(admin,{
    modality:"commercial",
    documentId:invite.commercial_signature_requests.commercial_signature_preparations.document_id,
-   baseSha256:originalHash,
+   baseSha256:originalHash,baseBytes:bytes,
+   slotKey:slotKeyFor(person.signer_role,position),
   });
-  const h=await headers(),ip=h.get("x-real-ip")??h.get("x-forwarded-for")?.split(",")[0]?.trim()??"";
+  const h=await headers(),ip=trustedRequestIp(h)??"";
   const signedCandidate=await buildSignedContractPdf({
    originalBytes:bytes,signatureJpeg:signatureBytes,documentName:source.document_title,
    signerName:person.signer_name,signerEmail:person.signer_email,
@@ -169,7 +176,9 @@ export async function completeCommercialSignatureAction(input:{
    externalAppearance:appearance,
    googleEvidence,
    verificationUrl:getVerificationUrl("commercial",source.invitation_id),
-   signerIp:ip||null,
+   // IP impresso no carimbo somente após aprovação jurídica/privacidade (SIGNATURE_STAMP_IP_ENABLED).
+   signerIp:stampIpEnabled()&&ip?ip:null,
+   signerRole:person.signer_role,
   });
   if(signedCandidate.byteLength>10*1024*1024)
     throw new Error("PDF assinado excede 10 MB.");

@@ -1,5 +1,28 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (20) — Simplificação e padronização definitiva dos contratos (SOMENTE LOCAL; nada publicado)
+
+- **Documento:** `docs/PADRAO-DOCUMENTAL-CONTRATOS-20261201.md`, atualizado.
+- **Revisão do proprietário:** pasta `CONTRATOS-IR-REVISAO-FINAL` na Área de Trabalho, com os 7 modelos, minuta, emitido, assinado, combinada, excepcional, TXT e comparativo.
+- **Modelos v3 simplificados (pendentes de aprovação):**
+  - Anexo só na combinada;
+  - sem repetições;
+  - proposta de cláusula com IP e privacidade.
+- **Assinaturas:**
+  - corrigido: a função vem da vaga definida antes do aceite, nunca da ordem de assinatura;
+  - nova migration local `20261203100000` (função nos convites institucionais).
+- **Carimbo e documento final:**
+  - carimbo em 8 pt;
+  - marca d'água e registro de conclusão só com todas as assinaturas;
+  - rubricas com iniciais e papel.
+- **IP:**
+  - lido só de fonte confiável;
+  - impressão desligada até aprovação (`SIGNATURE_STAMP_IP_ENABLED`).
+- **Pendências:**
+  - aprovação jurídica;
+  - consulta pública pelo código (avaliada, não implementada);
+  - aplicar `20261203100000` antes de publicar o convite de testemunha institucional.
+
 ## 01/12/2026 (19) — Padrão documental dos contratos oficiais (SOMENTE LOCAL; nada publicado)
 
 - **Documento:** `docs/PADRAO-DOCUMENTAL-CONTRATOS-20261201.md`.

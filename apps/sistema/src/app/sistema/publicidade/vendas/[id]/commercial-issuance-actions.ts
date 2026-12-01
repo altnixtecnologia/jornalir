@@ -138,7 +138,8 @@ export async function issueCommercialContractDocumentsAction(
         generatedAt:new Date().toISOString(),
         parties:doc.parties,
         // Código de verificação estável: derivado do UUID determinístico deste documento.
-        document:{verificationSeed:id,signatureSection:true},
+        // Rodapé: o documento comercial não tem número de contrato próprio; identifica-se como "Venda nº" (sem confundir).
+        document:{verificationSeed:id,signatureSection:true,label:doc.templateTitle+(doc.reference?" · Venda nº "+doc.reference:"")},
       });
       if(pdf.byteLength===0 || pdf.byteLength>MAX_BYTES) {
         throw new Error("PDF inválido ou acima de 4 MB: "+doc.templateTitle);

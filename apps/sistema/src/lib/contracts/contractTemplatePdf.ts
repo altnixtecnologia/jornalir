@@ -1,9 +1,9 @@
 import "server-only";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import {
-  BODY_BOTTOM, BODY_TOP, CELL_HEIGHT, INK, MARGIN_X, PAGE,
-  cellGeometry, documentVerificationCode, drawDocumentFooter, drawDocumentHeader, drawSignatureCell,
-  nameFromLines, taxIdFromLines, wrapText, writeAnchor, type DocFonts, type DocumentAnchor,
+  BODY_BOTTOM, BODY_TOP, CELL_HEIGHT, COMPLETION_SPACE, INK, MARGIN_X, PAGE, SIGNATURE_FLOOR,
+  cellAt, documentVerificationCode, drawDocumentFooter, drawDocumentHeader, drawSignatureCell,
+  nameFromLines, taxIdFromLines, wrapText, writeAnchor, type DocFonts,
 } from "./contractDocumentStyle";
 
 /** Bloco de identificação das partes, desenhado no início da 1ª página (Etapa 2 de Contratos, 08/11/2026). */
@@ -15,21 +15,18 @@ export interface ContractPartiesBlock {
   contracteeLabel?: string;
 }
 
-/** Identificação documental (padrão visual de 01/12/2026). Tudo opcional; nada aqui altera o texto jurídico. */
+/** Identificação documental. Tudo opcional; nada aqui altera o texto jurídico. */
 export interface ContractDocumentIdentity {
-  /** Tipo e número do documento no rodapé. Padrão: "<título> nº <referência>". */
+  /** Tipo e número legível do documento no rodapé. Padrão: "<título> nº <referência>". */
   label?: string;
-  /** Nome do cliente no rodapé. Padrão: 1ª linha da CONTRATANTE no cabeçalho das partes. */
+  /** Nome do contratante no rodapé. Padrão: 1ª linha da CONTRATANTE no cabeçalho das partes (da contratação). */
   clientName?: string;
   /**
-   * Identificador ESTÁVEL do documento emitido (ex.: id do registro/arquivo). Gera o código de verificação do
-   * rodapé e do carimbo. Ausente = prévia/minuta: o rodapé informa que não há código.
+   * Identificador ESTÁVEL do documento emitido. Gera o código de verificação do rodapé e dos carimbos.
+   * Ausente = prévia/minuta: o rodapé informa que não há código.
    */
   verificationSeed?: string;
-  /**
-   * Bloco "Assinaturas" na última página (local e data, CONTRATADA/CONTRATANTE e espaço do carimbo técnico).
-   * Padrão: ligado quando há cabeçalho das partes.
-   */
+  /** Bloco "Assinaturas" (local e data, CONTRATADA/CONTRATANTE). Padrão: ligado quando há cabeçalho das partes. */
   signatureSection?: boolean;
 }
 
@@ -42,17 +39,15 @@ export interface ContractTemplatePdfInput {
   generatedAt: string;
   /** Cabeçalho CONTRATADA / CONTRATANTE (opcional; documentos antigos não passam). */
   parties?: ContractPartiesBlock;
-  /**
-   * Marca VISÍVEL em TODAS as páginas (tarja diagonal + faixa no topo e no
-   * rodapé), ex.: "MINUTA DE TESTE — SEM EFEITO CONTRATUAL". Opcional.
-   */
+  /** Identificação de MINUTA/teste em todas as páginas (discreta). Opcional. */
   watermark?: string;
   document?: ContractDocumentIdentity;
 }
 
 /** Corpo do contrato com fonte mínima de 12 pontos (revisão jurídica preliminar, 02/12/2026). */
 export const BODY_SIZE = 12;
-const LINE_HEIGHT = 16;
+const LINE_HEIGHT = 15.5;
+const PARAGRAPH_GAP = 7;
 const TITLE_SIZE = 14;
 const CONTENT_WIDTH = PAGE.width - MARGIN_X * 2;
 
@@ -62,10 +57,8 @@ const CHAR_REPLACEMENTS: Record<string, string> = {
 };
 
 /**
- * As fontes padrão do PDF (WinAnsi) não codificam qualquer caractere Unicode
- * (ex.: "→"): desenhar um deles LANÇA erro e derrubaria a geração do
- * documento. Troca por equivalente seguro ("->") ou "?" — nunca falha e
- * nunca altera os acentos do português, que a fonte codifica.
+ * As fontes padrão do PDF (WinAnsi) não codificam qualquer caractere Unicode (ex.: "→"): desenhar um deles LANÇA
+ * erro. Troca por equivalente seguro ("->") ou "?" — nunca falha e nunca altera os acentos do português.
  */
 export function winAnsiSafe(text: string, supported: Set<number>): string {
   let out = "";
@@ -80,40 +73,36 @@ export function winAnsiSafe(text: string, supported: Set<number>): string {
   return out;
 }
 
-const WATERMARK_COLOR = rgb(0.78, 0.1, 0.1);
-
-/** Marca TEXTUAL de minuta/teste: faixa no topo/rodapé e tarja diagonal em cada página. Só texto literal. */
+/** Identificação de MINUTA: discreta (faixa pequena no cabeçalho e tarja diagonal cinza clara). Só texto literal. */
 function drawTextWatermark(page: PDFPage, bold: PDFFont, text: string): void {
   const label = text.slice(0, 80);
-  page.drawRectangle({ x: 0, y: PAGE.height - 6, width: PAGE.width, height: 6, color: WATERMARK_COLOR });
-  const bannerSize = 9;
+  const color = rgb(0.6, 0.1, 0.1);
+  const bannerSize = 7.5;
   const bannerWidth = bold.widthOfTextAtSize(label, bannerSize);
-  const x = Math.max(MARGIN_X, (PAGE.width - bannerWidth) / 2);
-  page.drawText(label, { x, y: PAGE.height - 18, size: bannerSize, font: bold, color: WATERMARK_COLOR });
-  page.drawText(label, { x, y: 14, size: bannerSize, font: bold, color: WATERMARK_COLOR });
-  let size = 44;
-  while (size > 18 && bold.widthOfTextAtSize(label, size) > 640) size -= 2;
+  page.drawText(label, { x: PAGE.width - MARGIN_X - bannerWidth, y: PAGE.height - 40, size: bannerSize, font: bold, color });
+  let size = 40;
+  while (size > 16 && bold.widthOfTextAtSize(label, size) > 600) size -= 2;
   const width = bold.widthOfTextAtSize(label, size);
   const rad = (45 * Math.PI) / 180;
   page.drawText(label, {
     x: PAGE.width / 2 - (width / 2) * Math.cos(rad), y: PAGE.height / 2 - (width / 2) * Math.sin(rad),
-    size, font: bold, color: rgb(0.85, 0.2, 0.2), opacity: 0.18, rotate: degrees(45),
+    size, font: bold, color: rgb(0.5, 0.5, 0.5), opacity: 0.1, rotate: degrees(45),
   });
 }
 
 /**
  * Estilo da linha: "**texto**" (linha inteira) = destaque de cláusula limitativa de direitos; título de cláusula
- * numerada em maiúsculas (ex.: "4. INADIMPLÊNCIA, SUSPENSÃO E RESTABELECIMENTO") = negrito. Os asteriscos nunca
- * são impressos.
+ * numerada em maiúsculas = negrito. Os asteriscos nunca são impressos.
  */
 export function lineStyle(rawLine: string): { text: string; emphasis: boolean } {
   const trimmed = rawLine.trim();
   const marked = /^\*\*(.+)\*\*$/.exec(trimmed);
   if (marked) return { text: marked[1].trim(), emphasis: true };
-  const heading = /^\d+(\.\d+)*\.?\s+[A-ZÀ-ÖØ-Þ0-9 ,;:()/–—-]+$/.test(trimmed) && /[A-ZÀ-Þ]{3}/.test(trimmed);
-  // Título do instrumento / do Anexo / de cada item do Anexo: linha toda em maiúsculas (sem rótulo "PARTE:").
-  const title = isTitleLine(trimmed);
-  return { text: rawLine, emphasis: heading || title };
+  return { text: rawLine, emphasis: isClauseHeading(trimmed) || isTitleLine(trimmed) };
+}
+
+function isClauseHeading(trimmed: string): boolean {
+  return /^\d+(\.\d+)*\.?\s+[A-ZÀ-ÖØ-Þ0-9 ,;:()/–—-]+$/.test(trimmed) && /[A-ZÀ-Þ]{3}/.test(trimmed);
 }
 
 function isTitleLine(trimmed: string): boolean {
@@ -124,15 +113,12 @@ const isRule = (line: string): boolean => /^_{8,}$/.test(line.trim());
 const isRoleLabel = (line: string | undefined): boolean => Boolean(line && line.trim() && line.trim().length <= 60 && !isRule(line));
 
 /**
- * Localiza as linhas de assinatura em texto ("_____" + papel) — a ÚLTIMA sequência delas no documento — e a frase
- * "Local e data…" que as antecede, e as retira do corpo: o gerador as substitui pelo bloco "Assinaturas" desenhado
- * no FIM do documento (depois do Anexo Operacional, quando houver), de modo que as assinaturas abranjam o
- * instrumento inteiro e fiquem na última página. O texto jurídico não muda: a frase "Local e data" é reimpressa
- * literalmente no bloco; só os traços em texto deixam de ser impressos.
+ * Localiza as linhas de assinatura em texto ("_____" + papel) — a ÚLTIMA sequência delas — e a frase "Local e
+ * data…" que as antecede, e as retira do corpo: o gerador as substitui pelo bloco "Assinaturas" no FIM do documento
+ * (depois do Anexo, quando houver). O texto jurídico não muda: a frase "Local e data" é reimpressa literalmente.
  */
 export function splitSignatureTail(content: string): { body: string; localLine: string | null; labels: string[] } {
   const lines = content.split("\n");
-  // Última sequência de pares traço+papel (linhas em branco entre os pares são aceitas).
   let groupStart = -1;
   let groupEnd = -1;
   for (let i = lines.length - 2; i >= 0; i -= 1) {
@@ -166,42 +152,44 @@ function textQualifiesParties(content: string, parties: ContractPartiesBlock): b
   return role(parties.contractorLabel, "CONTRATADA").test(content) && role(parties.contracteeLabel, "CONTRATANTE").test(content);
 }
 
-/** Cabeçalho das partes em duas colunas (traço fino, sem preenchimento); devolve o novo `y`. */
-function drawPartiesBlock(page: PDFPage, fonts: DocFonts, parties: ContractPartiesBlock, startY: number): number {
+/** Caixa das partes em duas colunas; devolve a altura usada. */
+function drawPartiesBlock(page: PDFPage, fonts: DocFonts, parties: ContractPartiesBlock, top: number): number {
   const gap = 14;
   const columnWidth = (CONTENT_WIDTH - gap) / 2;
-  // A qualificação das partes faz parte do corpo do contrato: mesma fonte mínima de 12 pontos.
   const layout = (lines: string[]): string[] => lines.flatMap((line) => wrapText(line, fonts.serif, BODY_SIZE, columnWidth - 12));
   const left = layout(parties.contractor);
   const right = layout(parties.contractee);
-  const rows = Math.max(left.length, right.length, 1);
-  const boxHeight = 26 + rows * LINE_HEIGHT + 6;
-  const top = startY + 8;
-  for (const [index, lines, title] of [
-    [0, left, parties.contractorLabel ?? "CONTRATADA"],
-    [1, right, parties.contracteeLabel ?? "CONTRATANTE"],
-  ] as const) {
+  const boxHeight = 26 + Math.max(left.length, right.length, 1) * LINE_HEIGHT + 6;
+  for (const [index, lines, title] of [[0, left, parties.contractorLabel ?? "CONTRATADA"], [1, right, parties.contracteeLabel ?? "CONTRATANTE"]] as const) {
     const x = MARGIN_X + index * (columnWidth + gap);
-    page.drawRectangle({ x, y: top - boxHeight, width: columnWidth, height: boxHeight, borderColor: rgb(0.75, 0.78, 0.82), borderWidth: 0.5 });
+    page.drawRectangle({ x, y: top - boxHeight, width: columnWidth, height: boxHeight, borderColor: rgb(0.7, 0.7, 0.7), borderWidth: 0.5 });
     page.drawText(title, { x: x + 6, y: top - 16, size: BODY_SIZE, font: fonts.serifBold, color: INK });
-    lines.forEach((line, lineIndex) => {
-      page.drawText(line, { x: x + 6, y: top - 32 - lineIndex * LINE_HEIGHT, size: BODY_SIZE, font: fonts.serif, color: INK });
-    });
+    lines.forEach((line, lineIndex) => page.drawText(line, { x: x + 6, y: top - 32 - lineIndex * LINE_HEIGHT, size: BODY_SIZE, font: fonts.serif, color: INK }));
   }
-  return top - boxHeight - LINE_HEIGHT;
+  return boxHeight;
 }
 
-function defaultLabel(title: string, reference: string): string {
-  const ref = reference.trim();
-  return ref ? `${title} nº ${ref}` : title;
+function partiesBlockHeight(fonts: DocFonts, parties: ContractPartiesBlock): number {
+  const columnWidth = (CONTENT_WIDTH - 14) / 2;
+  const count = (lines: string[]): number => lines.flatMap((line) => wrapText(line, fonts.serif, BODY_SIZE, columnWidth - 12)).length;
+  return 26 + Math.max(count(parties.contractor), count(parties.contractee), 1) * LINE_HEIGHT + 6;
+}
+
+interface Paragraph { lines: Array<{ text: string; bold: boolean }>; heading: boolean }
+
+type Op = (page: PDFPage) => void;
+
+interface Layout { pages: Op[][]; signature: { page: number; top: number } | null; signatureAlone: boolean }
+
+function titleCase(label: string): string {
+  return label.charAt(0) + label.slice(1).toLowerCase();
 }
 
 /**
- * Gera o PDF do contrato a partir do conteúdo já resolvido (placeholders substituídos — ver
- * contract-template-merge.ts), no PADRÃO DOCUMENTAL (contractDocumentStyle.ts): A4, logotipo oficial no
- * cabeçalho, título forte, cláusulas numeradas, rodapé "Documento | Cliente / Cód. Verificação / Página X de Y" e,
- * quando há partes, o bloco "Assinaturas" na última página. Única biblioteca de PDF do projeto (pdf-lib); nunca
- * interpreta o conteúdo como HTML/script — só desenha o texto literal, linha a linha.
+ * Gera o PDF do contrato a partir do conteúdo já resolvido, no PADRÃO DOCUMENTAL (contractDocumentStyle.ts).
+ * Paginação: título de cláusula nunca isolado no fim da página (segue com pelo menos duas linhas), parágrafo não deixa
+ * uma única linha numa página, a última página de conteúdo é aproveitada para as assinaturas e, quando o bloco de
+ * assinaturas ficaria sozinho, o último parágrafo o acompanha. A fonte nunca é reduzida para caber.
  */
 export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
@@ -226,89 +214,130 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
   const reference = safe(rawInput.contractReference);
   const watermark = rawInput.watermark ? safe(rawInput.watermark) : undefined;
 
-  // Título forte no topo: a 1ª linha do texto, quando é o título do instrumento (maiúsculas); senão o título do modelo.
+  // Título forte no topo: a 1ª linha em maiúsculas do texto (avisos de minuta não são título); senão o título do modelo.
   let content = safe(rawInput.content);
   let mainTitle = title;
-  const firstLine = content.split("\n").find((line) => line.trim()) ?? "";
-  if (isTitleLine(firstLine.trim()) && firstLine.trim().length <= 140) {
-    mainTitle = firstLine.trim();
-    content = content.slice(content.indexOf(firstLine) + firstLine.length);
+  const lines = content.split("\n");
+  const titleIndex = lines.findIndex((line) => line.trim() && !/^(MINUTA|DOCUMENTO NÃO EMITIDO)/i.test(line.trim()));
+  if (titleIndex >= 0 && isTitleLine(lines[titleIndex].trim()) && lines[titleIndex].trim().length <= 140) {
+    mainTitle = lines[titleIndex].trim();
+    lines.splice(titleIndex, 1);
+    content = lines.join("\n");
   }
   const tail = withSignatures ? splitSignatureTail(content) : { body: content, localLine: null, labels: [] as string[] };
-
-  let page = pdf.addPage([PAGE.width, PAGE.height]);
-  let y = BODY_TOP;
-  const newPage = (): void => {
-    page = pdf.addPage([PAGE.width, PAGE.height]);
-    y = BODY_TOP;
-  };
-
-  for (const line of wrapText(mainTitle, fonts.serifBold, TITLE_SIZE, CONTENT_WIDTH)) {
-    page.drawText(line, { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize(line, TITLE_SIZE)) / 2, y, size: TITLE_SIZE, font: fonts.serifBold, color: INK });
-    y -= TITLE_SIZE + 5;
-  }
-  y -= 10;
-  // Caixa das partes só quando o texto NÃO traz a qualificação (evita repetir as mesmas informações).
-  if (parties && !textQualifiesParties(content, parties)) y = drawPartiesBlock(page, fonts, parties, y);
-
-  const paragraphs = tail.body.split(/\n{2,}/).map((p) => p.trim()).filter((p) => p.length > 0);
-  for (const paragraph of paragraphs) {
-    for (const rawLine of paragraph.split("\n")) {
-      // Destaque: título de cláusula, ou linha marcada **assim** (cláusula limitativa de direitos), sai em negrito.
-      const { text, emphasis } = lineStyle(rawLine);
-      const face = emphasis ? fonts.serifBold : fonts.serif;
-      const wrapped = text.trim() ? wrapText(text, face, BODY_SIZE, CONTENT_WIDTH) : [""];
-      for (const line of wrapped) {
-        if (y < BODY_BOTTOM) newPage();
-        page.drawText(line, { x: MARGIN_X, y, size: BODY_SIZE, font: face, color: INK });
-        y -= LINE_HEIGHT;
-      }
-    }
-    y -= LINE_HEIGHT * 0.6; // espaço entre parágrafos
-    if (y < BODY_BOTTOM) newPage();
-  }
-
-  // Bloco "Assinaturas" na última página: local e data (frase do próprio modelo), título e as células das partes.
-  let signatureArea: DocumentAnchor["signature"] | null = null;
   const contractorLabel = parties?.contractorLabel ?? (tail.labels.find((l) => /CONTRATADA|LOCADORA/i.test(l)) ?? "CONTRATADA");
   const contracteeLabel = parties?.contracteeLabel ?? (tail.labels.find((l) => /CONTRATANTE|LOCAT/i.test(l)) ?? "CONTRATANTE");
-  if (withSignatures) {
-    const localLines = tail.localLine ? wrapText(tail.localLine, fonts.serif, BODY_SIZE, CONTENT_WIDTH) : [];
-    const needed = localLines.length * LINE_HEIGHT + 10 + LINE_HEIGHT + 14 + CELL_HEIGHT;
-    if (y - needed < BODY_BOTTOM - 12) newPage();
+  const showPartiesBox = Boolean(parties && !textQualifiesParties(content, parties));
+
+  const paragraphs: Paragraph[] = tail.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((paragraph) => {
+    const rawLines = paragraph.split("\n");
+    return {
+      heading: isClauseHeading(rawLines[0].trim()) || isTitleLine(rawLines[0].trim()),
+      lines: rawLines.flatMap((rawLine) => {
+        const { text, emphasis } = lineStyle(rawLine);
+        const face = emphasis ? fonts.serifBold : fonts.serif;
+        return (text.trim() ? wrapText(text, face, BODY_SIZE, CONTENT_WIDTH) : [""]).map((line) => ({ text: line, bold: emphasis }));
+      }),
+    };
+  });
+  const localLines = tail.localLine ? wrapText(tail.localLine, fonts.serif, BODY_SIZE, CONTENT_WIDTH) : [];
+  const signatureNeeds = localLines.length * LINE_HEIGHT + (localLines.length ? 8 : 0) + LINE_HEIGHT + 8 + CELL_HEIGHT + COMPLETION_SPACE;
+
+  const plan = (breakBefore: number | null): Layout => {
+    const pages: Op[][] = [[]];
+    let y = BODY_TOP;
+    const push = (op: Op): void => { pages[pages.length - 1].push(op); };
+    const newPage = (): void => { pages.push([]); y = BODY_TOP; };
+    const fits = (): number => (y < BODY_BOTTOM ? 0 : Math.floor((y - BODY_BOTTOM) / LINE_HEIGHT) + 1);
+
+    for (const line of wrapText(mainTitle, fonts.serifBold, TITLE_SIZE, CONTENT_WIDTH)) {
+      const at = y;
+      push((page) => page.drawText(line, { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize(line, TITLE_SIZE)) / 2, y: at, size: TITLE_SIZE, font: fonts.serifBold, color: INK }));
+      y -= TITLE_SIZE + 5;
+    }
+    y -= 8;
+    if (showPartiesBox && parties) {
+      const top = y + 8;
+      push((page) => { drawPartiesBlock(page, fonts, parties, top); });
+      y = top - partiesBlockHeight(fonts, parties) - LINE_HEIGHT;
+    }
+
+    paragraphs.forEach((paragraph, index) => {
+      if (breakBefore !== null && index === breakBefore && pages[pages.length - 1].length > 0) newPage();
+      let remaining = paragraph.lines.slice();
+      let first = true;
+      while (remaining.length > 0) {
+        // Título de cláusula segue com pelo menos duas linhas; nenhum trecho começa com uma linha isolada.
+        const minFirst = Math.min(paragraph.heading && first ? 3 : 2, remaining.length);
+        first = false;
+        let avail = fits();
+        if (avail < minFirst) { newPage(); avail = fits(); }
+        let take = Math.min(avail, remaining.length);
+        // Viúva: nunca deixar só uma linha do parágrafo na página seguinte.
+        if (take < remaining.length && remaining.length - take === 1 && take - 1 >= minFirst) take -= 1;
+        for (const line of remaining.slice(0, take)) {
+          const at = y;
+          push((page) => page.drawText(line.text, { x: MARGIN_X, y: at, size: BODY_SIZE, font: line.bold ? fonts.serifBold : fonts.serif, color: INK }));
+          y -= LINE_HEIGHT;
+        }
+        remaining = remaining.slice(take);
+        if (remaining.length > 0) newPage();
+      }
+      y -= PARAGRAPH_GAP;
+    });
+
+    if (!withSignatures) return { pages, signature: null, signatureAlone: false };
+    let signatureAlone = false;
+    if (y - signatureNeeds < SIGNATURE_FLOOR) {
+      newPage();
+      signatureAlone = true;
+    } else if (pages[pages.length - 1].length === 0) {
+      signatureAlone = true;
+    }
     for (const line of localLines) {
-      page.drawText(line, { x: MARGIN_X, y, size: BODY_SIZE, font: fonts.serif, color: INK });
+      const at = y;
+      push((page) => page.drawText(line, { x: MARGIN_X, y: at, size: BODY_SIZE, font: fonts.serif, color: INK }));
       y -= LINE_HEIGHT;
     }
-    if (localLines.length) y -= 10;
-    const heading = "ASSINATURAS";
-    page.drawText(heading, { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize(heading, BODY_SIZE)) / 2, y, size: BODY_SIZE, font: fonts.serifBold, color: INK });
-    y -= 14;
+    if (localLines.length) y -= 8;
+    const headingY = y;
+    push((page) => page.drawText("ASSINATURAS", { x: (PAGE.width - fonts.serifBold.widthOfTextAtSize("ASSINATURAS", BODY_SIZE)) / 2, y: headingY, size: BODY_SIZE, font: fonts.serifBold, color: INK }));
+    y -= 8;
     const areaTop = y;
-    drawSignatureCell(page, fonts, cellGeometry(areaTop, 0), contractorLabel, nameFromLines(parties?.contractor), false);
-    drawSignatureCell(page, fonts, cellGeometry(areaTop, 1), contracteeLabel, nameFromLines(parties?.contractee), false);
-    signatureArea = { page: pdf.getPageCount(), top: areaTop, floor: BODY_BOTTOM - 12 };
+    push((page) => {
+      drawSignatureCell(page, fonts, cellAt(areaTop, 0), contractorLabel, nameFromLines(parties?.contractor));
+      drawSignatureCell(page, fonts, cellAt(areaTop, 1), contracteeLabel, nameFromLines(parties?.contractee));
+    });
+    return { pages, signature: { page: pages.length, top: areaTop }, signatureAlone };
+  };
+
+  // 1ª tentativa; se as assinaturas ficariam sozinhas numa página nova, levar junto o(s) último(s) parágrafo(s).
+  let layout = plan(null);
+  for (let k = 1; layout.signatureAlone && k <= 2 && paragraphs.length - k >= 0; k += 1) {
+    const retry = plan(paragraphs.length - k);
+    if (!retry.signatureAlone && retry.pages.length <= layout.pages.length) { layout = retry; break; }
   }
 
-  // Cabeçalho/rodapé desenhados DEPOIS de montar todas as páginas — só assim "Página X de Y" sabe o total real.
-  // Rodapé entregue ao cliente: sem versão de software. A versão EXATA do modelo fica registrada no sistema
-  // (commercial_contract_documents / contract_documents: template_id + template_version).
+  const pages = layout.pages.map(() => pdf.addPage([PAGE.width, PAGE.height]));
+  layout.pages.forEach((ops, index) => ops.forEach((op) => op(pages[index])));
+
+  // Rodapé: tipo e número legível, contratante (da contratação) e código; versão do modelo fica só no sistema.
   const code = identity.verificationSeed ? documentVerificationCode(identity.verificationSeed) : null;
-  const label = safe(identity.label ?? defaultLabel(title, reference));
+  const label = safe(identity.label ?? (reference ? `${title} nº ${reference}` : title));
   const client = safe(identity.clientName ?? nameFromLines(parties?.contractee));
-  const pages = pdf.getPages();
+  const clientLabel = titleCase(contracteeLabel);
   for (const [index, p] of pages.entries()) {
     await drawDocumentHeader(pdf, p);
-    drawDocumentFooter(p, fonts.regular, { label, client, code, pageLabel: `Página ${index + 1} de ${pages.length}` });
+    drawDocumentFooter(p, fonts.regular, { label, client, clientLabel, code, pageLabel: `Página ${index + 1} de ${pages.length}` });
     if (watermark) drawTextWatermark(p, fonts.bold, watermark);
   }
 
-  if (signatureArea) {
+  if (layout.signature) {
     writeAnchor(pdf, {
       v: 1, code, label, client,
       contractor: { label: contractorLabel, name: nameFromLines(parties?.contractor), taxId: taxIdFromLines(parties?.contractor) },
       contractee: { label: contracteeLabel, name: nameFromLines(parties?.contractee), taxId: taxIdFromLines(parties?.contractee) },
-      signature: signatureArea,
+      signature: { page: layout.signature.page, top: layout.signature.top, floor: SIGNATURE_FLOOR },
       pages: pages.length,
     });
   }

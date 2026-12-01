@@ -4,53 +4,56 @@ import { rgb, type PDFDocument, type PDFFont, type PDFImage, type PDFPage } from
 import { IR_HEADER_LOGO_PNG_BASE64, IR_WATERMARK_MARK_PNG_BASE64 } from "./contractBrandAssets.generated";
 
 /**
- * PADRÃO DOCUMENTAL DOS CONTRATOS OFICIAIS (01/12/2026).
+ * PADRÃO DOCUMENTAL DOS CONTRATOS OFICIAIS (01/12/2026; simplificado em 03/12/2026).
  *
- * Referência visual: contratos assinados antigos (A4, cabeçalho limpo, cláusulas numeradas, rodapé
- * "Documento | Cliente / Cód. Verificação / Página X de Y", marca d'água da marca nas páginas do documento
- * assinado, bloco de assinaturas na última página com o carimbo técnico de cada signatário). A identidade é a
- * do Jornal Informativo Regional (marcas oficiais em public/brand). NADA aqui altera o texto jurídico: só a
- * apresentação. Layout de proposta/orçamento/OS (tabelas de itens, totais, condições comerciais) NÃO é usado.
+ * Referência visual: contratos assinados antigos (A4, cabeçalho limpo, cláusulas numeradas, rodapé documental, marca
+ * d'água no documento assinado, assinaturas na última página com carimbo técnico de cada signatário), com a identidade
+ * do Jornal Informativo Regional. NADA aqui altera o texto jurídico: só a apresentação.
  *
- * O bloco de assinaturas é reservado pelo gerador do contrato e descrito numa ÂNCORA gravada nas palavras-chave
- * do próprio PDF; a preparação para assinatura e o carimbo leem essa âncora para posicionar as assinaturas na
- * última página (sem folha extra, preservando a paginação "X de Y"). PDF sem âncora (externo, antigo) segue o
- * fluxo anterior inalterado.
+ * Estados do documento:
+ *  - MINUTA/PRÉVIA: sem código de verificação, sem carimbos, identificação discreta de minuta.
+ *  - EMITIDO para assinatura: número, código de verificação e os espaços dos participantes (sem evidências).
+ *  - ASSINADO: assinaturas, rubricas e carimbos registrados; ao concluir TODAS as assinaturas previstas, marca d'água
+ *    e registro de conclusão. Documento parcialmente assinado nunca recebe a marca nem o registro de conclusão.
+ *
+ * O plano de páginas e dos participantes fica gravado no próprio PDF (palavras-chave): âncora do bloco "Assinaturas"
+ * (na emissão) e vagas previstas (na preparação, ANTES de qualquer aceite). A função de cada participante vem da vaga
+ * definida previamente, nunca da ordem em que as pessoas assinam. PDF sem âncora (externo, antigo) segue o fluxo
+ * anterior inalterado.
  */
 
 export const PAGE = { width: 595, height: 842 } as const;
 export const MARGIN_X = 56;
-/** Primeira linha de texto do corpo (abaixo do cabeçalho com o logotipo). */
-export const BODY_TOP = 738;
+/** Primeira linha de texto do corpo (abaixo do cabeçalho discreto). */
+export const BODY_TOP = 752;
 /** Última linha útil do corpo: abaixo dela ficam a faixa das rubricas e o rodapé. */
-export const BODY_BOTTOM = 112;
-const HEADER_LOGO_WIDTH = 168;
-const HEADER_LINE_Y = 754;
-const FOOTER_LINE_Y = 70;
+export const BODY_BOTTOM = 116;
+const HEADER_LOGO_WIDTH = 118;
+const HEADER_LINE_Y = 772;
+const FOOTER_LINE_Y = 74;
 /** Faixa reservada às rubricas (entre o corpo e o rodapé), em pontos a partir da base da página. */
-export const INITIALS_BAND = { bottom: 76, top: 100 } as const;
+export const INITIALS_BAND = { bottom: 80, top: 104 } as const;
 
-export const INK = rgb(0.1, 0.12, 0.16);
-export const GRAY = rgb(0.38, 0.42, 0.47);
-export const LIGHT = rgb(0.8, 0.83, 0.86);
+export const INK = rgb(0, 0, 0);
+export const GRAY = rgb(0.28, 0.28, 0.28);
+export const LIGHT = rgb(0.75, 0.75, 0.75);
 export const WHITE = rgb(1, 1, 1);
 
-/** Fundamento declarado no próprio contrato (cláusula de assinatura eletrônica dos modelos oficiais). */
-export const LEGAL_BASIS = "MP 2.200-2/2001, art. 10, § 2º";
+/** Referência jurídica do carimbo: a mesma da cláusula de assinatura eletrônica dos modelos oficiais. */
+export const LEGAL_BASIS = "Assinatura eletrônica (MP 2.200-2/2001, art. 10, § 2º); não é certificado ICP-Brasil";
 
 // ------------------------------------------------------------------ código de verificação
 
 /**
- * Código de verificação do DOCUMENTO (estável por documento emitido, impresso no rodapé de todas as páginas e
- * repetido no carimbo de cada assinatura). Derivado do identificador do documento: não é segredo nem dá acesso
- * ao PDF; serve para conferir que páginas e carimbos pertencem ao mesmo documento.
+ * Código de verificação do DOCUMENTO (estável por documento emitido; rodapé de todas as páginas e carimbos). 64 bits
+ * derivados do identificador do documento: não é segredo nem dá acesso ao PDF.
  */
 export function documentVerificationCode(seed: string): string {
   const hex = createHash("sha256").update("jornalir-documento:v1:" + seed).digest("hex").slice(0, 16).toUpperCase();
   return (hex.match(/.{4}/g) as string[]).join("-");
 }
 
-// ------------------------------------------------------------------ âncora do bloco de assinaturas
+// ------------------------------------------------------------------ palavras-chave (âncora, plano, assinaturas)
 
 export interface PartySummary {
   /** Rótulo do papel (CONTRATADA/CONTRATANTE; locação: LOCADORA/LOCATÁRIO). */
@@ -72,38 +75,83 @@ export interface DocumentAnchor {
   pages: number;
 }
 
+/** Vaga prevista na preparação: quem assina e onde (célula). */
+export interface PlannedSlot {
+  key: string;
+  role: "contratada" | "contratante" | "testemunha";
+  label: string;
+}
+
+export interface SignaturePlan {
+  slots: PlannedSlot[];
+  /** Onde fica o registro de conclusão (página 1-based, y em pt). */
+  completion: { page: number; y: number };
+}
+
 const ANCHOR_PREFIX = "jornalir-doc-v1:";
+const PLAN_PREFIX = "jornalir-plano-v1:";
+const SIGNED_PREFIX = "jornalir-assinou:";
 const WATERMARK_FLAG = "jornalir-marca-dagua-v1";
+const COMPLETED_FLAG = "jornalir-concluido-v1";
 
 function keywordTokens(pdf: PDFDocument): string[] {
   return (pdf.getKeywords() ?? "").split(/\s+/).filter(Boolean);
 }
 
+function setTokens(pdf: PDFDocument, tokens: string[]): void {
+  pdf.setKeywords([...new Set(tokens)]);
+}
+
+const encode = (value: unknown): string => Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
+function decode<T>(token: string | undefined, prefix: string): T | null {
+  if (!token) return null;
+  try { return JSON.parse(Buffer.from(token.slice(prefix.length), "base64url").toString("utf8")) as T; } catch { return null; }
+}
+
 export function writeAnchor(pdf: PDFDocument, anchor: DocumentAnchor): void {
-  const payload = Buffer.from(JSON.stringify(anchor), "utf8").toString("base64url");
-  pdf.setKeywords([ANCHOR_PREFIX + payload]);
+  setTokens(pdf, [...keywordTokens(pdf).filter((t) => !t.startsWith(ANCHOR_PREFIX)), ANCHOR_PREFIX + encode(anchor)]);
 }
 
 export function readAnchor(pdf: PDFDocument): DocumentAnchor | null {
-  const token = keywordTokens(pdf).find((value) => value.startsWith(ANCHOR_PREFIX));
-  if (!token) return null;
-  try {
-    const parsed = JSON.parse(Buffer.from(token.slice(ANCHOR_PREFIX.length), "base64url").toString("utf8")) as DocumentAnchor;
-    const sig = parsed?.signature;
-    if (parsed?.v !== 1 || !sig || !Number.isInteger(sig.page) || sig.page < 1 || sig.page > pdf.getPageCount()) return null;
-    if (!Number.isFinite(sig.top) || !Number.isFinite(sig.floor) || sig.top > PAGE.height || sig.floor < 0) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+  const parsed = decode<DocumentAnchor>(keywordTokens(pdf).find((value) => value.startsWith(ANCHOR_PREFIX)), ANCHOR_PREFIX);
+  const sig = parsed?.signature;
+  if (!parsed || parsed.v !== 1 || !sig || !Number.isInteger(sig.page) || sig.page < 1 || sig.page > pdf.getPageCount()) return null;
+  if (!Number.isFinite(sig.top) || !Number.isFinite(sig.floor) || sig.top > PAGE.height || sig.floor < 0) return null;
+  return parsed;
+}
+
+export function writePlan(pdf: PDFDocument, plan: SignaturePlan): void {
+  setTokens(pdf, [...keywordTokens(pdf).filter((t) => !t.startsWith(PLAN_PREFIX)), PLAN_PREFIX + encode(plan)]);
+}
+
+export function readPlan(pdf: PDFDocument): SignaturePlan | null {
+  const plan = decode<SignaturePlan>(keywordTokens(pdf).find((value) => value.startsWith(PLAN_PREFIX)), PLAN_PREFIX);
+  return plan && Array.isArray(plan.slots) ? plan : null;
+}
+
+export function stampedSlots(pdf: PDFDocument): string[] {
+  return keywordTokens(pdf).filter((t) => t.startsWith(SIGNED_PREFIX)).map((t) => t.slice(SIGNED_PREFIX.length));
+}
+
+export function markStamped(pdf: PDFDocument, slotKey: string): void {
+  setTokens(pdf, [...keywordTokens(pdf), SIGNED_PREFIX + slotKey]);
+}
+
+export function isCompleted(pdf: PDFDocument): boolean {
+  return keywordTokens(pdf).includes(COMPLETED_FLAG);
 }
 
 // ------------------------------------------------------------------ geometria das células de assinatura
 
-/** Altura de uma linha de células (assinatura + linha + rótulo + nome + carimbo técnico). */
-export const CELL_HEIGHT = 178;
-const CELL_GAP = 20;
+/** Altura de uma linha de células (assinatura + traço + papel + nome + carimbo técnico em 8 pt). */
+export const CELL_HEIGHT = 214;
+/** Espaço sob as células para o registro de conclusão. */
+export const COMPLETION_SPACE = 22;
+/** Limite inferior na página das assinaturas: ela não recebe rubricas, então a faixa delas pode ser usada. */
+export const SIGNATURE_FLOOR = INITIALS_BAND.bottom;
+const CELL_GAP = 22;
 const COLUMN_WIDTH = (PAGE.width - MARGIN_X * 2 - CELL_GAP) / 2;
+const QR_SIZE = 48;
 
 export interface CellGeometry {
   x: number;
@@ -111,29 +159,41 @@ export interface CellGeometry {
   /** Topo da célula (pt a partir da base). */
   top: number;
   image: { x: number; y: number; width: number; height: number };
+  /** Lugar do QR de verificação (à direita da assinatura), quando houver. */
+  qr: { x: number; y: number; size: number };
   lineY: number;
   labelY: number;
   nameY: number;
   evidence: { x: number; y: number; width: number; height: number };
 }
 
-export function cellGeometry(areaTop: number, index: number): CellGeometry {
-  const column = index % 2;
-  const row = Math.floor(index / 2);
+export function cellAt(top: number, column: 0 | 1): CellGeometry {
   const x = MARGIN_X + column * (COLUMN_WIDTH + CELL_GAP);
-  const top = areaTop - row * CELL_HEIGHT;
   return {
     x, width: COLUMN_WIDTH, top,
-    image: { x: x + 12, y: top - 54, width: COLUMN_WIDTH - 24, height: 50 },
+    image: { x: x + 8, y: top - 52, width: COLUMN_WIDTH - 16 - QR_SIZE - 10, height: 48 },
+    qr: { x: x + COLUMN_WIDTH - QR_SIZE - 4, y: top - 49, size: QR_SIZE },
     lineY: top - 58,
     labelY: top - 72,
     nameY: top - 86,
-    evidence: { x, y: top - CELL_HEIGHT + 4, width: COLUMN_WIDTH, height: 72 },
+    evidence: { x, y: top - CELL_HEIGHT + 2, width: COLUMN_WIDTH, height: 108 },
   };
 }
 
-export function rowsFor(cells: number): number {
-  return Math.ceil(Math.max(cells, 1) / 2);
+/**
+ * Disposição das vagas: CONTRATADA (e seus representantes) na coluna da esquerda, CONTRATANTE na da direita;
+ * participantes excepcionais (testemunhas) nas linhas seguintes, dois por linha.
+ */
+export function arrangeSlots(slots: PlannedSlot[]): Array<{ slot: PlannedSlot; row: number; column: 0 | 1 }> {
+  const left = slots.filter((s) => s.role === "contratada");
+  const right = slots.filter((s) => s.role === "contratante");
+  const others = slots.filter((s) => s.role !== "contratada" && s.role !== "contratante");
+  const placed: Array<{ slot: PlannedSlot; row: number; column: 0 | 1 }> = [];
+  left.forEach((slot, row) => placed.push({ slot, row, column: 0 }));
+  right.forEach((slot, row) => placed.push({ slot, row, column: 1 }));
+  const base = Math.max(left.length, right.length);
+  others.forEach((slot, index) => placed.push({ slot, row: base + Math.floor(index / 2), column: (index % 2) as 0 | 1 }));
+  return placed;
 }
 
 // ------------------------------------------------------------------ texto
@@ -149,7 +209,17 @@ export function wrapText(text: string, font: PDFFont, size: number, maxWidth: nu
     else { lines.push(current); current = words[i]; }
   }
   lines.push(current);
-  return lines;
+  // Palavra única mais longa que a largura (ex.: identificador): quebra por caracteres, nunca ultrapassa o bloco.
+  return lines.flatMap((line) => {
+    if (font.widthOfTextAtSize(line, size) <= maxWidth) return [line];
+    const parts: string[] = [];
+    let chunk = "";
+    for (const ch of line) {
+      if (font.widthOfTextAtSize(chunk + ch, size) > maxWidth && chunk) { parts.push(chunk); chunk = ch; } else chunk += ch;
+    }
+    if (chunk) parts.push(chunk);
+    return parts;
+  });
 }
 
 export function fitText(font: PDFFont, text: string, size: number, maxWidth: number): string {
@@ -176,56 +246,60 @@ async function brandImage(pdf: PDFDocument, kind: "header" | "mark"): Promise<PD
   return cached[kind] as PDFImage;
 }
 
-/** Cabeçalho limpo: logotipo oficial à esquerda e um traço fino. Sem tabelas, sem dados comerciais. */
+/** Cabeçalho discreto: logotipo oficial à esquerda e um traço fino. Sem tabelas, sem dados comerciais. */
 export async function drawDocumentHeader(pdf: PDFDocument, page: PDFPage): Promise<void> {
   const logo = await brandImage(pdf, "header");
   const height = HEADER_LOGO_WIDTH * (logo.height / logo.width);
-  page.drawImage(logo, { x: MARGIN_X - 6, y: PAGE.height - 20 - height, width: HEADER_LOGO_WIDTH, height });
+  page.drawImage(logo, { x: MARGIN_X - 5, y: PAGE.height - 22 - height, width: HEADER_LOGO_WIDTH, height });
   page.drawLine({ start: { x: MARGIN_X, y: HEADER_LINE_Y }, end: { x: PAGE.width - MARGIN_X, y: HEADER_LINE_Y }, thickness: 0.5, color: LIGHT });
 }
 
 export interface FooterInfo {
+  /** Tipo e número legível do documento. */
   label: string;
+  /** Nome da parte contratante (da contratação, nunca de quem assinou). */
   client: string;
+  /** Rótulo da parte (Contratante / Locatário). */
+  clientLabel?: string;
   code: string | null;
   /** Texto à direita (padrão "Página X de Y"). */
   pageLabel: string;
 }
 
-/** Rodapé documental: "Documento | Cliente", código de verificação e paginação. */
+/** Rodapé documental: tipo e número, contratante e código à esquerda; paginação à direita. */
 export function drawDocumentFooter(page: PDFPage, font: PDFFont, info: FooterInfo): void {
   const size = 8;
   page.drawLine({ start: { x: MARGIN_X, y: FOOTER_LINE_Y }, end: { x: PAGE.width - MARGIN_X, y: FOOTER_LINE_Y }, thickness: 0.5, color: LIGHT });
   const rightWidth = font.widthOfTextAtSize(info.pageLabel, size);
   const leftMax = PAGE.width - MARGIN_X * 2 - rightWidth - 16;
-  const first = info.client ? `${info.label} | Cliente: ${info.client}` : info.label;
-  page.drawText(fitText(font, first, size, leftMax), { x: MARGIN_X, y: 58, size, font, color: GRAY });
+  page.drawText(fitText(font, info.label, size, leftMax), { x: MARGIN_X, y: 63, size, font, color: GRAY });
+  if (info.client) page.drawText(fitText(font, `${info.clientLabel ?? "Contratante"}: ${info.client}`, size, leftMax), { x: MARGIN_X, y: 53, size, font, color: GRAY });
   page.drawText(
     info.code ? `Cód. Verificação: ${info.code}` : "Sem código de verificação: documento ainda não emitido",
-    { x: MARGIN_X, y: 48, size, font, color: GRAY },
+    { x: MARGIN_X, y: info.client ? 43 : 53, size, font, color: GRAY },
   );
-  page.drawText(info.pageLabel, { x: PAGE.width - MARGIN_X - rightWidth, y: 58, size, font, color: GRAY });
+  page.drawText(info.pageLabel, { x: PAGE.width - MARGIN_X - rightWidth, y: 63, size, font, color: GRAY });
 }
 
-/** Marca d'água com o símbolo do jornal, discreta, numa página. */
+/** Marca d'água do jornal: símbolo grande, centralizado, cinza claro (legível também em preto e branco). */
 export async function drawBrandWatermark(pdf: PDFDocument, page: PDFPage): Promise<void> {
   const mark = await brandImage(pdf, "mark");
   const { width, height } = page.getSize();
-  const w = width * 0.66;
+  const w = width * 0.7;
   const h = w * (mark.height / mark.width);
-  page.drawImage(mark, { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h, opacity: 0.075 });
+  page.drawImage(mark, { x: (width - w) / 2, y: (height - h) / 2, width: w, height: h, opacity: 0.1 });
 }
 
-/** Aplica a marca d'água em TODAS as páginas uma única vez (documento assinado/carimbado). */
+/** Aplica a marca d'água em TODAS as páginas uma única vez (somente na conclusão do documento assinado). */
 export async function applyBrandWatermarkOnce(pdf: PDFDocument): Promise<boolean> {
   const tokens = keywordTokens(pdf);
   if (tokens.includes(WATERMARK_FLAG)) return false;
   for (const page of pdf.getPages()) await drawBrandWatermark(pdf, page);
-  pdf.setKeywords([...tokens, WATERMARK_FLAG]);
+  setTokens(pdf, [...keywordTokens(pdf), WATERMARK_FLAG]);
   return true;
 }
 
-// ------------------------------------------------------------------ células e carimbo técnico
+// ------------------------------------------------------------------ células, carimbo técnico, rubricas
 
 export interface DocFonts {
   regular: PDFFont;
@@ -234,32 +308,30 @@ export interface DocFonts {
   serifBold: PDFFont;
 }
 
-/**
- * Célula de assinatura: espaço da rubrica/assinatura, traço, papel (CONTRATADA/CONTRATANTE) e nome da parte.
- * Rótulo e nome em 12 pt (mesma fonte mínima do corpo). `pending` escreve um aviso discreto no espaço da assinatura.
- */
-export function drawSignatureCell(page: PDFPage, fonts: DocFonts, cell: CellGeometry, label: string, name: string, pending: boolean): void {
+/** Célula: espaço da assinatura, traço, papel (CONTRATADA/CONTRATANTE) e nome da parte, em 12 pt. */
+export function drawSignatureCell(page: PDFPage, fonts: DocFonts, cell: CellGeometry, label: string, name: string): void {
   const center = cell.x + cell.width / 2;
-  if (pending) drawCentered(page, "Aguardando assinatura eletrônica", fonts.regular, 7.5, center, cell.image.y + cell.image.height / 2 - 3, LIGHT);
-  page.drawLine({ start: { x: cell.x + 8, y: cell.lineY }, end: { x: cell.x + cell.width - 8, y: cell.lineY }, thickness: 0.7, color: INK });
+  page.drawLine({ start: { x: cell.x + 6, y: cell.lineY }, end: { x: cell.x + cell.width - 6, y: cell.lineY }, thickness: 0.7, color: INK });
   drawCentered(page, fitText(fonts.serifBold, label, 12, cell.width - 8), fonts.serifBold, 12, center, cell.labelY);
   if (name) {
-    const lines = wrapText(name, fonts.serif, 12, cell.width - 8).slice(0, 2);
-    lines.forEach((line, index) => drawCentered(page, fitText(fonts.serif, line, 12, cell.width - 8), fonts.serif, 12, center, cell.nameY - index * 13));
+    wrapText(name, fonts.serif, 12, cell.width - 8).slice(0, 2)
+      .forEach((line, index) => drawCentered(page, line, fonts.serif, 12, center, cell.nameY - index * 13));
   }
 }
 
 export interface EvidenceInput {
   signerName: string;
-  signerTitle?: string;
+  /** Função ou condição em que assina (ex.: "Diretor — representante legal", "Testemunha"). */
+  condition?: string | null;
+  /** Pessoa jurídica (ou física) representada, com o documento DELA (ex.: "Padaria Ltda — CNPJ 12..."). */
+  represents?: string | null;
+  /** CPF do próprio signatário, somente quando efetivamente conhecido. */
+  cpf?: string | null;
   email?: string | null;
-  taxId?: string | null;
   authId?: string | null;
   ip?: string | null;
   signedAtIso: string;
   code?: string | null;
-  /** QR público de verificação (PNG), opcional. */
-  qrPng?: Uint8Array | null;
 }
 
 export function formatBrasilia(iso: string): string {
@@ -268,42 +340,66 @@ export function formatBrasilia(iso: string): string {
 
 export function evidenceLines(input: EvidenceInput): string[] {
   const lines = [`Assinado por: ${input.signerName}`];
-  if (input.signerTitle) lines.push(`Na qualidade de: ${input.signerTitle}`);
-  if (input.email) lines.push(`Email: ${input.email}`);
-  if (input.taxId) lines.push(`CPF/CNPJ: ${input.taxId}`);
+  if (input.condition) lines.push(`Condição: ${input.condition}`);
+  if (input.represents) lines.push(`Representa: ${input.represents}`);
+  if (input.cpf) lines.push(`CPF do signatário: ${input.cpf}`);
+  if (input.email) lines.push(`E-mail: ${input.email}`);
   if (input.authId) lines.push(`ID de autenticação: ${input.authId}`);
   if (input.ip) lines.push(`IP: ${input.ip}`);
   lines.push(`Data e hora: ${formatBrasilia(input.signedAtIso)} (Brasília)`);
   if (input.code) lines.push(`Cód. Verificação: ${input.code}`);
-  lines.push(`Validade jurídica: ${LEGAL_BASIS}`);
+  lines.push(LEGAL_BASIS);
   return lines;
 }
 
-/** Carimbo técnico no estilo dos contratos antigos: texto pequeno, centralizado, logo abaixo da assinatura. */
-export async function drawEvidenceBlock(
-  pdf: PDFDocument, page: PDFPage, fonts: DocFonts, rect: { x: number; y: number; width: number; height: number },
-  lines: string[], qrPng?: Uint8Array | null,
-): Promise<void> {
-  page.drawRectangle({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, color: WHITE, opacity: 0.85 });
-  const qrSize = qrPng ? Math.min(54, rect.height - 6) : 0;
-  const textWidth = rect.width - (qrSize ? qrSize + 6 : 0);
-  const center = rect.x + textWidth / 2;
-  const size = 6.6;
-  const step = Math.min(7.8, (rect.height - 2) / Math.max(lines.length, 1));
-  let y = rect.y + rect.height - size - 1;
-  lines.forEach((line, index) => {
-    const font = index === 0 ? fonts.bold : fonts.regular;
-    // Reduz a fonte da linha (até 5,2 pt) antes de abreviar: identificadores longos ficam inteiros.
-    let lineSize = size;
-    while (lineSize > 5.2 && font.widthOfTextAtSize(line, lineSize) > textWidth - 2) lineSize -= 0.2;
-    drawCentered(page, fitText(font, line, lineSize, textWidth - 2), font, lineSize, center, y, index === 0 ? INK : GRAY);
-    y -= step;
-  });
-  if (qrPng) {
-    const qr = await pdf.embedPng(qrPng);
-    page.drawImage(qr, { x: rect.x + rect.width - qrSize, y: rect.y + (rect.height - qrSize) / 2 + 4, width: qrSize, height: qrSize });
-    drawCentered(page, "verificar", fonts.regular, 5.5, rect.x + rect.width - qrSize / 2, rect.y + (rect.height - qrSize) / 2 - 2, GRAY);
+/** Carimbo técnico legível (8 pt, quebra de linha), sempre dentro do bloco do próprio signatário. */
+export function drawEvidenceBlock(page: PDFPage, fonts: DocFonts, rect: { x: number; y: number; width: number; height: number }, lines: string[]): void {
+  page.drawRectangle({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, color: WHITE, opacity: 0.8 });
+  const padding = 4;
+  const maxWidth = rect.width - padding * 2;
+  let size = 8;
+  let wrapped: Array<{ text: string; bold: boolean }> = [];
+  for (; size >= 7; size -= 0.25) {
+    wrapped = lines.flatMap((line, index) => wrapText(line, index === 0 ? fonts.bold : fonts.regular, size, maxWidth).map((text) => ({ text, bold: index === 0 })));
+    if (wrapped.length * (size + 1.4) <= rect.height - 2) break;
   }
+  const step = size + 1.4;
+  let y = rect.y + rect.height - size - 1;
+  for (const line of wrapped) {
+    if (y < rect.y) break; // nunca invade o bloco vizinho
+    page.drawText(line.text, { x: rect.x + padding, y, size, font: line.bold ? fonts.bold : fonts.regular, color: line.bold ? INK : GRAY });
+    y -= step;
+  }
+}
+
+export async function drawVerificationQr(pdf: PDFDocument, page: PDFPage, fonts: DocFonts, spot: { x: number; y: number; size: number }, qrPng: Uint8Array): Promise<void> {
+  const qr = await pdf.embedPng(qrPng);
+  page.drawImage(qr, { x: spot.x, y: spot.y, width: spot.size, height: spot.size });
+  drawCentered(page, "verificação", fonts.regular, 5.5, spot.x + spot.size / 2, spot.y - 6, GRAY);
+}
+
+/**
+ * Rubrica: iniciais do signatário e o papel. NÃO reproduz a assinatura desenhada: indica as páginas abrangidas pelo
+ * aceite eletrônico (o signatário confere o documento inteiro antes de aceitar; não rubrica página a página).
+ */
+export function drawInitialsMark(page: PDFPage, fonts: DocFonts, rect: { x: number; y: number; width: number; height: number }, initials: string, role: string): void {
+  page.drawRectangle({ x: rect.x, y: rect.y, width: rect.width, height: rect.height, borderColor: LIGHT, borderWidth: 0.4 });
+  const size = Math.min(9, rect.height * 0.42);
+  drawCentered(page, initials, fonts.bold, size, rect.x + rect.width / 2, rect.y + rect.height - size - 2.5, INK);
+  drawCentered(page, fitText(fonts.regular, role, 5.2, rect.width - 2), fonts.regular, 5.2, rect.x + rect.width / 2, rect.y + 2.5, GRAY);
+}
+
+/** Conclusão: marca d'água em todas as páginas e registro discreto sob as assinaturas. Uma única vez. */
+export async function completeDocument(pdf: PDFDocument, fonts: DocFonts, plan: SignaturePlan, completedAtIso: string): Promise<void> {
+  if (isCompleted(pdf)) return;
+  await applyBrandWatermarkOnce(pdf);
+  const page = pdf.getPage(plan.completion.page - 1);
+  const lines = wrapText(
+    `Documento assinado eletronicamente por todos os signatários previstos; concluído em ${formatBrasilia(completedAtIso)} (Brasília). As rubricas indicam as páginas abrangidas pelo aceite eletrônico de cada signatário.`,
+    fonts.regular, 7.5, PAGE.width - MARGIN_X * 2,
+  );
+  lines.forEach((line, index) => page.drawText(line, { x: MARGIN_X, y: plan.completion.y - index * 9, size: 7.5, font: fonts.regular, color: GRAY }));
+  setTokens(pdf, [...keywordTokens(pdf), COMPLETED_FLAG]);
 }
 
 // ------------------------------------------------------------------ dados das partes a partir do cabeçalho
@@ -312,7 +408,12 @@ export async function drawEvidenceBlock(
 export function taxIdFromLines(lines: string[] | undefined): string {
   for (const line of lines ?? []) {
     const match = /^(?:CPF\/CNPJ|CNPJ|CPF)[:\s]+(.+)$/i.exec(line.trim());
-    if (match && !/PENDENTE/i.test(match[1])) return match[1].trim();
+    if (match && !/PENDENTE/i.test(match[1])) {
+      const digits = match[1].replace(/\D/g, "");
+      if (digits.length === 14) return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+      if (digits.length === 11) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+      return match[1].trim();
+    }
   }
   return "";
 }
@@ -321,3 +422,7 @@ export function nameFromLines(lines: string[] | undefined): string {
   const first = (lines ?? [])[0]?.trim() ?? "";
   return /PENDENTE/i.test(first) ? "" : first;
 }
+
+export const isCompanyTaxId = (taxId: string): boolean => taxId.replace(/\D/g, "").length === 14;
+export const normalizePersonName = (value: string): string =>
+  value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();

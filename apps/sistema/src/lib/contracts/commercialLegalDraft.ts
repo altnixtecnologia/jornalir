@@ -17,6 +17,11 @@ export function renderCommercialLegalDraft(input: {
   /** Cláusulas numeradas 2.x (Etapa 2). Opcional: só os modelos que usam {{servicos.clausulas}} são afetados. */
   numberedClauses?: string;
   final?: boolean;
+  /**
+   * Anexo Operacional (03/12/2026, ver commercialDocumentSections): null = documento sem anexo; texto = anexo
+   * detalhado; ausente = anexo anterior (dados da prévia), para as versões de modelo anteriores.
+   */
+  annex?: string | null;
 }): { text: string; missing: string[] } {
   const predefined: Record<string,string> = {
     "cliente.nome": input.clientName.trim(),
@@ -63,8 +68,9 @@ export function renderCommercialLegalDraft(input: {
       "DOCUMENTO NÃO EMITIDO; NÃO CONSTITUI CONTRATO CELEBRADO.",
     ]),
     rendered,
-    "ANEXO OPERACIONAL — DADOS DA VENDA E DOS SERVIÇOS",
-    input.document.text,
+    ...(input.annex === null ? [] : input.annex !== undefined
+      ? ["ANEXO OPERACIONAL — CONDIÇÕES DE CADA SERVIÇO", input.annex]
+      : ["ANEXO OPERACIONAL — DADOS DA VENDA E DOS SERVIÇOS", input.document.text]),
   ].join("\n\n");
   return { text, missing: [...missing] };
 }

@@ -69,12 +69,13 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 11. ASSINATURA ELETRÔNICA
-11.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+11.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 11.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 11.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+11.4 Os registros da cláusula 11.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 12. DISPOSIÇÕES GERAIS
-12.1 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+12.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
 12.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
 12.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
 12.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
@@ -142,15 +143,15 @@ values (
 CONTRATANTE: {{cliente.qualificacao}}
 CONTRATADA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {{contratada.endereco}}, neste ato representada por {{contratada.representante}}.
 
-As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes e pelo Anexo Operacional.
+As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes.
 
 1. OBJETO
-Veiculação de publicidade em edição(ões) impressa(s) do Jornal Informativo Regional, conforme os serviços discriminados na cláusula 2 e no Anexo Operacional, que integram este contrato.
+Veiculação de publicidade em edição(ões) impressa(s) do Jornal Informativo Regional, conforme o serviço discriminado na cláusula 2.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela CONTRATADA e enviados pelos canais de comunicação previstos neste contrato.
@@ -197,18 +198,16 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 12. ASSINATURA ELETRÔNICA
-12.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+12.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 12.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 12.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+12.4 Os registros da cláusula 12.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 13. DISPOSIÇÕES GERAIS
-13.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
-13.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao CONTRATANTE, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
-13.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-13.4 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-13.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-13.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-13.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+13.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+13.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+13.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+13.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 14. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do CONTRATANTE consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.
@@ -288,15 +287,15 @@ values (
 CONTRATANTE: {{cliente.qualificacao}}
 CONTRATADA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {{contratada.endereco}}, neste ato representada por {{contratada.representante}}.
 
-As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes e pelo Anexo Operacional.
+As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes.
 
 1. OBJETO
-Veiculação de publicidade digital no site do Jornal Informativo Regional, conforme os serviços discriminados na cláusula 2 e no Anexo Operacional, que integram este contrato.
+Veiculação de publicidade digital no site do Jornal Informativo Regional, conforme o serviço discriminado na cláusula 2.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela CONTRATADA e enviados pelos canais de comunicação previstos neste contrato.
@@ -348,18 +347,16 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 13. ASSINATURA ELETRÔNICA
-13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 13.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 13.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+13.4 Os registros da cláusula 13.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 14. DISPOSIÇÕES GERAIS
-14.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
-14.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao CONTRATANTE, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
-14.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-14.4 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-14.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-14.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-14.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+14.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+14.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+14.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+14.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 15. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do CONTRATANTE consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.
@@ -444,15 +441,15 @@ values (
 CONTRATANTE: {{cliente.qualificacao}}
 CONTRATADA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {{contratada.endereco}}, neste ato representada por {{contratada.representante}}.
 
-As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes e pelo Anexo Operacional.
+As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes.
 
 1. OBJETO
-Exibição de conteúdo publicitário em painel(is) LED, nos locais e períodos discriminados na cláusula 2 e no Anexo Operacional, que integram este contrato.
+Exibição de conteúdo publicitário em painel(is) LED, no local e no período discriminados na cláusula 2.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela CONTRATADA e enviados pelos canais de comunicação previstos neste contrato.
@@ -507,18 +504,16 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 13. ASSINATURA ELETRÔNICA
-13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 13.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 13.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+13.4 Os registros da cláusula 13.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 14. DISPOSIÇÕES GERAIS
-14.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
-14.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao CONTRATANTE, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
-14.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-14.4 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-14.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-14.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-14.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+14.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+14.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+14.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+14.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 15. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do CONTRATANTE consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.
@@ -606,12 +601,12 @@ CONTRATADA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {
 As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes e pelo Anexo Operacional.
 
 1. OBJETO
-Contratação combinada dos serviços discriminados na cláusula 2 e no Anexo Operacional, reunidos em um único instrumento, sem prejuízo das condições individuais de cada serviço.
+Contratação combinada dos serviços discriminados na cláusula 2 e detalhados no Anexo Operacional, que integra este contrato, reunidos em um único instrumento, sem prejuízo das condições individuais de cada serviço.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela CONTRATADA e enviados pelos canais de comunicação previstos neste contrato.
@@ -663,18 +658,18 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 13. ASSINATURA ELETRÔNICA
-13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+13.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 13.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 13.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+13.4 Os registros da cláusula 13.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 14. DISPOSIÇÕES GERAIS
 14.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
 14.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao CONTRATANTE, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
 14.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-14.4 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-14.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-14.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-14.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+14.4 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+14.5 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+14.6 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 15. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do CONTRATANTE consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.
@@ -764,15 +759,15 @@ values (
 CONTRATANTE: {{cliente.qualificacao}}
 CONTRATADA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {{contratada.endereco}}, neste ato representada por {{contratada.representante}}.
 
-As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes e pelo Anexo Operacional.
+As partes acima qualificadas celebram o presente contrato, referente à venda {{venda.referencia}}, com vigência {{venda.vigencia}}, que se regerá pelas cláusulas seguintes.
 
 1. OBJETO
-Prestação dos serviços discriminados na cláusula 2 e no Anexo Operacional, que integram este contrato. Descrição da contratação: {{venda.descricao}}.
+Prestação do serviço discriminado na cláusula 2. Descrição da contratação: {{venda.descricao}}.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada serviço consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela CONTRATADA e enviados pelos canais de comunicação previstos neste contrato.
@@ -826,18 +821,16 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 14. ASSINATURA ELETRÔNICA
-14.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+14.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da CONTRATADA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 14.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 14.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+14.4 Os registros da cláusula 14.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 15. DISPOSIÇÕES GERAIS
-15.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
-15.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao CONTRATANTE, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
-15.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-15.4 Cada serviço tem vigência, valor e encerramento próprios e independentes dos demais.
-15.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-15.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-15.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+15.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+15.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+15.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+15.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 16. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do CONTRATANTE consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.
@@ -927,15 +920,15 @@ values (
 LOCATÁRIO: {{cliente.qualificacao}}
 LOCADORA: {{contratada.razao_social}}, CNPJ {{contratada.cnpj}}, com sede em {{contratada.endereco}}, neste ato representada por {{contratada.representante}}.
 
-As partes acima qualificadas celebram o presente contrato de locação de bens móveis, referente à venda {{venda.referencia}}, com período {{venda.vigencia}}, regido pelos arts. 565 a 578 do Código Civil, pelas cláusulas seguintes e pelo Anexo Operacional.
+As partes acima qualificadas celebram o presente contrato de locação de bens móveis, referente à venda {{venda.referencia}}, com período {{venda.vigencia}}, regido pelos arts. 565 a 578 do Código Civil e pelas cláusulas seguintes.
 
 1. OBJETO
-Locação, pela LOCADORA ao LOCATÁRIO, dos equipamentos discriminados na cláusula 2 e no Anexo Operacional, para uso na finalidade ali indicada.
+Locação, pela LOCADORA ao LOCATÁRIO, dos equipamentos discriminados na cláusula 2, para uso na finalidade ali indicada.
 
 {{servicos.clausulas}}
 
 3. PREÇO, PAGAMENTO E TRIBUTOS
-3.1 Valor total: {{venda.valor}}. O valor de cada item locado consta na cláusula 2 e no Anexo Operacional.
+3.1 Valor total: {{venda.valor}}.
 3.2 {{pagamento.condicao}}
 3.3 Vencimentos: {{pagamento.vencimentos}}
 3.4 Os instrumentos de cobrança de cada vencimento serão emitidos pela LOCADORA e enviados pelos canais de comunicação previstos neste contrato.
@@ -993,18 +986,16 @@ As partes tratarão os dados pessoais a que tiverem acesso em razão deste contr
 As comunicações relativas a este contrato serão feitas por escrito, preferencialmente pelo e-mail e pelo número de WhatsApp informados no cadastro de cada parte, e serão consideradas recebidas quando houver confirmação de entrega ou de leitura, resposta ou outro meio idôneo de comprovação. Cada parte deve manter seus contatos atualizados e comunicar qualquer alteração. Comunicações para as quais a lei exija forma específica observarão essa forma.
 
 16. ASSINATURA ELETRÔNICA
-16.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da LOCADORA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail informado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
+16.1 Este contrato é firmado por assinatura eletrônica na plataforma de assinatura própria da LOCADORA, integrada ao seu sistema de gestão, que registra, para cada signatário: nome, e-mail confirmado, data e hora do aceite (horário de Brasília), registro de consentimento, identificador individual da solicitação, endereço IP de origem registrado pelo servidor e representação gráfica da assinatura, além do código de integridade SHA-256 do documento original, que é preservado sem alterações, e disponibiliza página de verificação.
 16.2 As partes reconhecem esse meio como apto a comprovar a autoria e a integridade deste documento, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001. A assinatura utilizada não é certificado digital ICP-Brasil.
 16.3 A eventual eficácia deste instrumento como título executivo dependerá do atendimento aos requisitos legais aplicáveis, inclusive os do art. 784 do Código de Processo Civil, e não é presumida por este contrato.
+16.4 Os registros da cláusula 16.1 são tratados exclusivamente como evidência da assinatura e da integridade deste documento, constam do documento assinado entregue às partes e são conservados pelo prazo necessário ao exercício regular de direitos e ao cumprimento de obrigações legais (Lei nº 13.709/2018). A página pública de verificação não exibe nome, CPF, e-mail, endereço IP nem a representação gráfica da assinatura.
 
 17. DISPOSIÇÕES GERAIS
-17.1 O Anexo Operacional, com os dados da venda {{venda.referencia}}, integra este contrato.
-17.2 Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável ao LOCATÁRIO, observadas a interpretação mais favorável ao consumidor (art. 47 da Lei nº 8.078/1990) e ao aderente (art. 423 do Código Civil).
-17.3 Este instrumento e seu Anexo reúnem todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
-17.4 Cada item locado tem período, valor e encerramento próprios e independentes dos demais.
-17.5 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
-17.6 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
-17.7 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
+17.1 Este instrumento reúne todas as condições ajustadas. Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos neste contrato.
+17.2 Alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.
+17.3 A invalidade ou a ineficácia de qualquer cláusula não afeta as demais, que permanecem válidas (art. 184 do Código Civil).
+17.4 A tolerância de uma parte quanto ao descumprimento de qualquer obrigação não implica novação, renúncia ou alteração deste contrato.
 
 18. FORO
 Fica eleito o foro de {{comarca_foro}} para dirimir controvérsias decorrentes deste contrato, ressalvados o direito do LOCATÁRIO consumidor de propor ação no foro de seu domicílio (art. 101, I, da Lei nº 8.078/1990) e as demais regras legais de competência.

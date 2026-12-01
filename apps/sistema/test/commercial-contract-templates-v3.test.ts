@@ -118,8 +118,12 @@ test("cláusulas gerais em todos os modelos: arrependimento CDC, comunicações,
     assert.match(c, /Propostas, orçamentos e entendimentos anteriores não o integram, salvo se expressamente transcritos/, t.category);
     assert.doesNotMatch(c, /danos diretos comprovadamente/, t.category + ": limitação indiscriminada de responsabilidade");
   }
-  for (const t of v3.filter((x) => x.category !== "assinaturas")) {
-    assert.match(t.content, /Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável/, t.category);
+  // 03/12/2026: o Anexo Operacional existe só na contratação combinada; nos demais, nenhuma referência a ele.
+  assert.match(byCat("commercial_combined").content, /Havendo divergência entre o corpo deste contrato e o Anexo Operacional, prevalece este contrato, salvo quando o Anexo for mais favorável/);
+  assert.match(byCat("commercial_combined").content, /detalhados no Anexo Operacional/);
+  for (const t of v3.filter((x) => x.category !== "commercial_combined")) {
+    assert.doesNotMatch(t.content, /Anexo/, t.category + ": referência a anexo inexistente");
+    assert.match(t.content, /Este instrumento reúne todas as condições ajustadas/, t.category);
   }
 });
 

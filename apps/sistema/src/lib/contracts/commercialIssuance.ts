@@ -10,7 +10,7 @@ import {
 import { renderCommercialLegalDraft } from "./commercialLegalDraft";
 import { CONTRACTOR_FIELDS, missingCommercialLegalParties } from "./commercialPartyRequirements";
 import { loadCommercialTemplateContext } from "./commercialTemplateContext";
-import { commercialNumberedClauses, commercialPredefinedVariables, isRentalOnly } from "./commercialTemplateVariables";
+import { commercialDocumentSections, commercialPredefinedVariables, isRentalOnly } from "./commercialTemplateVariables";
 import {
   checkOfficialTemplate, servicesMatchSaleAmount, templateCategoryAllowed, type OfficialTemplateCandidate,
 } from "./officialTemplateGate";
@@ -134,6 +134,7 @@ export async function compileCommercialDocuments(
     if(absent.length) {
       throw new Error("O modelo "+model.title+" não identifica corretamente as partes: "+absent.join(", ")+".");
     }
+    const sections=commercialDocumentSections(model.content,pkg.document_mode,entries,slot.index,terms,sale.reference);
     const rendered=renderCommercialLegalDraft({
       templateText:model.content,reference:sale.reference,
       clientName:qualification.variables["cliente.nome"],
@@ -143,7 +144,7 @@ export async function compileCommercialDocuments(
         qualification:qualification.variables,contractor,sale,schedule,
         mode:pkg.document_mode,entries,docIndex:slot.index,terms,
       }),
-      numberedClauses:commercialNumberedClauses(pkg.document_mode,entries,slot.index,terms),
+      numberedClauses:sections.numberedClauses,annex:sections.annex,
       values:(slot.binding!.custom_values??{}) as Record<string,string>,
       requiredVariables:[...variables,...contractorKeys.map(key=>({key,label:key,required:true}))],
       final:true,

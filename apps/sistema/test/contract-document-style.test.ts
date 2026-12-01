@@ -6,16 +6,20 @@ import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 
 import { buildContractTemplatePdf, splitSignatureTail } from "../src/lib/contracts/contractTemplatePdf";
-import { documentVerificationCode, readAnchor } from "../src/lib/contracts/contractDocumentStyle";
+import { documentVerificationCode, isCompleted, readAnchor, readPlan, stampedSlots } from "../src/lib/contracts/contractDocumentStyle";
 import { prepareSignaturePdf, stampCompanySignature } from "../src/lib/signatures/companySignaturePdf";
 import { buildSignedContractPdf } from "../src/lib/signatures/signedContractPdf";
-import { clientFieldsForBase } from "../src/lib/signatures/externalSignaturePlacement";
+import { appearanceForSlot, slotKeyFor } from "../src/lib/signatures/externalSignaturePlacement";
+import { clientSlotsFromParticipants, signerSlotsFor } from "../src/lib/signatures/companySigning";
+import { stampIpEnabled, trustedRequestIp } from "../src/lib/signatures/requestIp";
 import { validateFields, type SignerSlot } from "../src/lib/signatures/signaturePlacement";
+import { commercialDocumentSections } from "../src/lib/contracts/commercialTemplateVariables";
+import { channelLabel } from "../src/lib/contracts/contractComposition";
 
 /**
- * Padrão documental dos contratos oficiais (01/12/2026): logotipo do jornal, rodapé com documento/cliente/código/
- * paginação, bloco "Assinaturas" na última página com carimbo técnico, marca d'água no documento assinado.
- * Dados fictícios; nada é gravado.
+ * Padrão documental definitivo dos contratos oficiais (03/12/2026): logotipo do jornal, rodapé documental, bloco de
+ * assinaturas CONTRATADA à esquerda / CONTRATANTE à direita, carimbo técnico legível, função de cada participante pela
+ * vaga definida antes da assinatura, marca d'água e registro de conclusão só no documento concluído. Dados fictícios.
  */
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
@@ -26,180 +30,266 @@ const CONTENT = [
   "CONTRATO DE PUBLICIDADE DE TESTE",
   "CONTRATANTE: Padaria Teste Ltda — CNPJ 12.345.678/0001-95 — Rua A, 10, Centro, Cidade, SC",
   "CONTRATADA: Editora Teste Ltda, CNPJ 98.765.432/0001-10, com sede em Av Central, 100, Cidade/SC.",
-  ...Array.from({ length: 40 }, (_, i) => `${i + 1}. CLÁUSULA ${i + 1}\n${i + 1}.1 Texto jurídico fictício da cláusula ${i + 1}, sem efeito contratual, apenas para paginação.`),
+  ...Array.from({ length: 24 }, (_, i) => `${i + 1}. CLÁUSULA ${i + 1}\n${i + 1}.1 Texto jurídico fictício da cláusula ${i + 1}, sem efeito contratual, apenas para conferir a paginação do documento em várias páginas.\n${i + 1}.2 Segundo item fictício da cláusula ${i + 1}.`),
   "Local e data: conforme o registro da assinatura eletrônica de cada parte.",
   "____________________________________________\nCONTRATANTE",
   "____________________________________________\nCONTRATADA",
-  "ANEXO OPERACIONAL — DADOS DA VENDA E DOS SERVIÇOS",
-  "Venda: VD-TESTE-1",
+  "ANEXO OPERACIONAL — CONDIÇÕES DE CADA SERVIÇO",
+  "Venda nº VD-TESTE-1",
 ].join("\n\n");
 
 const PARTIES = {
   contractor: ["Editora Teste Ltda", "CNPJ 98.765.432/0001-10", "Av Central, 100, Cidade/SC", "Representante legal: Diretor Teste"],
-  contractee: ["Padaria Teste Ltda", "CPF/CNPJ: 12.345.678/0001-95", "Endereço: Rua A, 10, Centro, Cidade, SC"],
+  contractee: ["Padaria Teste Ltda", "CPF/CNPJ: 12345678000195", "Endereço: Rua A, 10, Centro, Cidade, SC"],
 };
 
-async function issue(seed: string | null = SEED): Promise<Uint8Array> {
+async function issue(seed: string | null = SEED, content = CONTENT): Promise<Uint8Array> {
   return buildContractTemplatePdf({
-    title: "Contrato de publicidade de teste", content: CONTENT, contractReference: "VD-TESTE-1",
+    title: "Contrato de publicidade de teste", content, contractReference: "VD-TESTE-1",
     templateTitle: "Contrato de publicidade de teste", templateVersion: 3, generatedAt: "2026-12-01T12:00:00.000Z",
-    parties: PARTIES, document: { verificationSeed: seed ?? undefined, signatureSection: true },
+    parties: PARTIES, document: { verificationSeed: seed ?? undefined, signatureSection: true, label: "Contrato de publicidade de teste · Venda nº VD-TESTE-1" },
   });
 }
 
-async function pagesText(bytes: Uint8Array): Promise<string[]> {
-  const pdfjs = createRequire(import.meta.url)("pdfjs-dist/legacy/build/pdf.js") as { getDocument: (o: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Array<{ str: string }> }> }> }> } };
+type Item = { str: string; y: number; size: number };
+async function pagesItems(bytes: Uint8Array): Promise<Item[][]> {
+  const pdfjs = createRequire(import.meta.url)("pdfjs-dist/legacy/build/pdf.js") as { getDocument: (o: object) => { promise: Promise<{ numPages: number; getPage: (n: number) => Promise<{ getTextContent: () => Promise<{ items: Array<{ str: string; transform: number[] }> }> }> }> } };
   const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes), isEvalSupported: false, disableFontFace: true }).promise;
-  const out: string[] = [];
-  for (let n = 1; n <= doc.numPages; n += 1) out.push((await (await doc.getPage(n)).getTextContent()).items.map((item) => item.str).join("\n"));
+  const out: Item[][] = [];
+  for (let n = 1; n <= doc.numPages; n += 1) {
+    out.push((await (await doc.getPage(n)).getTextContent()).items.map((item) => ({ str: item.str, y: item.transform[5], size: Math.hypot(item.transform[0], item.transform[1]) })));
+  }
   return out;
 }
+const pagesText = async (bytes: Uint8Array): Promise<string[]> => (await pagesItems(bytes)).map((items) => items.map((item) => item.str).join("\n"));
 
 const SIGNERS: SignerSlot[] = [
   { key: "contratada-1", role: "contratada", label: "CONTRATADA" },
   { key: "contratante-1", role: "contratante", label: "CONTRATANTE" },
 ];
 
-async function signatureImages(): Promise<{ png: Buffer; jpg: Buffer }> {
+async function images(): Promise<{ png: Buffer; jpg: Buffer }> {
   const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240"><rect width="640" height="240" fill="white"/><path d="M40 170 C 90 40, 140 40, 160 150 S 240 210, 280 90" stroke="#0b1d4a" stroke-width="6" fill="none"/></svg>');
   return { png: await sharp(svg).png().toBuffer(), jpg: await sharp(svg).jpeg().toBuffer() };
 }
 
-test("emissão: título forte, rodapé documento | cliente, código de verificação estável e 'Página X de Y' em todas as páginas", async () => {
+async function companySign(prepared: { bytes: Uint8Array; layout: { fields: Array<{ signerKey: string }> } }): Promise<Uint8Array> {
+  const { png } = await images();
+  return stampCompanySignature({
+    baseBytes: prepared.bytes, fields: prepared.layout.fields.filter((field) => field.signerKey === "contratada-1") as never,
+    hasPlaceholders: true, signerName: "Diretor Teste", signerTitle: "Diretor", signaturePng: png,
+    signedAtIso: "2026-12-01T13:05:00.000Z", baseSha256: sha(prepared.bytes),
+    evidence: { email: "diretor@exemplo.invalid", authId: "rodada-teste/1", ip: "203.0.113.10", cpf: "390.533.447-05", condition: "Diretor — representante legal" },
+  });
+}
+
+async function externalSign(base: Uint8Array, layoutFields: unknown, slotKey: string | null, role: string, name: string, id: string, at: string): Promise<Uint8Array> {
+  const { jpg } = await images();
+  return buildSignedContractPdf({
+    originalBytes: base, signatureJpeg: jpg, documentName: "Contrato de teste", signerName: name,
+    signerEmail: name.split(" ")[0].toLowerCase() + "@exemplo.invalid", signedAt: at, originalSha256: sha(base),
+    invitationId: id, sourceIsCumulative: true,
+    externalAppearance: await appearanceForSlot({ layout_mode: "automatic", layout_fields: layoutFields }, base, slotKey),
+    verificationUrl: "https://verificacao.example/verificar-contrato/codigo-de-teste", signerIp: null, signerRole: role,
+  });
+}
+
+// ------------------------------------------------------------------ emissão
+
+test("emissão: título, rodapé (tipo e número, contratante, código) e 'Página X de Y' em todas as páginas; texto preto e corpo ≥ 12 pt", async () => {
   const bytes = await issue();
-  const pages = await pagesText(bytes);
+  const pages = await pagesItems(bytes);
   assert.ok(pages.length >= 3);
-  assert.match(pages[0], /CONTRATO DE PUBLICIDADE DE TESTE/);
-  pages.forEach((text, index) => {
-    assert.match(text, /Contrato de publicidade de teste nº VD-TESTE-1 \| Cliente: Padaria Teste Ltda/);
+  pages.forEach((items, index) => {
+    const text = items.map((item) => item.str).join("\n");
+    assert.match(text, /Contrato de publicidade de teste · Venda nº VD-TESTE-1/);
+    assert.match(text, /Contratante: Padaria Teste Ltda/);
     assert.match(text, new RegExp(`Cód\\. Verificação: ${CODE}`));
     assert.match(text, new RegExp(`Página ${index + 1} de ${pages.length}`));
+    for (const item of items) if (item.str.trim() && item.y > 110 && item.y < 760) assert.ok(item.size >= 12, `fonte ${item.size} < 12 no corpo: ${item.str}`);
   });
-  assert.match(CODE, /^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
-  assert.equal(documentVerificationCode(SEED), CODE, "mesmo documento, mesmo código");
-  assert.notEqual(documentVerificationCode(SEED + "x"), CODE);
-  assert.match(Buffer.from(bytes).toString("latin1"), /\/Subtype\s*\/Image/, "logotipo do jornal no cabeçalho");
+  assert.equal(documentVerificationCode(SEED), CODE);
+  assert.match(CODE, /^[0-9A-F]{4}(-[0-9A-F]{4}){3}$/);
 });
 
-test("emissão: bloco Assinaturas na ÚLTIMA página, depois do Anexo; traços em texto não são impressos; frase 'Local e data' preservada", async () => {
+test("paginação: título de cláusula nunca é a última linha da página e nenhum parágrafo deixa uma linha isolada no topo", async () => {
+  const pages = await pagesItems(await issue());
+  for (const items of pages.slice(0, -1)) {
+    const body = items.filter((item) => item.str.trim() && item.y > 110 && item.y < 760).sort((a, b) => a.y - b.y);
+    const last = body[0];
+    assert.doesNotMatch(last.str, /^\d+\. CLÁUSULA \d+$/, "título de cláusula isolado no fim da página");
+  }
+});
+
+test("emissão: bloco Assinaturas no FIM (depois do Anexo), CONTRATADA à esquerda e CONTRATANTE à direita; sem traços em texto", async () => {
   const bytes = await issue();
   const pages = await pagesText(bytes);
   const all = pages.join("\n");
-  const last = pages[pages.length - 1];
-  assert.match(last, /ASSINATURAS/);
-  assert.match(last, /CONTRATADA[\s\S]*Editora Teste Ltda[\s\S]*CONTRATANTE[\s\S]*Padaria Teste Ltda/);
-  assert.match(last, /Local e data: conforme o registro da assinatura eletrônica de cada parte\./);
+  assert.match(pages[pages.length - 1], /Local e data: conforme o registro[\s\S]*ASSINATURAS[\s\S]*CONTRATADA[\s\S]*CONTRATANTE/);
   assert.doesNotMatch(all, /_{8,}/);
-  assert.ok(all.indexOf("ANEXO OPERACIONAL") < all.indexOf("ASSINATURAS"), "anexo antes das assinaturas");
-  assert.doesNotMatch(pages[0], /^CONTRATADA$/m, "caixa das partes omitida: o texto já qualifica as duas partes");
+  assert.ok(all.indexOf("ANEXO OPERACIONAL") < all.indexOf("ASSINATURAS"));
+  assert.doesNotMatch(all, /Assinado por|Documento assinado eletronicamente/, "documento emitido não tem evidências de assinatura");
   const anchor = readAnchor(await PDFDocument.load(bytes));
   assert.ok(anchor);
-  assert.equal(anchor.signature.page, pages.length);
-  assert.equal(anchor.code, CODE);
-  assert.equal(anchor.contractor.taxId, "98.765.432/0001-10");
-  assert.equal(anchor.contractee.taxId, "12.345.678/0001-95");
+  assert.equal(anchor.contractee.taxId, "12.345.678/0001-95", "documento da parte formatado");
 });
 
-test("prévia/minuta sem identificador: sem código de verificação (não inventa) e sem carimbo", async () => {
-  const pages = await pagesText(await issue(null));
+test("minuta: sem código de verificação, sem carimbo, identificação discreta", async () => {
+  const bytes = await buildContractTemplatePdf({
+    title: "Contrato", content: CONTENT, contractReference: "VD-TESTE-1", templateTitle: "Contrato", templateVersion: 3,
+    generatedAt: "2026-12-01T12:00:00.000Z", parties: PARTIES, watermark: "MINUTA PARA CONFERÊNCIA — SEM VALOR DE ASSINATURA",
+  });
+  const pages = await pagesText(bytes);
   assert.match(pages[0], /Sem código de verificação: documento ainda não emitido/);
+  assert.ok(pages.every((text) => /MINUTA PARA CONFERÊNCIA/.test(text)));
   assert.doesNotMatch(pages.join("\n"), /Cód\. Verificação|Assinado por/);
 });
 
-test("splitSignatureTail: retira os traços e a frase de local/data, mantém o Anexo; texto sem traços fica intacto", () => {
+test("splitSignatureTail: retira traços e local/data, mantém o Anexo; texto sem traços fica intacto", () => {
   const split = splitSignatureTail(CONTENT);
   assert.deepEqual(split.labels, ["CONTRATANTE", "CONTRATADA"]);
   assert.match(split.localLine ?? "", /^Local e data:/);
   assert.match(split.body, /ANEXO OPERACIONAL/);
-  assert.doesNotMatch(split.body, /_{8,}|Local e data/);
   assert.deepEqual(splitSignatureTail("Texto sem assinatura."), { body: "Texto sem assinatura.", localLine: null, labels: [] });
 });
 
-test("assinatura: preparação sem folha extra; empresa e cliente carimbados no bloco; marca d'água; versões anteriores intactas", async () => {
+// ------------------------------------------------------------------ assinatura
+
+test("fluxo completo: sem folha extra; carimbos legíveis; marca d'água e conclusão SOMENTE ao final; versões anteriores intactas", async () => {
   const original = await issue();
   const originalHash = sha(original);
   const pageCount = (await PDFDocument.load(original)).getPageCount();
-
   const prepared = await prepareSignaturePdf({ originalBytes: original, signers: SIGNERS, documentTitle: "Contrato de teste" });
-  assert.equal(prepared.mode, "automatic");
   assert.equal(prepared.layout.appendsSignatureSheet, false);
-  assert.equal((await PDFDocument.load(prepared.bytes)).getPageCount(), pageCount, "paginação 'X de Y' preservada");
+  assert.equal((await PDFDocument.load(prepared.bytes)).getPageCount(), pageCount);
   assert.deepEqual(validateFields(prepared.layout.fields, SIGNERS, pageCount), []);
+  assert.deepEqual(readPlan(await PDFDocument.load(prepared.bytes))?.slots.map((s) => s.key), ["contratada-1", "contratante-1"]);
   for (const signer of SIGNERS) {
     const own = prepared.layout.fields.filter((field) => field.signerKey === signer.key);
-    assert.equal(own.filter((field) => field.kind === "signature" && field.page === pageCount).length, 1);
-    assert.equal(own.filter((field) => field.kind === "datetime" && field.page === pageCount).length, 1);
     assert.ok(!own.some((field) => field.kind === "initials" && field.page === pageCount), "sem rubrica na página das assinaturas");
-    assert.equal(own.filter((field) => field.kind === "initials").length, pageCount - 1);
+    assert.equal(own.filter((field) => field.kind === "initials").length, pageCount - 1, "rubricas em todas as páginas anteriores (inclusive anexo)");
+    assert.ok(own.every((field) => field.x + field.width <= (595 - 56) / 595 + 1e-4), "rubricas dentro da margem do texto");
   }
+  const sig = (key: string) => prepared.layout.fields.find((field) => field.kind === "signature" && field.signerKey === key)!;
+  assert.ok(sig("contratada-1").x < sig("contratante-1").x, "CONTRATADA à esquerda, CONTRATANTE à direita");
 
-  const { png, jpg } = await signatureImages();
-  const company = await stampCompanySignature({
-    baseBytes: prepared.bytes, fields: prepared.layout.fields.filter((field) => field.signerKey === "contratada-1"),
-    hasPlaceholders: true, signerName: "Diretor Teste", signerTitle: "Diretor", signaturePng: png,
-    signedAtIso: "2026-12-01T13:05:00.000Z", baseSha256: sha(prepared.bytes),
-    evidence: { email: "diretor@exemplo.invalid", authId: "rodada-teste/1", ip: "203.0.113.10" },
-  });
+  const company = await companySign(prepared);
+  const partial = await PDFDocument.load(company);
+  assert.equal(isCompleted(partial), false, "parcialmente assinado não é apresentado como concluído");
+  assert.doesNotMatch(partial.getKeywords() ?? "", /marca-dagua/, "sem marca d'água antes da conclusão");
   const companyText = (await pagesText(company)).join("\n");
-  for (const expected of ["Assinado por: Diretor Teste", "Email: diretor@exemplo.invalid", "CPF/CNPJ: 98.765.432/0001-10",
-    "ID de autenticação: rodada-teste/1", "IP: 203.0.113.10", "Data e hora: 01/12/2026 10:05:00 (Brasília)", `Cód. Verificação: ${CODE}`,
-    "Validade jurídica: MP 2.200-2/2001, art. 10, § 2º"]) {
+  for (const expected of ["Assinado por: Diretor Teste", "Condição: Diretor — representante legal", "Representa: Editora Teste Ltda — CNPJ 98.765.432/0001-10",
+    "CPF do signatário: 390.533.447-05", "E-mail: diretor@exemplo.invalid", "ID de autenticação: rodada-teste/1", "IP: 203.0.113.10",
+    "Data e hora: 01/12/2026 10:05:00 (Brasília)", `Cód. Verificação: ${CODE}`]) {
     assert.ok(companyText.includes(expected), `carimbo da empresa: ${expected}`);
   }
-  assert.match((await PDFDocument.load(company)).getKeywords() ?? "", /jornalir-marca-dagua-v1/, "marca d'água aplicada");
+  assert.doesNotMatch(companyText, /Documento assinado eletronicamente por todos/);
+  const evidenceSizes = (await pagesItems(company)).flat().filter((item) => /^(Assinado por|Condição|E-mail|ID de autenticação)/.test(item.str)).map((item) => item.size);
+  assert.ok(evidenceSizes.length >= 4 && evidenceSizes.every((size) => size >= 7.9), `carimbo legível (≥ 8 pt): ${evidenceSizes}`);
 
-  const appearance = clientFieldsForBase({ final_sha256: sha(company), layout_mode: "automatic", layout_fields: prepared.layout.fields }, sha(company));
-  const client = await buildSignedContractPdf({
-    originalBytes: company, signatureJpeg: jpg, documentName: "Contrato de teste", signerName: "Maria Cliente",
-    signerEmail: "maria@exemplo.invalid", signedAt: "2026-12-01T18:22:00.000Z", originalSha256: sha(company),
-    invitationId: "1d63e217-18f8-49ee-a92d-9c27e489b113", sourceIsCumulative: true, externalAppearance: appearance,
-    verificationUrl: "https://verificacao.example/verificar-contrato/codigo-de-teste", signerIp: "198.51.100.23",
-  });
-  const clientDoc = await PDFDocument.load(client);
-  assert.equal(clientDoc.getPageCount(), pageCount, "cliente assina no bloco, sem folha extra");
-  assert.equal(((clientDoc.getKeywords() ?? "").match(/jornalir-marca-dagua-v1/g) ?? []).length, 1, "marca d'água uma única vez");
+  const client = await externalSign(company, prepared.layout.fields, "contratante-1", "contratante", "Maria Cliente", "1d63e217-18f8-49ee-a92d-9c27e489b113", "2026-12-01T18:22:00.000Z");
+  const done = await PDFDocument.load(client);
+  assert.equal(done.getPageCount(), pageCount);
+  assert.equal(isCompleted(done), true);
+  assert.equal(((done.getKeywords() ?? "").match(/marca-dagua/g) ?? []).length, 1, "marca d'água uma única vez");
   const clientText = (await pagesText(client)).join("\n");
-  for (const expected of ["Assinado por: Maria Cliente", "Email: maria@exemplo.invalid", "CPF/CNPJ: 12.345.678/0001-95",
-    "ID de autenticação: 1d63e217-18f8-49ee-a92d-9c27e489b113", "IP: 198.51.100.23", "Assinado por: Diretor Teste"]) {
-    assert.ok(clientText.includes(expected), `carimbo do cliente: ${expected}`);
-  }
-
-  // Segundo signatário externo: folha complementar no mesmo padrão, sem presumir que seja a CONTRATANTE.
-  const second = await buildSignedContractPdf({
-    originalBytes: client, signatureJpeg: jpg, documentName: "Contrato de teste", signerName: "João Adicional",
-    signerEmail: "joao@exemplo.invalid", signedAt: "2026-12-02T10:00:00.000Z", originalSha256: sha(client),
-    invitationId: "2e74f328-29a9-4aff-b93e-ad38f59ac224", sourceIsCumulative: true, externalAppearance: null,
-  });
-  const secondPages = await pagesText(second);
-  assert.equal(secondPages.length, pageCount + 1);
-  const sheet = secondPages[secondPages.length - 1];
-  assert.match(sheet, /FOLHA COMPLEMENTAR DE ASSINATURA/);
-  assert.match(sheet, /SIGNATÁRIO ADICIONAL/);
-  assert.match(sheet, new RegExp(`Cód\\. Verificação: ${CODE}`));
-  assert.doesNotMatch(sheet, /CPF\/CNPJ: 12\.345\.678/);
-
+  assert.match(clientText, /Representa: Padaria Teste Ltda — CNPJ 12\.345\.678\/0001-95/);
+  assert.doesNotMatch(clientText, /IP: 198/, "IP não impresso sem autorização");
+  assert.match(clientText, /Documento assinado eletronicamente por todos os signatários previstos/);
   assert.equal(sha(original), originalHash, "documento emitido permanece imutável");
 });
 
-test("signatários que não cabem na última página: aviso no bloco e folha de assinaturas anterior (sem sobreposição)", async () => {
+test("função pela VAGA, não pela ordem: testemunha que assina primeiro não ocupa o bloco do CONTRATANTE", async () => {
   const original = await issue();
-  const many: SignerSlot[] = [
-    // 9 representantes + cliente = 5 linhas de células: não cabem numa página.
-    ...Array.from({ length: 9 }, (_, i) => ({ key: `contratada-${i + 1}`, role: "contratada" as const, label: `CONTRATADA - Representante ${i + 1}` })),
-    { key: "contratante-1", role: "contratante", label: "CONTRATANTE" },
-  ];
-  const prepared = await prepareSignaturePdf({ originalBytes: original, signers: many, documentTitle: "Contrato de teste" });
-  const pages = await pagesText(prepared.bytes);
-  assert.equal(prepared.layout.appendsSignatureSheet, true);
-  assert.match(pages[pages.length - 2], /As assinaturas deste documento constam da folha de assinaturas ao final\./);
-  assert.match(pages[pages.length - 1], /FOLHA DE ASSINATURAS/);
+  const signers = signerSlotsFor("commercial", 1, clientSlotsFromParticipants([
+    { signer_role: "testemunha", signing_order: 1 }, { signer_role: "contratante", signing_order: 2 },
+  ]));
+  assert.deepEqual(signers.map((s) => s.key), ["contratada-1", "contratante-1", "testemunha-1"]);
+  const prepared = await prepareSignaturePdf({ originalBytes: original, signers, documentTitle: "Contrato" });
+  const company = await companySign(prepared);
+  const afterWitness = await externalSign(company, prepared.layout.fields, slotKeyFor("testemunha", 1), "testemunha", "Ana Testemunha", "3f85a439-3aba-4b00-8cf0-be49f60bd335", "2026-12-01T17:00:00.000Z");
+  const witnessDoc = await PDFDocument.load(afterWitness);
+  assert.deepEqual(stampedSlots(witnessDoc).sort(), ["contratada-1", "testemunha-1"]);
+  assert.equal(isCompleted(witnessDoc), false);
+  const final = await externalSign(afterWitness, prepared.layout.fields, slotKeyFor("contratante", 1), "contratante", "Maria Cliente", "1d63e217-18f8-49ee-a92d-9c27e489b113", "2026-12-01T18:22:00.000Z");
+  const finalDoc = await PDFDocument.load(final);
+  assert.deepEqual(stampedSlots(finalDoc).sort(), ["contratada-1", "contratante-1", "testemunha-1"]);
+  assert.equal(isCompleted(finalDoc), true);
+  const text = (await pagesText(final)).join("\n");
+  const witnessStamp = /Assinado por: Ana Testemunha([\s\S]*?)verificação/.exec(text)?.[1] ?? "";
+  assert.match(witnessStamp, /Condição: Testemunha/);
+  assert.doesNotMatch(witnessStamp, /Representa|CPF|CNPJ/, "testemunha sem CPF/CNPJ de parte");
+  assert.match(text, /Assinado por: Maria Cliente\s+Condição: Assina pela parte CONTRATANTE\s+Representa: Padaria Teste Ltda/);
+  // vaga já assinada nunca é reutilizada
+  assert.equal(await appearanceForSlot({ layout_mode: "automatic", layout_fields: prepared.layout.fields }, final, "contratante-1"), null);
+  await assert.rejects(stampCompanySignature({
+    baseBytes: final, fields: prepared.layout.fields.filter((f) => f.signerKey === "contratante-1"), hasPlaceholders: true,
+    signerName: "Outra Pessoa", signerTitle: "", signedAtIso: "2026-12-02T10:00:00.000Z", baseSha256: sha(final),
+  }), /já foi assinada/);
 });
 
-test("PDF sem âncora (externo/antigo) continua no fluxo anterior: folha de assinaturas e folha de aceite", async () => {
+test("participante NÃO previsto: folha complementar com função própria, código do documento, sem CPF/CNPJ de parte", async () => {
+  const original = await issue();
+  const prepared = await prepareSignaturePdf({ originalBytes: original, signers: SIGNERS, documentTitle: "Contrato" });
+  const company = await companySign(prepared);
+  const extra = await externalSign(company, prepared.layout.fields, slotKeyFor("testemunha", 1), "testemunha", "João Adicional", "2e74f328-29a9-4aff-b93e-ad38f59ac224", "2026-12-02T10:00:00.000Z");
+  const pages = await pagesText(extra);
+  const sheet = pages[pages.length - 1];
+  assert.equal(pages.length, (await PDFDocument.load(original)).getPageCount() + 1);
+  assert.match(sheet, /FOLHA COMPLEMENTAR DE ASSINATURA[\s\S]*TESTEMUNHA/);
+  assert.match(sheet, new RegExp(`Cód\\. Verificação: ${CODE}`));
+  assert.doesNotMatch(sheet, /12\.345\.678/);
+});
+
+test("vagas que não cabem na última página: continuação de assinaturas no mesmo padrão, sem sobreposição", async () => {
+  const original = await issue();
+  const many: SignerSlot[] = [
+    ...Array.from({ length: 4 }, (_, i) => ({ key: `contratada-${i + 1}`, role: "contratada" as const, label: `CONTRATADA - Representante ${i + 1}` })),
+    { key: "contratante-1", role: "contratante", label: "CONTRATANTE" },
+  ];
+  const prepared = await prepareSignaturePdf({ originalBytes: original, signers: many, documentTitle: "Contrato" });
+  const pages = await pagesText(prepared.bytes);
+  assert.equal(prepared.layout.appendsSignatureSheet, true);
+  const last = pages[pages.length - 1];
+  assert.match(last, /ASSINATURAS \(continuação\)/);
+  assert.match(last, /Folha complementar de assinaturas \(contrato com \d+ páginas\)/);
+  assert.deepEqual(validateFields(prepared.layout.fields, many, pages.length), []);
+});
+
+test("PDF sem âncora (externo/antigo) segue o fluxo anterior", async () => {
   const source = await PDFDocument.create();
   source.addPage([595, 842]);
-  const bytes = await source.save();
-  const prepared = await prepareSignaturePdf({ originalBytes: bytes, signers: SIGNERS, documentTitle: "Externo" });
+  const prepared = await prepareSignaturePdf({ originalBytes: await source.save(), signers: SIGNERS, documentTitle: "Externo" });
   assert.equal(prepared.layout.appendsSignatureSheet, true);
   assert.equal(readAnchor(await PDFDocument.load(prepared.bytes)), null);
+});
+
+// ------------------------------------------------------------------ IP, Anexo e nomes
+
+test("IP: só de fonte confiável do servidor; cabeçalho enviado pelo cliente fora da Vercel é ignorado; impressão desligada por padrão", () => {
+  const h = (values: Record<string, string>) => new Headers(values);
+  assert.equal(trustedRequestIp(h({ "x-forwarded-for": "1.2.3.4" }), {} as NodeJS.ProcessEnv), null);
+  assert.equal(trustedRequestIp(h({ "x-vercel-forwarded-for": "198.51.100.7", "x-forwarded-for": "1.2.3.4" }), { VERCEL: "1" } as NodeJS.ProcessEnv), "198.51.100.7");
+  assert.equal(trustedRequestIp(h({ "cf-connecting-ip": "2001:db8::1" }), { SIGNATURE_TRUSTED_IP_HEADER: "cf-connecting-ip" } as NodeJS.ProcessEnv), "2001:db8::1");
+  assert.equal(trustedRequestIp(h({ "x-real-ip": "não-é-ip" }), { VERCEL: "1" } as NodeJS.ProcessEnv), null);
+  assert.equal(stampIpEnabled({} as NodeJS.ProcessEnv), false);
+  assert.equal(stampIpEnabled({ SIGNATURE_STAMP_IP_ENABLED: "true" } as NodeJS.ProcessEnv), true);
+});
+
+test("Anexo Operacional: sem anexo no serviço único; resumo + anexo detalhado na combinada; versões anteriores inalteradas", () => {
+  const entry = (channel: string, title: string) => ({
+    service_title: title, service_channel: channel, source_snapshot: { quantity: 1, unitPrice: 500, totalAmount: 500 },
+    starts_on: "2026-12-01", ends_on: "2027-02-28", service_location: "Praça", service_scope: "Escopo", execution_conditions: null,
+  });
+  const single = commercialDocumentSections("1. OBJETO\nconforme a cláusula 2.", "separate", [entry("led_panel", "Vídeo")], 0);
+  assert.equal(single.annex, null);
+  assert.match(single.numberedClauses ?? "", /^2\. SERVIÇO CONTRATADO/);
+  assert.doesNotMatch(single.numberedClauses ?? "", /Valor total dos serviços/);
+  const combined = commercialDocumentSections("detalhados no Anexo Operacional", "combined", [entry("led_panel", "Vídeo"), entry("newspaper", "Anúncio")], 0, null, "VD-1");
+  assert.match(combined.numberedClauses ?? "", /2\.1 Vídeo \(Publicidade em painel LED\): valor total[\s\S]*item 1 do Anexo Operacional/);
+  assert.match(combined.annex ?? "", /ITEM 2 — ANÚNCIO\nModalidade: Publicidade no jornal impresso/);
+  const legacy = commercialDocumentSections("Anexo Operacional", "separate", [entry("led_panel", "Vídeo")], 0);
+  assert.equal(legacy.annex, undefined, "modelo anterior: anexo anterior");
+  assert.equal(channelLabel("social_media"), "Publicidade em redes sociais");
+  assert.equal(channelLabel("codigo_desconhecido"), "Outro serviço", "código interno nunca aparece");
 });

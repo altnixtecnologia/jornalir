@@ -9,7 +9,7 @@ import {
 import { notify } from "../../lib/feedback/notify";
 import { confirmDialog } from "../../lib/feedback/confirmStore";
 
-type DraftSigner = { name: string; email: string; phone: string };
+type DraftSigner = { name: string; email: string; phone: string; role?: "contratante" | "testemunha" };
 
 function requestStatusLabel(status: SignatureRequest["status"]): string {
   if (status === "completed") return "Concluída — todos assinaram";
@@ -37,6 +37,8 @@ export function ContractSignaturesPanel({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  // Função definida ANTES da assinatura; testemunha só por decisão expressa (padrão: contratante).
+  const [role, setRole] = useState<"contratante" | "testemunha">("contratante");
   const [pending, startTransition] = useTransition();
   const [localInvites, setLocalInvites] = useState(invitations);
   const [inviteLink, setInviteLink] = useState("");
@@ -59,8 +61,8 @@ export function ContractSignaturesPanel({
       return;
     }
     setError("");
-    setDraftSigners((old) => [...old, { name: name.trim(), email: email.trim(), phone: phone.trim() }]);
-    setName(""); setEmail(""); setPhone("");
+    setDraftSigners((old) => [...old, { name: name.trim(), email: email.trim(), phone: phone.trim(), role }]);
+    setName(""); setEmail(""); setPhone(""); setRole("contratante");
   }
 
   function removeDraftSigner(index: number): void {
@@ -76,6 +78,7 @@ export function ContractSignaturesPanel({
           signers: draftSigners.map((signer) => ({
             name: signer.name, email: signer.email, phone: signer.phone,
             sendWhatsapp: sendWhatsapp && Boolean(signer.phone), operatorConfirmedOptIn: whatsappOptIn,
+            signerRole: signer.role ?? "contratante",
           })),
         });
         if ("error" in result) { notify.error("Rodada não criada", result.error); return; }
@@ -123,7 +126,7 @@ export function ContractSignaturesPanel({
         const result = await createSignatureInvitationAction({
           contractId, documentId, signerName: name, signerEmail: email, signerPhone: phone,
           sendWhatsapp, operatorConfirmedOptIn: whatsappOptIn,
-          previousInvitationId: resendOf || undefined,
+          previousInvitationId: resendOf || undefined, signerRole: role,
         });
         if ("error" in result) { notify.error("Convite não gerado", result.error); return; }
         setInviteLink(window.location.origin + result.urlPath);
@@ -202,7 +205,7 @@ export function ContractSignaturesPanel({
                   <li className="destaques-item" key={signer.email}>
                     <div className="destaques-item-body">
                       <span className="materia-title">{signer.name}</span>
-                      <span className="helper-text">{signer.email}{signer.phone ? " · " + signer.phone : ""}</span>
+                      <span className="helper-text">{signer.role === "testemunha" ? "Testemunha" : "Contratante"} · {signer.email}{signer.phone ? " · " + signer.phone : ""}</span>
                     </div>
                     <button type="button" onClick={() => removeDraftSigner(index)}>Remover</button>
                   </li>
@@ -217,6 +220,13 @@ export function ContractSignaturesPanel({
           <label className="form-field">
             <span className="field-label">E-mail do signatário</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} />
+          </label>
+          <label className="form-field">
+            <span className="field-label">Função na assinatura</span>
+            <select value={role} onChange={(e) => setRole(e.target.value === "testemunha" ? "testemunha" : "contratante")}>
+              <option value="contratante">Contratante (padrão)</option>
+              <option value="testemunha">Testemunha (somente quando exigido)</option>
+            </select>
           </label>
           <label className="form-field">
             <span className="field-label">WhatsApp com DDD (opcional)</span>

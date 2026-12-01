@@ -182,7 +182,11 @@ export async function generateContractFromTemplateAction(input: {
       parties: master.headerLines
         ? { contractor: master.headerLines, contractee: buildContracteeHeaderLines(result.fieldValues) }
         : undefined,
-      document: { verificationSeed: fileId, signatureSection: true },
+      // Rodapé: tipo e número do CONTRATO (não da venda); sem número cadastrado, a referência do contrato.
+      document: {
+        verificationSeed: fileId, signatureSection: true,
+        label: `${template.title} nº ${contract.contractNumber?.trim() || contract.reference}`,
+      },
     });
     if (pdfBytes.byteLength > MAX_GENERATED_PDF_BYTES) {
       return { error: "O PDF gerado excedeu 4 MB — reduza o conteúdo do modelo antes de gerar." };

@@ -137,7 +137,9 @@ test("emissão oficial: CONTRATADA da Etapa 1 só entra quando cadastrada; cláu
   assert.match(issuance, /loadCommercialTemplateContext\(supabase, sale, pkg\.id\)/);
   assert.match(issuance, /commercialPredefinedVariables\(/);
   assert.match(issuance, /parties:contractor\.configured/);
-  assert.match(issuance, /numberedClauses:commercialNumberedClauses\(pkg\.document_mode,entries,slot\.index,terms\)/);
+  // 03/12/2026: cláusula 2 e Anexo conforme o texto do modelo (versões anteriores seguem idênticas).
+  assert.match(issuance, /commercialDocumentSections\(model\.content,pkg\.document_mode,entries,slot\.index,terms,sale\.reference\)/);
+  assert.match(issuance, /numberedClauses:sections\.numberedClauses,annex:sections\.annex/);
   const context = withoutComments(read("apps/sistema/src/lib/contracts/commercialTemplateContext.ts"));
   assert.match(context, /loadContractorProfile\(supabase,/);
   const variables = withoutComments(read("apps/sistema/src/lib/contracts/commercialTemplateVariables.ts"));
@@ -174,6 +176,6 @@ test("PDF: cabeçalho das partes e marca são opcionais (documentos antigos não
   assert.match(pdf, /parties\?: ContractPartiesBlock/);
   assert.match(pdf, /watermark\?: string/);
   // 01/12/2026 (padrão documental): caixa das partes só quando informada e não repetida pelo texto; marca só se pedida.
-  assert.match(pdf, /if \(parties && !textQualifiesParties\(content, parties\)\)/);
+  assert.match(pdf, /Boolean\(parties && !textQualifiesParties\(content, parties\)\)/);
   assert.match(pdf, /if \(watermark\) drawTextWatermark/);
 });

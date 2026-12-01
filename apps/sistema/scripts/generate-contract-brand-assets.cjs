@@ -16,11 +16,10 @@ async function main() {
     .resize({ width: 640 })
     .png({ compressionLevel: 9, palette: true, quality: 90 })
     .toBuffer();
-  // Marca d'água: símbolo "IR" em tom único azul-acinzentado (discreto, documental), ampliado.
+  // Marca d'água: símbolo "IR" em cinza neutro (a opacidade baixa é aplicada no PDF), ampliado.
   const mark = await sharp(resolve(root, "public/brand/logo-ir.png"))
     .resize({ width: 552, kernel: "lanczos3" })
     .greyscale()
-    .tint({ r: 40, g: 70, b: 120 })
     .png({ compressionLevel: 9 })
     .toBuffer();
   const out = `// ARQUIVO GERADO por scripts/generate-contract-brand-assets.cjs — não editar à mão.

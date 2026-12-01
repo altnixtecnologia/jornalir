@@ -33,12 +33,20 @@ export const SERVICE_KIND_LABELS: Record<CompositionServiceKind, string> = {
   other: "Outro serviço",
 };
 
+/** Nomes legíveis das modalidades. O código interno do canal (led_panel, newspaper…) NUNCA aparece no documento. */
 export const CHANNEL_LABELS: Record<string, string> = {
   newspaper: "Publicidade no jornal impresso",
   website: "Publicidade no site",
   led_panel: "Publicidade em painel LED",
   equipment_rental: "Locação de equipamento",
+  social_media: "Publicidade em redes sociais",
+  package: "Pacote de serviços",
+  other: "Outro serviço",
 };
+
+export function channelLabel(channel: string | undefined, fallback = "Outro serviço"): string {
+  return channel ? CHANNEL_LABELS[channel.trim().toLowerCase()] ?? fallback : fallback;
+}
 
 export interface CompositionServiceInput {
   kind: CompositionServiceKind;
@@ -202,15 +210,73 @@ function quantityText(value: number): string {
  * vigência, entrega, renovação e encerramento PRÓPRIOS. Acaba com a cláusula
  * de independência: cancelar/encerrar um serviço não cancela os demais.
  */
+function serviceDetailLines(service: CompositionServiceInput, noun: string, rental: boolean, defaultRenewal?: string): string[] {
+  const totals = computeServiceTotals(service);
+  // O total fixado na venda prevalece; o unitário é informativo quando a divisão não é exata.
+  const unitIsExact = roundMoney(service.negotiatedUnitPrice * service.quantity) === totals.negotiatedTotal;
+  return [
+    ...(service.description ? [`Descrição: ${service.description}`] : []),
+    `Quantidade: ${quantityText(service.quantity)}`,
+    totals.isNegotiated
+      ? `Valor unitário de tabela: ${formatMoney(service.listUnitPrice)} · Valor unitário negociado: ${formatMoney(service.negotiatedUnitPrice)}`
+      : `Valor unitário: ${formatMoney(service.negotiatedUnitPrice)}`,
+    `Valor total deste ${noun}: ${formatMoney(totals.negotiatedTotal)}${totals.isNegotiated ? ` (valor de tabela ${formatMoney(totals.listTotal)}; ${totals.adjustmentAmount >= 0 ? "desconto" : "acréscimo"} negociado de ${formatMoney(Math.abs(totals.adjustmentAmount))})` : ""}${unitIsExact ? "" : "; o valor total prevalece sobre o unitário arredondado"}`,
+    ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
+    `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
+    rental
+      ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
+      : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`,
+    `Renovação: ${service.renewalNote ?? defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
+    `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
+  ];
+}
+
+/**
+ * Contratação COMBINADA (03/12/2026): cláusula 2 enxuta — uma linha por serviço com modalidade, valor e período — e as
+ * condições completas de cada serviço no Anexo Operacional (`buildServiceAnnex`), sem repetir os dados nos dois lugares.
+ */
+export function buildServiceSummaryClauses(services: CompositionServiceInput[], options?: { rental?: boolean }): string {
+  const rental = options?.rental === true;
+  const lines = services.map((service, index) => {
+    const totals = computeServiceTotals(service);
+    const channel = service.channel ? channelLabel(service.channel) : SERVICE_KIND_LABELS[service.kind];
+    return `2.${index + 1} ${service.title} (${channel}): valor total ${formatMoney(totals.negotiatedTotal)}; ${rental ? "período de locação" : "vigência"} de ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}. Condições completas no item ${index + 1} do Anexo Operacional.`;
+  });
+  const totals = compositionTotals(services);
+  return [
+    rental ? "2. EQUIPAMENTOS LOCADOS" : "2. SERVIÇOS CONTRATADOS",
+    lines.join("\n"),
+    `2.${services.length + 1} Valor total ${rental ? "da locação" : "dos serviços"}: ${formatMoney(totals.negotiatedTotal)}.`,
+    `2.${services.length + 2} Cada ${rental ? "item tem período" : "serviço tem vigência"}, valor e encerramento próprios. O ${rental ? "encerramento da locação de um item não encerra a dos demais" : "cancelamento ou o encerramento de um serviço não cancela os demais automaticamente"}; alterações após a assinatura dependem de aditivo escrito e assinado pelas partes.`,
+  ].join("\n\n");
+}
+
+/** Corpo do Anexo Operacional da contratação combinada: as condições completas de cada serviço, uma única vez. */
+export function buildServiceAnnex(services: CompositionServiceInput[], options?: { defaultRenewal?: string; rental?: boolean; reference?: string }): string {
+  const rental = options?.rental === true;
+  const noun = rental ? "item" : "serviço";
+  return [
+    ...(options?.reference ? [`Venda nº ${options.reference}`] : []),
+    ...services.map((service, index) => {
+      const channel = service.channel ? channelLabel(service.channel) : SERVICE_KIND_LABELS[service.kind];
+      return [`ITEM ${index + 1} — ${service.title.toUpperCase()}`, `Modalidade: ${channel}`, ...serviceDetailLines(service, noun, rental, options?.defaultRenewal)].join("\n");
+    }),
+  ].join("\n\n");
+}
+
 export function buildNumberedServiceClauses(
   services: CompositionServiceInput[],
-  options?: { defaultRenewal?: string; /** Locação: vocabulário próprio (item locado, LOCADORA/LOCATÁRIO). */ rental?: boolean },
+  options?: {
+    defaultRenewal?: string; /** Locação: vocabulário próprio (item locado, LOCADORA/LOCATÁRIO). */ rental?: boolean;
+    /** Modelos sem Anexo: serviço único sem as linhas de total geral e de independência (já constam em outras cláusulas). */
+    compactSingle?: boolean;
+  },
 ): string {
   const rental = options?.rental === true;
   const noun = rental ? "item" : "serviço";
   const blocks = services.map((service, index) => {
     const totals = computeServiceTotals(service);
-    const channel = service.channel ? CHANNEL_LABELS[service.channel] ?? service.channel : SERVICE_KIND_LABELS[service.kind];
+    const channel = service.channel ? channelLabel(service.channel) : SERVICE_KIND_LABELS[service.kind];
     // O total fixado na venda prevalece; o unitário é informativo quando a divisão não é exata.
     const unitIsExact = roundMoney(service.negotiatedUnitPrice * service.quantity) === totals.negotiatedTotal;
     const lines = [
@@ -236,6 +302,11 @@ export function buildNumberedServiceClauses(
     return lines.join("\n");
   });
   const totals = compositionTotals(services);
+  // Documento de serviço único (modelos sem Anexo, 03/12/2026): o total já está no próprio serviço e na cláusula de
+  // preço; a independência entre serviços consta da cláusula de cancelamento. Nada é repetido.
+  if (options?.compactSingle && services.length === 1) {
+    return [rental ? "2. EQUIPAMENTO LOCADO" : "2. SERVIÇO CONTRATADO", ...blocks].join("\n\n");
+  }
   return [
     rental ? "2. EQUIPAMENTOS LOCADOS" : "2. SERVIÇOS CONTRATADOS",
     ...blocks,
