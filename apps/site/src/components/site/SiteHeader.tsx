@@ -37,24 +37,33 @@ function isClassificados(item: NavLink): boolean {
   return normalizeMenuLabel(item.label) === "classificados";
 }
 
-const SECTION_TIERS = { base: 3, xl: 5, "2xl": 8 } as const;
+/* Quantas editorias aparecem direto na barra (as demais ficam em "Mais"), por largura. Medido em 02/12/2026 no portal
+   publicado: com 5 editorias a partir de 1.280 px (xl) e 3 a partir de 1.024 px (lg), os itens passavam por baixo da
+   busca/sino/redes em 1.024, 1.100 e 1.280 px. Limites corrigidos (mesmo mecanismo, mesmo visual):
+   1 editoria em 1.024+, 2 em 1.100+, 3 em 1.180+, 5 em 1.366+, 8 em 1.536+ (2xl, inalterado). */
+const SECTION_TIERS = [
+  { count: 1, show: "inline-flex", overflow: "hidden" },
+  { count: 2, show: "hidden min-[1100px]:inline-flex", overflow: "block min-[1100px]:hidden" },
+  { count: 3, show: "hidden min-[1180px]:inline-flex", overflow: "block min-[1180px]:hidden" },
+  { count: 5, show: "hidden min-[1366px]:inline-flex", overflow: "block min-[1366px]:hidden" },
+  { count: 8, show: "hidden 2xl:inline-flex", overflow: "block 2xl:hidden" },
+] as const;
+const ALWAYS_VISIBLE_SECTIONS = SECTION_TIERS[0].count;
 
 function sectionToLink(section: PublicSection): NavLink {
   return { href: `/editoria/${section.slug}`, label: section.name };
 }
 
+function sectionTier(index: number) {
+  return SECTION_TIERS.find((tier) => index < tier.count) ?? null;
+}
+
 function sectionTierClass(index: number): string {
-  if (index < SECTION_TIERS.base) return "inline-flex";
-  if (index < SECTION_TIERS.xl) return "hidden xl:inline-flex";
-  if (index < SECTION_TIERS["2xl"]) return "hidden 2xl:inline-flex";
-  return "hidden";
+  return sectionTier(index)?.show ?? "hidden";
 }
 
 function overflowTierClass(index: number): string {
-  if (index < SECTION_TIERS.base) return "hidden";
-  if (index < SECTION_TIERS.xl) return "block xl:hidden";
-  if (index < SECTION_TIERS["2xl"]) return "block 2xl:hidden";
-  return "block";
+  return sectionTier(index)?.overflow ?? "block";
 }
 
 /** Falha-fechado: começa (e permanece, se a consulta falhar) oculto —
@@ -208,7 +217,7 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
   const directSectionLinks = editorialLinks.filter((item) => !isForcedOverflow(item));
   const forcedOverflowLinks = editorialLinks.filter(isForcedOverflow);
   const hasOverflow =
-    directSectionLinks.length > SECTION_TIERS.base ||
+    directSectionLinks.length > ALWAYS_VISIBLE_SECTIONS ||
     forcedOverflowLinks.length > 0 ||
     FIXED_OVERFLOW.length > 0;
 
