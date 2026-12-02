@@ -20,8 +20,14 @@ sem parâmetro no início/fim do texto.
 |---|---|---|---|
 | Nova obrigação financeira (Jornal) | `nova_cobranca_ir` | `WHATSAPP_TEMPLATE_NEW_OBLIGATION` | Olá, {{1}}. Há uma nova cobrança referente a {{2}}, no valor de {{3}}, com vencimento em {{4}}. Você pode consultar e pagar pelo portal do cliente. Jornal Informativo Regional. |
 | Vencimento próximo (Jornal) | `lembrete_vencimento_ir` | `WHATSAPP_TEMPLATE_DUE_SOON` | Olá, {{1}}. Lembrete: a cobrança referente a {{2}}, no valor de {{3}}, vence em {{4}}. Consulte e pague pelo portal do cliente. Jornal Informativo Regional. |
-| Pagamento em atraso (Jornal) | `cobranca_em_atraso_ir` | `WHATSAPP_TEMPLATE_OVERDUE` | Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Se já pagou, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente. Jornal Informativo Regional. |
-| Recibo disponível (Jornal; também aviso manual de recibo) | `recibo_disponivel_ir` | `WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE` | Olá, {{1}}. O recibo do pagamento de {{3}} referente a {{2}} já está disponível no portal do cliente: {{4}}. Jornal Informativo Regional. |
+| Pagamento em atraso (Jornal) | `cobranca_em_atraso_ir` | `WHATSAPP_TEMPLATE_OVERDUE` | Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente ou fale com o Jornal Informativo Regional. |
+| Véspera da suspensão automática (Jornal; só serviços com suspensão automática, como LED) | `aviso_suspensao_ir` | `WHATSAPP_TEMPLATE_SUSPENSION_NOTICE` | Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Se não houver regularização, a exibição da sua campanha nas telas do Informativo Regional será suspensa em {{5}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente. Jornal Informativo Regional. |
+| Recibo disponível (Jornal; também aviso manual de recibo) | `recibo_disponivel_ir` | `WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE` | Olá, {{1}}. O recibo referente a {{2}}, no valor pago de {{3}}, já está disponível no portal do cliente: {{4}}. Jornal Informativo Regional. |
+
+> **Atualizado em 02/12/2026** a partir do catálogo em código (`apps/sistema/src/lib/notifications/whatsappTemplates.ts`, fonte da
+> verdade): a versão anterior desta tabela tinha a frase de atraso antiga ("Se já pagou, desconsidere esta mensagem."), o recibo
+> com variáveis fora de ordem (a Meta pode recusar) e não listava `aviso_suspensao_ir`. Submeter à Meta exatamente os textos acima.
+> Na assinatura do jornal, o atraso usa `cobranca_em_atraso_ir` (sem menção a suspensão) e só o 1º aviso de cada ocorrência.
 | Suspensão financeira **efetiva** (Jornal) | `servico_suspenso_ir` | `WHATSAPP_TEMPLATE_SERVICE_SUSPENDED` | Olá, {{1}}. Por pendência financeira, a exibição da sua campanha nas telas do Informativo Regional foi suspensa. Regularize o pagamento pelo portal do cliente para restabelecer o serviço. Jornal Informativo Regional. |
 | Restabelecimento **efetivo** (Jornal) | `servico_restabelecido_ir` | `WHATSAPP_TEMPLATE_SERVICE_RESTORED` | Olá, {{1}}. Recebemos a regularização e a exibição da sua campanha nas telas do Informativo Regional foi restabelecida. Obrigado! Jornal Informativo Regional. |
 
@@ -43,9 +49,11 @@ Qualquer aviso **financeiro** de cliente vinculado ao cadastro mestre é do Jorn
 5. Ao menos um template do quadro acima configurado. Aviso de recibo exige também `WHATSAPP_RECEIPT_PORTAL_READY=true` (portal já oferece "Visualizar recibo").
 6. Credenciais da WhatsApp Cloud API (`WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`).
 
-Agenda (opcional, com limites): `WHATSAPP_DUE_SOON_DAYS` (1–15, padrão 3) e `WHATSAPP_OVERDUE_REMINDER_DAYS` (até 3 marcos, padrão `1`).
-Cada marco é um dia exato e uma ocorrência própria no registro: não há lembrete recorrente a cada ciclo. O ciclo roda dentro da rotina diária já existente
-(`/api/cron/altnix-service-finance`); não há cron novo.
+Agenda (opcional, com limites): `WHATSAPP_DUE_SOON_DAYS` (1–15, padrão **2**), `WHATSAPP_OVERDUE_REMINDER_DAYS` (até 3 marcos, padrão `1`),
+`WHATSAPP_SUBSCRIPTION_NOTIFICATIONS_ENABLED` (assinaturas, desligado) e `WHATSAPP_SUBSCRIPTION_OVERDUE_DAYS` (padrão 1).
+Cada marco é um dia exato e uma ocorrência própria no registro: não há lembrete recorrente a cada ciclo. O ciclo roda dentro da rotina diária
+(`/api/cron/altnix-service-finance`); não há cron novo. **Em 02/12/2026 essa rotina ainda não tem acionador em produção** (nenhum pg_cron,
+cron da Vercel ou serviço externo; `finance_daily_progress` vazio): ver `docs/FINANCEIRO-FINALIZACAO-20261202.md`.
 
 ## Status de entrega (callback da Meta)
 

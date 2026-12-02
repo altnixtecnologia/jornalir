@@ -43,7 +43,8 @@ begin
   failed := false; begin perform public.confirm_payment_charge(c1, current_date, null); exception when others then failed := true; end;
   perform pg_temp.expect('2 Pix expirado e pago -> recusa (revisão manual)', failed::text||' '||pg_temp.st(r), 'true open saldo=200.00 recibos=0 recebido=0 creditos=0');
 
-  -- 3. Pix antigo pago depois de gerado outro (ambos ainda pendentes, cliente paga os dois):
+  -- 3. Pix antigo pago depois de gerado outro. Em produção o índice único (1 Pix pendente por título) obriga cancelar o
+  --    antigo antes (cai no cenário 2). Teste DEFENSIVO sem esse índice (ambos pendentes, cliente paga os dois):
   --    o 1º quita, o 2º vira crédito integral; nenhum valor perdido, um único recibo por valor aplicado.
   r := pg_temp.mk(150); c1 := pg_temp.charge(r, 150); c2 := pg_temp.charge(r, 150);
   perform public.confirm_payment_charge(c1, current_date, null);
