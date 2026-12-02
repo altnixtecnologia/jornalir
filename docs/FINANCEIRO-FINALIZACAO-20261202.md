@@ -124,7 +124,7 @@ Pré-requisitos: rotina da seção 2 decidida; templates desejados aprovados; se
 - Jornal IR: pg_cron já só chama a Vercel com trabalho (correções de 28/11); sininho só com aba visível; nenhum polling
   financeiro.
 - Informativo: `media-expiry` chamava a Vercel 288×/dia sem trabalho (≈8,6 mil/mês, ~21% das 40 mil invocações informadas).
-  Migration preparada no Informativo (`20261202100000_media_expiry_skip_when_idle.sql`, não aplicada). `equipment-master-sync`
+  Migration preparada no Informativo (`20261202150000_media_expiry_skip_when_idle.sql`, não aplicada; número escolhido para não coincidir com o `20261202100000` do Jornal IR). `equipment-master-sync`
   (96×/dia) **mantido**: a fila reversa fica no banco da Platform e um filtro no Informativo não a enxerga.
 - Medição por rota na Vercel (Observability) depende do login na conta oficial.
 
@@ -148,3 +148,20 @@ troca do domínio.
   `WHATSAPP_FINANCE_NOTIFICATIONS_SINCE`, `WHATSAPP_TEMPLATE_*` (7, após aprovação na Meta), `WHATSAPP_RECEIPT_PORTAL_READY`,
   `WHATSAPP_WEBHOOK_ENABLED`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`/`WHATSAPP_APP_SECRET` (status de entrega), `FINANCE_TELEGRAM_*`
   (5) e `FINANCE_PARTIAL_REMINDERS_ENABLED`. `WHATSAPP_BILLING_TEMPLATE` usa o padrão `fatura_disponivel` quando ausente.
+
+## 10. Conferência definitiva (02/12/2026, estado real da produção)
+
+- **Quem aciona `/api/cron/altnix-service-finance`: ninguém.** pg_cron do Jornal IR (4 jobs: matérias agendadas, edições, agenda
+  Telegram e separação de matérias, 1.440 execuções/24 h cada, 0 falhas) e do Informativo (8 jobs; destinos no Vault:
+  monitoramento de telas, feriados, expiração de mídia, patrimônio, clima/câmbio, leituras de apresentação); Platform sem pg_cron;
+  nenhuma função SQL dos três bancos contém a URL da rota (só a RPC `altnix_run_daily_service_finance`, que usa o texto como
+  nome de trava); nenhum job cita `service-finance`; crons da Vercel: `jornalir-sistema` e `jornalir` vazios; n8n local
+  (`altnix-n8n`, Botnix): 1 workflow, "01 - WhatsApp Inbound (MVP)", gatilho webhook do bridge, sem agenda e sem URL do
+  Jornal IR; `finance_daily_progress` vazio (a RPC nunca executou).
+- **`media-expiry` (Informativo):** a mesma rota é chamada pelo pg_cron (288/24 h, 0 falhas) e pelo cron diário da Vercel
+  (03:20 UTC). O processamento é idempotente; o cron diário da Vercel permanece como garantia (1/dia). A migration
+  (`20261202150000`) só filtra o pg_cron: as condições são as mesmas seleções da rota (expiração, troca programada e aviso a
+  retentar em toda execução; manutenção física na 1ª execução de cada hora). Não toca `equipment-master-sync-retry`,
+  `screen-connectivity-monitor` nem dados de exibição/comprovação.
+- **Portal:** produção `dpl_sRYHvWMzF3nrN31Xp3dKaxbpq2Ji` (01/12 11:51 UTC); a correção do menu (`0ecec630`) não está em
+  nenhuma branch remota, logo não está publicada.
