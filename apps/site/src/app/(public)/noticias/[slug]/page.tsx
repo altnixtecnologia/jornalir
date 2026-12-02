@@ -36,7 +36,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const description = getArticleDescription(article.subtitle, article.body);
   const canonical = `/noticias/${encodeURIComponent(article.slug)}`;
   const image = article.cover?.url
-    ? [{ url: article.cover.url, alt: article.cover.altText || article.title }]
+    ? [{
+      url: article.cover.url,
+      alt: article.cover.altText || article.title,
+      // og:image:width/height: a Meta recomenda as dimensões para a imagem aparecer já no primeiro compartilhamento.
+      ...(article.cover.width && article.cover.height ? { width: article.cover.width, height: article.cover.height } : {}),
+    }]
     : undefined;
   return {
     title: `${article.title} | Informativo Regional`,

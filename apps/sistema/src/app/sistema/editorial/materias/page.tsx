@@ -18,6 +18,7 @@ import {
   getNewspaperEditionService,
 } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+import { loadSocialStatesForArticles } from "../../../../lib/social/socialPanelData.server";
 import {
   listArticlesAdminPageSupabase,
   type MateriasDateField,
@@ -123,6 +124,9 @@ export default async function MateriasPage(
     getEditorialArticleStats(supabase),
   ]);
 
+  // Compartilhamento no Facebook: uma consulta só para as matérias desta página (sem a migration, nenhuma indicação).
+  const socialStates = await loadSocialStatesForArticles(supabase, articlePage.articles.map((article) => article.id));
+
   return (
     <div className="materias-mobile-page">
       <ModuleHeader
@@ -147,6 +151,7 @@ export default async function MateriasPage(
         pageSize={articlePage.pageSize}
         totalPages={articlePage.totalPages}
         filters={filters}
+        socialStates={socialStates}
       />
     </div>
   );

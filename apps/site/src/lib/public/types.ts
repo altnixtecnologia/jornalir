@@ -21,6 +21,9 @@ export interface PublicArticleMedia {
   altText?: string;
   caption?: string;
   credit?: string;
+  /** Dimensões da imagem (quando conhecidas) — usadas em og:image:width/height. */
+  width?: number;
+  height?: number;
 }
 
 /**

@@ -14,6 +14,7 @@ import {
 import { isDefaultTextStyle } from "../../../../features/editorial/textStyle";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { recordAuditEventSupabase } from "../../../../providers/supabase/auditEvents.supabase";
+import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
 
 const LIST_PATH = "/sistema/editorial/materias";
 
@@ -151,6 +152,8 @@ export async function createArticle(
     if (intent === "publish") {
       await articleService.publishNow(articleId, AUDIT);
       await logArticleEvent(client, AUDIT.actorId, articleId, "publish", { title: payload.title.trim(), statusChange: "Rascunho → Publicado" });
+      // Compartilhamento "ao publicar" (se houver): roda já, sem esperar o minuto do pg_cron.
+      kickSocialPublicationsAfterResponse();
     } else if (intent === "schedule") {
       await articleService.schedule(
         articleId,
@@ -241,6 +244,8 @@ export async function updateArticle(
       if (current.status !== "published") {
         await articleService.publishNow(id, AUDIT);
         await logArticleEvent(client, AUDIT.actorId, id, "publish", { title, statusChange: `${statusLabel[current.status]} → Publicado` });
+        // Só na transição para publicada; salvar uma matéria já publicada não aciona compartilhamento.
+        kickSocialPublicationsAfterResponse();
       } else {
         await logArticleEvent(client, AUDIT.actorId, id, "update", { title });
       }

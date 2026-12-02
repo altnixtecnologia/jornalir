@@ -1,0 +1,118 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getArticleService } from "../../../../composition/editorial";
+import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
+import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
+import { normalizeSocialMessage, socialCardDescription, validateSocialMessage } from "../../../../lib/social/socialText";
+import type { SocialShareMode } from "../../../../lib/social/socialTypes";
+
+const LIST_PATH = "/sistema/editorial/materias";
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export type SocialActionResult =
+  | { ok: true; message: string }
+  | { ok: false; error: string; needsRepublishConfirm?: boolean; notInstalled?: boolean };
+
+function rpcFailure(error: { code?: string; message?: string } | null): SocialActionResult {
+  const code = error?.code ?? "";
+  if (code === "PGRST202" || code === "42883" || code === "42P01" || code === "PGRST205") {
+    return { ok: false, notInstalled: true, error: "O compartilhamento em redes sociais ainda não foi instalado no banco." };
+  }
+  if (code === "23505" && /Confirme para publicar novamente/.test(error?.message ?? "")) {
+    return { ok: false, needsRepublishConfirm: true, error: error?.message ?? "Esta matéria já foi compartilhada." };
+  }
+  // As RPCs devolvem mensagens próprias em português; qualquer outra coisa vira mensagem genérica (sem detalhe interno).
+  const own = ["42501", "22023", "P0002", "55000", "23505"].includes(code);
+  return { ok: false, error: own && error?.message ? error.message : "Não foi possível concluir a operação. Tente novamente." };
+}
+
+function revalidate(articleId: string): void {
+  revalidatePath(LIST_PATH);
+  revalidatePath(`${LIST_PATH}/${articleId}`);
+}
+
+/**
+ * Pede (ou atualiza, se ainda programado) o compartilhamento da matéria no Facebook. A permissão é a existente de
+ * publicar matérias (verificada aqui e de novo dentro da RPC). `requestKey` vem do navegador e torna o pedido idempotente.
+ */
+export async function requestSocialShare(input: {
+  articleId: string;
+  mode: SocialShareMode;
+  message: string;
+  scheduledFor?: string;
+  requestKey: string;
+  confirmRepublish?: boolean;
+}): Promise<SocialActionResult> {
+  const permission = await checkModuleAction("editorial", "materias_publicar");
+  if (permission) return { ok: false, error: permission };
+  if (!UUID.test(input.articleId) || !UUID.test(input.requestKey)) return { ok: false, error: "Requisição inválida." };
+  if (!["on_publish", "scheduled", "manual"].includes(input.mode)) return { ok: false, error: "Modalidade inválida." };
+  const messageError = validateSocialMessage(input.message);
+  if (messageError) return { ok: false, error: messageError };
+  let scheduledFor: string | null = null;
+  if (input.mode === "scheduled") {
+    const parsed = Date.parse(input.scheduledFor ?? "");
+    if (!Number.isFinite(parsed)) return { ok: false, error: "Informe a data e a hora do compartilhamento." };
+    scheduledFor = new Date(parsed).toISOString();
+  }
+
+  const client = createSupabaseServerClient();
+  // Prévia gravada para histórico a partir da matéria no servidor (não confia em dados do navegador).
+  let preview: Record<string, unknown> = {};
+  try {
+    const article = await getArticleService(client).getById(input.articleId);
+    preview = {
+      title: article.title.slice(0, 300),
+      description: socialCardDescription(article.subtitle, article.body),
+      coverMediaId: article.media.find((item) => item.role === "cover")?.mediaAssetId ?? null,
+    };
+  } catch {
+    return { ok: false, error: "Matéria não encontrada." };
+  }
+
+  const { error } = await client.rpc("request_social_publication", {
+    p_article_id: input.articleId,
+    p_network: "facebook",
+    p_mode: input.mode,
+    p_message: normalizeSocialMessage(input.message),
+    p_scheduled_for: scheduledFor,
+    p_request_key: input.requestKey,
+    p_preview: preview,
+    p_confirm_republish: Boolean(input.confirmRepublish),
+  });
+  if (error) return rpcFailure(error);
+
+  if (input.mode === "manual") kickSocialPublicationsAfterResponse();
+  revalidate(input.articleId);
+  const message = input.mode === "manual"
+    ? "Compartilhamento enviado para processamento."
+    : input.mode === "on_publish"
+      ? "Será compartilhada quando a matéria entrar no ar."
+      : "Compartilhamento programado.";
+  return { ok: true, message };
+}
+
+export async function cancelSocialShare(id: string, articleId: string): Promise<SocialActionResult> {
+  const permission = await checkModuleAction("editorial", "materias_publicar");
+  if (permission) return { ok: false, error: permission };
+  if (!UUID.test(id) || !UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
+  const { error } = await createSupabaseServerClient().rpc("cancel_social_publication", { p_id: id });
+  if (error) return rpcFailure(error);
+  revalidate(articleId);
+  return { ok: true, message: "Agendamento cancelado." };
+}
+
+export async function retrySocialShare(id: string, articleId: string, confirmNotPublished = false): Promise<SocialActionResult> {
+  const permission = await checkModuleAction("editorial", "materias_publicar");
+  if (permission) return { ok: false, error: permission };
+  if (!UUID.test(id) || !UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
+  const { error } = await createSupabaseServerClient().rpc("retry_social_publication", {
+    p_id: id, p_confirm_not_published: confirmNotPublished,
+  });
+  if (error) return rpcFailure(error);
+  kickSocialPublicationsAfterResponse();
+  revalidate(articleId);
+  return { ok: true, message: "Nova tentativa enviada para processamento." };
+}

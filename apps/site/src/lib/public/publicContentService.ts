@@ -39,6 +39,8 @@ interface MediaRow {
   alt_text: string | null;
   caption: string | null;
   credit: string | null;
+  width?: number | null;
+  height?: number | null;
 }
 interface PlacementRow {
   article_id: string;
@@ -57,6 +59,7 @@ function mediaRowToDomain(row: MediaRow): PublicArticleMedia {
     altText: row.alt_text ?? undefined,
     caption: row.caption ?? undefined,
     credit: row.credit ?? undefined,
+    ...(row.width && row.height && row.width > 0 && row.height > 0 ? { width: row.width, height: row.height } : {}),
   };
 }
 
@@ -334,16 +337,22 @@ export async function getPublicArticleBySlug(slug: string): Promise<PublicArticl
   // o título/corpo já foi carregado com sucesso acima. Degrada para "sem
   // mídia" e loga, em vez de propagar (diferente do erro acima, que é a
   // consulta principal e deve sempre propagar de verdade).
-  const { data: mediaData, error: mediaError } = await client
+  // Dimensões (width/height) servem às tags og:image:width/height. Enquanto a view ainda não tiver essas colunas
+  // (migration 20261202200000 não aplicada), repete a consulta original — a página nunca perde a mídia por isso.
+  const mediaQuery = (columns: string) => client
     .from("public_article_media")
-    .select("article_id, media_id, role, sort_order, url, alt_text, caption, credit")
+    .select(columns)
     .eq("article_id", row.id)
     .order("role", { ascending: false })
     .order("sort_order", { ascending: true });
+  let { data: mediaData, error: mediaError } = await mediaQuery("article_id, media_id, role, sort_order, url, alt_text, caption, credit, width, height");
+  if (mediaError?.code === "42703" || mediaError?.code === "PGRST204") {
+    ({ data: mediaData, error: mediaError } = await mediaQuery("article_id, media_id, role, sort_order, url, alt_text, caption, credit"));
+  }
   if (mediaError) {
     console.error(`[publicContentService] Falha ao buscar mídia do artigo ${row.id} (slug=${slug}): ${mediaError.message}`);
   }
-  const media = mediaError ? [] : ((mediaData ?? []) as MediaRow[]).map(mediaRowToDomain);
+  const media = mediaError ? [] : ((mediaData ?? []) as unknown as MediaRow[]).map(mediaRowToDomain);
 
   const sectionById = new Map(sections.map((s) => [s.id, s]));
   const localityById = new Map(localities.map((l) => [l.id, l]));

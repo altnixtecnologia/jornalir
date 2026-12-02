@@ -14,6 +14,8 @@ import {
   getMediaAssetsByIdsSupabase,
   listRecentMediaAssetsSupabase,
 } from "../../../../../providers/supabase/mediaAssetRepository.supabase";
+import { loadSocialPanelData } from "../../../../../lib/social/socialPanelData.server";
+import { socialCardDescription } from "../../../../../lib/social/socialText";
 
 export default async function MateriaEditPage(
   props: {
@@ -31,18 +33,28 @@ export default async function MateriaEditPage(
   if (!article) notFound();
 
   const linkedMediaIds = article.media.map((item) => item.mediaAssetId);
-  const [sections, localities, recentMedia, linkedMedia, editions] = await Promise.all([
+  const [sections, localities, recentMedia, linkedMedia, editions, social] = await Promise.all([
     getEditorialSectionService(supabase).list(),
     getLocalityService(supabase).list(),
     listRecentMediaAssetsSupabase(supabase, 60),
     getMediaAssetsByIdsSupabase(supabase, linkedMediaIds),
     getNewspaperEditionService(supabase).list(),
+    loadSocialPanelData(supabase, article.id),
   ]);
 
   // Sempre mantém disponíveis as mídias já vinculadas à matéria, mesmo que
   // sejam antigas e estejam fora das 60 mais recentes da biblioteca.
   const mediaById = new Map([...linkedMedia, ...recentMedia].map((asset) => [asset.id, asset]));
   const mediaAssets = [...mediaById.values()];
+
+  // Cartão do Facebook = tags Open Graph da matéria no portal (título, mesma descrição do portal e capa).
+  const coverId = article.media.find((item) => item.role === "cover")?.mediaAssetId;
+  const cover = coverId ? mediaById.get(coverId) : undefined;
+  const socialCard = {
+    title: article.title,
+    description: socialCardDescription(article.subtitle, article.body),
+    image: cover?.url ? { url: cover.url, alt: cover.altText || article.title } : null,
+  };
 
   const initialTab =
     searchParams?.aba === "imagens" || searchParams?.aba === "publicacao"
@@ -74,6 +86,7 @@ export default async function MateriaEditPage(
         mediaAssets={mediaAssets}
         editions={editions}
         initialTab={initialTab}
+        social={{ ...social, card: socialCard }}
       />
     </>
   );

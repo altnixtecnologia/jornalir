@@ -1,5 +1,51 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (33) — Compartilhamento de matérias na Página do Facebook (SOMENTE LOCAL; integração real desligada)
+
+Mesma branch `fix/perfil-mostrar-senha-20261202` (acumulado com as entradas 31 e 32). Sem push, deploy, migration em
+produção ou postagem real. Detalhes completos, configuração da Meta e roteiro de ativação:
+`docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`.
+
+- **Editor:** seção "Redes sociais" na aba Publicação.
+  - Texto próprio; "Usar título e resumo"; aviso e remoção de Markdown.
+  - Modalidades: ao publicar, em data e horário, ou depois/agora.
+  - Prévia do cartão; histórico; tentar de novo (situação incerta exige confirmação); cancelar; republicar com confirmação.
+- **Listagem:** ícone "f" de 18 px na célula de Notificação, sem coluna nova, com as 5 situações e um painel de ações.
+  - Largura da tabela inalterada; altura da linha inalterada de 1.280 px para cima (+4 px em 1.024 px).
+- **Envio:** Graph API v27.0, `POST /{page-id}/feed` com `message` + `link` (cartão nativo do Open Graph), precedido de
+  `POST /?id={url}&scrape=true`, a atualização oficial do cache que substitui o "Atualizar anexo compartilhado".
+- **Bloqueios:**
+  - matéria precisa estar no ar;
+  - link só no domínio oficial, com conferência de 200, `og:url` idêntico e imagem pública antes de enviar;
+  - endereço da Vercel nunca é usado;
+  - chave `social_publication_settings.facebook_enabled = false`;
+  - job `social-publications-worker` criado desativado.
+- **Infraestrutura reaproveitada:**
+  - pg_cron + pg_net + Vault, no padrão de `invoke_edition_materias_cron`: só chama a Vercel com trabalho e chave ligada;
+  - `after()` para o disparo imediato;
+  - `audit_events`; a permissão existente `materias_publicar`.
+  - Sem serviço novo, sem polling e sem cópia de imagens.
+- **Duplicidade:** chave de requisição, trava consultiva, índices únicos, `SKIP LOCKED` e conclusão guardada.
+  - Resposta incerta ou processamento interrompido vira `uncertain`, que nunca é reenviado sozinho.
+- **Portal:** `og:image:width` e `og:image:height`, a partir das dimensões existentes. A view `public_article_media` ganhou duas
+  colunas no fim, e há fallback se a migration ainda não existir.
+- **Achado:** `og:url` e canonical apontam hoje para `jornalir.vercel.app` (falta `NEXT_PUBLIC_SITE_URL`). Definir na troca do
+  DNS, senão o worker bloqueia o compartilhamento.
+- **Migration local:** `supabase/migrations/20261202200000_social_publications_facebook.sql` (não aplicada).
+- **Testes:**
+  - `social-publications.test.ts`: 18/18;
+  - SQL: 37 verificações em Postgres 18 descartável, migration reaplicável;
+  - suítes relacionadas: sistema 83/83 e portal 60/60; `tsc` limpo nos dois;
+  - responsividade: 6 situações × 5 larguras.
+- **Pendências do proprietário:**
+  - gerar o token de Página: permissões `pages_manage_posts`, `pages_read_engagement` e `pages_show_list`, aplicativo da Meta
+    existente se o portfólio for o mesmo;
+  - configurar as variáveis;
+  - trocar o DNS;
+  - aplicar a migration;
+  - homologar com uma matéria.
+- **Instagram:** só a estrutura foi preparada (rede genérica e `SocialPublisher`); nada foi implementado.
+
 ## 02/12/2026 (32) — Matérias: ordenação padrão por usuário (SOMENTE LOCAL; acumulado com a entrada 31)
 
 Mesma branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy ou migration.

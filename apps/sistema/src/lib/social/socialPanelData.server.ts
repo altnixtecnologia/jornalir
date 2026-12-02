@@ -1,0 +1,90 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { cookies } from "next/headers";
+import { isLocalPreviewEnabled } from "../auth/localPreview";
+import { publicSiteDisplayHost } from "./publicSiteUrl";
+import { latestSocialByArticle } from "./socialPublicationState";
+import { socialIntegrationConfigStatus } from "./socialPublicationRunner.server";
+import { SOCIAL_PUBLICATION_COLUMNS, type SocialPublicationRow } from "./socialTypes";
+
+type HistoryRow = SocialPublicationRow & { requested_by_name?: string | null };
+
+/**
+ * Dados da seção "Redes sociais" do editor: histórico da matéria, situação da integração e permissão. Leitura com o
+ * cliente do próprio usuário (RLS). Se a migration ainda não estiver aplicada, a seção aparece como "não instalada".
+ */
+export async function loadSocialPanelData(client: SupabaseClient, articleId: string): Promise<{
+  history: HistoryRow[];
+  integration: { installed: boolean; enabled: boolean; credentials: boolean; domainOk: boolean; domainReason?: string; displayHost: string };
+  canShare: boolean;
+}> {
+  const config = socialIntegrationConfigStatus();
+  if (isLocalPreviewEnabled()) {
+    const history = await previewSocialRows(articleId);
+    return {
+      history: history.map((row) => ({ ...row, requested_by_name: "Visualização Local" })),
+      integration: { installed: true, enabled: false, credentials: false, domainOk: false, domainReason: config.domain.reason, displayHost: publicSiteDisplayHost(null) },
+      canShare: true,
+    };
+  }
+  const [historyResult, settingsResult, permission] = await Promise.all([
+    client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
+      .eq("article_id", articleId).order("created_at", { ascending: false }).limit(10),
+    client.from("social_publication_settings").select("facebook_enabled").maybeSingle(),
+    client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
+  ]);
+  const installed = !historyResult.error && !settingsResult.error;
+  const history = (installed ? historyResult.data ?? [] : []) as unknown as HistoryRow[];
+  const requesterIds = [...new Set(history.map((row) => row.requested_by))];
+  if (requesterIds.length) {
+    const { data } = await client.from("profiles").select("id,name").in("id", requesterIds);
+    const names = new Map((data ?? []).map((profile: { id: string; name: string | null }) => [profile.id, profile.name]));
+    for (const row of history) row.requested_by_name = names.get(row.requested_by) ?? null;
+  }
+  return {
+    history,
+    integration: {
+      installed,
+      enabled: Boolean(settingsResult.data?.facebook_enabled),
+      credentials: config.credentials,
+      domainOk: config.domain.ok,
+      domainReason: config.domain.reason,
+      displayHost: publicSiteDisplayHost(config.domain.baseUrl ?? null),
+    },
+    canShare: !permission.error && permission.data === true,
+  };
+}
+
+/** Uma consulta por página da listagem (somente as matérias exibidas); sem a migration, devolve vazio. */
+export async function loadSocialStatesForArticles(client: SupabaseClient, articleIds: string[]): Promise<Record<string, SocialPublicationRow>> {
+  if (!articleIds.length) return {};
+  if (isLocalPreviewEnabled()) {
+    const rows = (await Promise.all(articleIds.map(previewSocialRows))).flat();
+    return Object.fromEntries(latestSocialByArticle(rows));
+  }
+  const { data, error } = await client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
+    .in("article_id", articleIds).eq("network", "facebook").order("created_at", { ascending: false }).limit(articleIds.length * 3);
+  if (error || !data) return {};
+  return Object.fromEntries(latestSocialByArticle(data as unknown as SocialPublicationRow[]));
+}
+
+/**
+ * SOMENTE visualização local (NODE_ENV=development + SYSTEM_LOCAL_PREVIEW=1, sem banco real): situação fictícia escolhida
+ * pelo cookie ir_preview_social (none|scheduled|pending|shared|failed|uncertain), para conferir a interface. Nunca em produção.
+ */
+async function previewSocialRows(articleId: string): Promise<SocialPublicationRow[]> {
+  const state = (await cookies()).get("ir_preview_social")?.value ?? "none";
+  if (!["scheduled", "pending", "shared", "failed", "uncertain"].includes(state)) return [];
+  const now = Date.now();
+  const base: SocialPublicationRow = {
+    id: "00000000-0000-4000-8000-0000000000f1", article_id: articleId, network: "facebook", mode: "on_publish", status: "scheduled",
+    message: "Texto de exemplo da publicação no Facebook.\n\nSegunda linha.", scheduled_for: null, link_url: null, republish_of: null,
+    requested_by: "00000000-0000-0000-0000-000000000000", attempts: 0, next_attempt_at: null, external_post_id: null, external_url: null,
+    shared_at: null, error_kind: null, last_error: null, created_at: new Date(now - 3_600_000).toISOString(), updated_at: new Date(now - 600_000).toISOString(),
+  };
+  if (state === "scheduled") return [{ ...base, mode: "scheduled", scheduled_for: new Date(now + 86_400_000).toISOString() }];
+  if (state === "pending") return [{ ...base, status: "processing", attempts: 1 }];
+  if (state === "shared") return [{ ...base, status: "published", attempts: 1, external_post_id: "1_2", external_url: "https://www.facebook.com/", shared_at: new Date(now - 600_000).toISOString() }];
+  if (state === "failed") return [{ ...base, status: "failed", attempts: 1, error_kind: "auth", last_error: "Token da Página inválido ou expirado (código 190). Gere um novo token de Página." }];
+  return [{ ...base, status: "uncertain", attempts: 1, error_kind: "uncertain", last_error: "Sem resposta da Meta ao publicar (TimeoutError). Confira a Página." }];
+}

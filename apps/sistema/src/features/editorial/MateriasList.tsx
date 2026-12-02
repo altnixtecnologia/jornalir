@@ -20,6 +20,8 @@ import {
 import { PaginationControls } from "./PaginationControls";
 import { MateriasSortPreferenceButton } from "./MateriasSortPreferenceButton";
 import type { MateriasSortPreference } from "../../lib/editorial/materiasSortPreference";
+import { SocialShareBadge } from "./SocialShareBadge";
+import type { SocialPublicationRow } from "../../lib/social/socialTypes";
 
 export interface MateriasListFilters {
   q: string;
@@ -49,6 +51,8 @@ interface MateriasListProps {
   pageSize: number;
   totalPages: number;
   filters: MateriasListFilters;
+  /** Situação do compartilhamento no Facebook das matérias desta página (uma consulta por página). */
+  socialStates?: Record<string, SocialPublicationRow>;
 }
 
 const STATUS_OPTIONS: ArticleStatus[] = ["draft", "adjusting", "scheduled", "published", "archived"];
@@ -104,6 +108,7 @@ export function MateriasList({
   pageSize,
   totalPages,
   filters,
+  socialStates,
 }: MateriasListProps): JSX.Element {
   // Destaques são filtrados apenas na página atual; demais filtros rodam no banco.
   const [highlightFilter, setHighlightFilter] = useState<HighlightFilter>("all");
@@ -413,7 +418,12 @@ export function MateriasList({
                       <td>{section?.name ?? "—"}</td><td>{locality?.name ?? "—"}</td>
                       <td><span className={`status-pill status-pill--${article.status}`}>{articleStatusLabels[article.status]}</span></td>
                       <td><PublicationCell article={article} /></td>
-                      <td><span className={`notification-pill notification-pill--${article.notificationMode}`}>{notificationLabels[article.notificationMode]}</span></td>
+                      <td>
+                        <span className="notification-social-cell">
+                          <span className={`notification-pill notification-pill--${article.notificationMode}`}>{notificationLabels[article.notificationMode]}</span>
+                          <SocialShareBadge article={article} row={socialStates?.[article.id]} editHref={articleEditHref(article.id, listQuery)} />
+                        </span>
+                      </td>
                       <td><span className={`placement-pill${hasPlacement ? "" : " placement-pill--muted"}`}>{placementLabels[article.placement.type]}</span></td>
                       <td>{renderRemoveButton(article)}</td>
                     </tr>
@@ -452,6 +462,9 @@ export function MateriasList({
                     </div>
                   </Link>
                   {canRemove(article) ? <div className="materia-card-remove">{renderRemoveButton(article)}</div> : null}
+                  <div className="materia-card-social">
+                    <SocialShareBadge article={article} row={socialStates?.[article.id]} editHref={articleEditHref(article.id, listQuery)} />
+                  </div>
                 </li>
               );
             })}

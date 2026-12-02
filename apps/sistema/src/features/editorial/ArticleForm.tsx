@@ -55,6 +55,7 @@ import {
 import { DEFAULT_TEXT_STYLE, textStyleToCss } from "./textStyle";
 import { UFS } from "./geoStates";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
+import { SocialSharePanel, type SocialSharePanelProps } from "./SocialSharePanel";
 
 const UNSAVED_CHANGES_MESSAGE =
   "Existem alterações não salvas nesta matéria. Deseja realmente sair sem salvar?";
@@ -74,6 +75,8 @@ interface ArticleFormProps {
   pautaId?: string;
   /** Listagem de origem (página, filtros e ordenação), já validada no servidor. Ausente = listagem padrão. */
   listReturnHref?: string;
+  /** Seção "Redes sociais" (somente matérias já salvas). */
+  social?: Omit<SocialSharePanelProps, "article">;
 }
 
 const PLACEMENT_OPTIONS: EditorialPlacementType[] = [
@@ -98,6 +101,7 @@ export function ArticleForm({
   initialBody = "",
   pautaId,
   listReturnHref,
+  social,
 }: ArticleFormProps): JSX.Element {
   const router = useRouter();
   // Destino do Voltar: a listagem de onde a matéria foi aberta. O contexto vem no link (?lista=) e fica guardado nesta
@@ -827,6 +831,16 @@ export function ArticleForm({
                 )}
               </div>
             </section>
+
+            {article && social ? (
+              <SocialSharePanel
+                article={{
+                  id: article.id, title: article.title, subtitle: article.subtitle, status: article.status,
+                  scheduledAt: article.scheduledAt, publishedAt: article.publishedAt,
+                }}
+                {...social}
+              />
+            ) : null}
           </div>
 
           <aside className="article-step-aside">
