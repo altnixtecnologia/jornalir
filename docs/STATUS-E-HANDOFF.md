@@ -1,5 +1,32 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (30) — Execução final autorizada: classificação do teste, portal, consumo do Informativo e rotina diária
+
+1. **Título de teste de R$ 5,00 (`adc14e35…`) classificado** pelo script `docs/operacao/classificar-teste-5-reais-20261129.sql`.
+   - `report_excluded_at` 2026-12-02 03:00 UTC, motivo registrado, responsável = proprietário.
+   - Preservados: pagamento, recibo de R$ 5,00 sem estorno e as duas cobranças (paga e cancelada).
+   - `altnix_finance_portfolio_summary` (relatórios e portal) passou a mostrar recebido no período 0 e nenhum último recebimento.
+2. **Portal `jornalir`:** GitHub com push fast-forward `6670ff6e → a9866476` (inclui o teste do Asaas `55b7b76c`, o menu `0ecec630`
+   e os documentos). Deploy pré-compilado (build Linux em contêiner) `dpl_F2mQ1ameMvEp8jo3XVn5EZ9vSBAG`, promovido em
+   `jornalir.vercel.app`.
+   - Rollback: `dpl_sRYHvWMzF3nrN31Xp3dKaxbpq2Ji`.
+   - Menu sem sobreposição em 1.024, 1.100 e 1.280 px (medido no publicado).
+   - Sistema administrativo não republicado (só teste mudou). Nenhum deploy disparado pelos pushes.
+3. **Informativo:** migration `20261202150000_media_expiry_skip_when_idle` aplicada, com ledger confirmado, em `main`
+   (`90a306c9 → d52f71e9`).
+   - Job `media-expiry` continua a cada 5 min; a execução de 03:10 UTC teve sucesso; sem trabalho, não chama a Vercel.
+   - Cópia da função anterior guardada para reversão. Sem deploy.
+4. **Rotina financeira diária:** migration `20261202170000_altnix_service_finance_daily_cron` aplicada (ledger confirmado).
+   - Job único `altnix-service-finance-daily` (id 6), `5 11 * * *` = **08:05 em Brasília**.
+   - Usa o segredo já existente no Vault (`edition_materias_cron_secret` = `CRON_SECRET`, comprovado por 720 respostas 200 das
+     rotas que validam o mesmo segredo); nenhuma credencial criada ou exposta.
+   - Criado desativado e validado por chamada manual (request 70303): HTTP 200 `{"status":"disabled", telegram disabled,
+     partialReminders disabled}`. Contadores de envios, Telegram, lembretes, fila, cobranças, recibos, progresso e sininho
+     inalterados. Depois foi **ativado**.
+   - Efeito real só quando o proprietário ligar as travas (`JORNALIR_SERVICE_FINANCE_WORKER_ENABLED`, hoje `false`;
+     `WHATSAPP_AUTOMATIC_FINANCE_ENABLED`, `FINANCE_TELEGRAM_ENABLED`, `FINANCE_PARTIAL_REMINDERS_ENABLED`, ausentes).
+- Não alterados: credenciais, templates, bots, financeiro legado, contratos, NFS-e, editorial, DNS e APKs.
+
 ## 02/12/2026 (29) — Finalização financeira prioritária (SOMENTE LOCAL; nada publicado)
 
 Branch `fix/financeiro-finalizacao-20261202` (a partir de `6670ff6e`). Detalhes em `docs/FINANCEIRO-FINALIZACAO-20261202.md`.

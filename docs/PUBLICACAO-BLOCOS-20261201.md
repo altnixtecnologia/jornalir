@@ -178,3 +178,14 @@ site. O proprietário verifica o portal depois. Nenhuma auditoria ou mudança no
   - As alterações de dados editoriais (status (28)) foram feitas diretamente no banco, com auditoria, e já aparecem no
     portal sem deploy.
 - **Pendente (proprietário):** conferência autenticada do cabeçalho e da listagem em 1.280 px, com o usuário real.
+
+## Publicação da finalização financeira (02/12/2026, autorizada)
+
+- **GitHub:** `solicitacoes-financeiro-contratos-irc-20261031` `6670ff6e → a9866476` (fast-forward, sem force, sem Actions) e
+  depois os documentos e a migration da rotina diária. Branch `fix/financeiro-finalizacao-20261202` enviada.
+- **`jornalir` (portal, `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`, conta Suporte Altnix):** `dpl_F2mQ1ameMvEp8jo3XVn5EZ9vSBAG`
+  (commit `a9866476`), build Linux pré-compilado, smoke (/, /noticias, /jornal-online, /editoria, manifest = 200), promovido.
+  Rollback: `dpl_sRYHvWMzF3nrN31Xp3dKaxbpq2Ji`. Menu conferido em 1.024/1.100/1.280 px. DNS e domínio inalterados.
+- **Não republicados:** `jornalir-sistema` (só teste mudou), Informativo e Platform.
+- **Banco do Jornal IR:** migration `20261202170000_altnix_service_finance_daily_cron` (job diário 08:05 Brasília, validado
+  desligado e depois ativado; ver status (30)). **Banco do Informativo:** `20261202150000_media_expiry_skip_when_idle`.
