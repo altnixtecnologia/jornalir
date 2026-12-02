@@ -157,3 +157,24 @@ site. O proprietário verifica o portal depois. Nenhuma auditoria ou mudança no
   - retorno à página, filtros e rolagem da listagem;
   - arraste das fotos;
   - salvamento real de uma matéria.
+
+## Publicação da finalização editorial (01/12/2026, autorizada)
+
+- **GitHub:** `solicitacoes-financeiro-contratos-irc-20261031` foi de `57689b95` para `bf91354b` (fast-forward, sem
+  force, sem Actions). A branch `fix/listagem-materias-20261201` também foi enviada.
+  - O código publicado é só CSS do `apps/sistema`:
+    - `195c0aed`: listagem de matérias;
+    - `bf91354b`: cabeçalho global entre 881 e 1.599 px.
+  - O restante é documentação e testes.
+- **`jornalir-sistema`** (`prj_feFmo15MHIg709l6QFW27LLnJhpU`, conta `suportealtnix@gmail.com`, sem o `VERCEL_TOKEN`
+  antigo): `dpl_9NwunPpC1CNiYHvg3Qwoy5qmAeg8` (commit `bf91354b`), READY e promovido em `controle.altnix.com.br`.
+  - Rollback: `dpl_8zdBrnN6UALb4AQGPLCnaTvFfE7k`.
+  - Build Linux pré-compilado em contêiner a partir do commit exato; contêiner removido em seguida.
+- **Verificação:**
+  - antes da promoção, `/login` respondeu 200 com o CSS novo e `/sistema` sem sessão redirecionou para o login;
+  - depois da promoção, `controle.altnix.com.br/login` respondeu 200 e serve o CSS `4a2468aca9ca4ac3.css`, que
+    contém as duas faixas novas do cabeçalho.
+- **Não publicados:** portal, Informativo e Platform. Nenhuma migration.
+  - As alterações de dados editoriais (status (28)) foram feitas diretamente no banco, com auditoria, e já aparecem no
+    portal sem deploy.
+- **Pendente (proprietário):** conferência autenticada do cabeçalho e da listagem em 1.280 px, com o usuário real.
