@@ -6,6 +6,11 @@ import {
   needsManualAsaasPaymentReconciliation,
 } from "../src/lib/financeiro/asaasLatePaymentAttention";
 
+// O checkout no Windows (core.autocrlf=true) grava o fonte com CRLF; as buscas textuais abaixo usam "\n".
+// Sem normalizar, o teste falhava só no Windows (no repositório e no build Linux o arquivo é LF).
+const readWebhookSource = (): string =>
+  readFileSync(new URL("../src/app/api/integrations/asaas/webhook/route.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+
 const CHARGE = "08c5f55a-8b85-47b4-842d-911772dcd012";
 const RECEIVABLE = "c2fda66a-ff99-44fd-8d73-bdf849c251a5";
 
@@ -41,7 +46,7 @@ test("eventos diferentes da mesma cobrança não disparam vários avisos", () =>
 });
 
 test("webhook não tenta baixa de cobrança encerrada e registra primeiro o alerta", () => {
-  const source = readFileSync(new URL("../src/app/api/integrations/asaas/webhook/route.ts", import.meta.url), "utf8");
+  const source = readWebhookSource();
   const entry = source.indexOf('if (plan.settle)');
   const guard = source.indexOf("if (needsManualAsaasPaymentReconciliation(charge.status as string))", entry);
   const confirm = source.indexOf("await getPaymentChargeService(admin).confirmPixCharge(", entry);
@@ -58,7 +63,7 @@ test("webhook não tenta baixa de cobrança encerrada e registra primeiro o aler
 });
 
 test("evento PAYMENT_RECEIVED em processamento normal continua delegando ao banco a confirmação atômica", () => {
-  const source = readFileSync(new URL("../src/app/api/integrations/asaas/webhook/route.ts", import.meta.url), "utf8");
+  const source = readWebhookSource();
   const section = source.slice(source.indexOf('if (plan.settle)'), source.indexOf('} else if (eventType === "PAYMENT_OVERDUE")'));
   assert.match(section, /confirmPixCharge\(/);
   assert.match(section, /await notifyPaymentReceived\(/);
