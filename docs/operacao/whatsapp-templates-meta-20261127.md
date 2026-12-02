@@ -1,6 +1,11 @@
 # Templates de WhatsApp (Meta) — notificações ao cliente — 27/11/2026
 
 Documento de **proposta**. Nenhum template foi submetido à Meta e nenhuma configuração do provedor foi alterada.
+
+> **Pendência (02/12/2026, definição do proprietário; não implementada):** o Jornal IR deve **reaproveitar os modelos financeiros de
+> WhatsApp já existentes no Altnix Informativo**, sem criar modelos redundantes. Antes de submeter qualquer template abaixo,
+> comparar com os do Informativo e usar o equivalente já aprovado (nome, variáveis e categoria); submeter só o que não tiver
+> equivalente.
 Regra do sistema: **template não configurado = despacho desligado** (nada é enfileirado nem enviado) e nunca se envia
 texto livre como substituto. O nome APROVADO de cada template é informado em variável de ambiente.
 

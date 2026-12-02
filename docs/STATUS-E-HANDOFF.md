@@ -1,5 +1,33 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (31) — Meu perfil: botão mostrar/ocultar senha (SOMENTE LOCAL; acumulado para a próxima publicação)
+
+Branch `fix/perfil-mostrar-senha-20261202` (a partir de `f6242a85`, oficial). Sem push, deploy ou migration.
+
+- **Causa:** em `apps/sistema/src/features/perfil/ProfileSettings.tsx`, o `PasswordField` tinha o botão do olho **dentro** do
+  `label` do campo. A estrutura é inválida, porque um `label` não pode conter outro controle interativo; navegadores de celular
+  (Safari no iPhone, principalmente) desviam o toque para o campo, abrindo o teclado e perdendo o toque. O login já usa a
+  estrutura correta.
+- **Reprodução antes da correção:** Chromium, Firefox, WebKit e Edge, com mouse, ícone, teclado e toque emulado. Com cliques
+  automatizados, um clique já alternava em todos. A falha relatada não se reproduz em desktop nem com toque emulado; ela depende
+  do comportamento do navegador real do celular, que esses motores não reproduzem. A correção remove a estrutura inválida em vez
+  de contornar um caso específico.
+- **Correção (mesma aparência):**
+  - `label` só com o texto, apontando para o input; botão fora do `label`, no mesmo invólucro e com as mesmas classes do login;
+  - `type="button"` (não envia o formulário); `aria-controls` e `aria-pressed`;
+  - o botão não rouba o foco do campo: cursor e teclado do celular permanecem.
+  - Vale para os três campos: senha atual, nova senha e confirmação.
+- **Validação depois (preview local, senhas fictícias, nada enviado):** Chromium, Firefox, WebKit e Edge.
+  - 1 clique, toque, Enter ou Espaço alterna; valores preservados nos três campos; 0 envios do formulário.
+  - Clicar no rótulo foca o campo; Tab segue campo → olho → próximo campo; rótulo acessível alterna "Mostrar/Ocultar senha".
+  - Geometria idêntica à de antes (campo 611×36, botão 36×36 nas mesmas posições).
+- **Login:** já tinha o `label` separado e o botão fora dele; sem falha comprovada, não foi alterado.
+- **Testes:** novo `perfil-password-toggle.test.ts` (3/3); `tsc` limpo.
+- **Pendência registrada para desenvolvimento futuro (não implementada):** o Jornal IR deve reaproveitar os modelos financeiros de
+  WhatsApp já existentes no Altnix Informativo, conforme as últimas definições do proprietário, sem criar modelos redundantes.
+  Antes de submeter à Meta os 7 propostos em `docs/operacao/whatsapp-templates-meta-20261127.md`, comparar com os do Informativo
+  e mapear equivalentes (nome aprovado, variáveis e categoria).
+
 ## 02/12/2026 (30) — Execução final autorizada: classificação do teste, portal, consumo do Informativo e rotina diária
 
 1. **Título de teste de R$ 5,00 (`adc14e35…`) classificado** pelo script `docs/operacao/classificar-teste-5-reais-20261129.sql`.

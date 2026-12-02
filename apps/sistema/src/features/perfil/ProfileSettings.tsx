@@ -31,7 +31,13 @@ function EyeIcon({ open }: { open: boolean }): JSX.Element {
   );
 }
 
-/** Mesmo padrão visual de mostrar/ocultar senha já usado no login. */
+/**
+ * Mesmo padrão visual e estrutural de mostrar/ocultar senha já usado no login (02/12/2026): o `label` contém só o texto e
+ * aponta para o input; o botão fica FORA dele. Antes o botão estava dentro do `label`, estrutura inválida (um label não pode
+ * conter outro controle interativo) que navegadores de celular tratam desviando o toque para o campo (abre o teclado e o
+ * toque se perde), exigindo vários toques. O botão não rouba o foco do campo (o cursor e o teclado permanecem) e continua
+ * acessível pelo Tab, Enter e Espaço; `type="button"` impede o envio do formulário.
+ */
 function PasswordField({
   id,
   label,
@@ -47,8 +53,8 @@ function PasswordField({
 }): JSX.Element {
   const [show, setShow] = useState(false);
   return (
-    <label className="form-field" htmlFor={id}>
-      <span className="field-label">{label}</span>
+    <div className="form-field">
+      <label className="field-label" htmlFor={id}>{label}</label>
       <div className="login-password-wrap">
         <input
           id={id}
@@ -60,14 +66,16 @@ function PasswordField({
         <button
           type="button"
           className="login-password-toggle"
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setShow((value) => !value)}
           aria-label={show ? "Ocultar senha" : "Mostrar senha"}
           aria-pressed={show}
+          aria-controls={id}
         >
           <EyeIcon open={show} />
         </button>
       </div>
-    </label>
+    </div>
   );
 }
 
