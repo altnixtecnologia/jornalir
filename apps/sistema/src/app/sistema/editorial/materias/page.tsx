@@ -1,4 +1,11 @@
 import Link from "next/link";
+import { headers } from "next/headers";
+import {
+  DEFAULT_MATERIAS_SORT,
+  MATERIAS_SORT_HEADER,
+  parseMateriasSortPreference,
+  resolveMateriasSort,
+} from "../../../../lib/editorial/materiasSortPreference";
 import { ARTICLE_LIST_PATH, ARTICLE_LIST_RETURN_PARAM, sanitizeArticleListQuery } from "../../../../lib/editorial/articleListReturn";
 import type { ArticleStatus } from "@ir/types";
 import { EditorialSummaryCards } from "../../../../features/editorial/EditorialSummaryCards";
@@ -15,7 +22,6 @@ import {
   listArticlesAdminPageSupabase,
   type MateriasDateField,
   type MateriasSortColumn,
-  type SortDirection,
 } from "../../../../providers/supabase/articleRepository.supabase";
 
 function one(value: string | string[] | undefined): string {
@@ -40,12 +46,8 @@ const SORT_COLUMNS: MateriasSortColumn[] = [
   "notification",
 ];
 
-function asSortColumn(value: string): MateriasSortColumn {
-  return (SORT_COLUMNS as string[]).includes(value) ? (value as MateriasSortColumn) : "edition";
-}
-
-function asSortDir(value: string): SortDirection {
-  return value === "asc" ? "asc" : "desc";
+function isSortColumn(value: string): value is MateriasSortColumn {
+  return (SORT_COLUMNS as string[]).includes(value);
 }
 
 function asDateField(value: string): MateriasDateField | undefined {
@@ -74,6 +76,8 @@ export default async function MateriasPage(
 ): Promise<JSX.Element> {
   const searchParams = await props.searchParams;
   const supabase = createSupabaseServerClient();
+  const savedSort = parseMateriasSortPreference((await headers()).get(MATERIAS_SORT_HEADER)) ?? DEFAULT_MATERIAS_SORT;
+  const sort = resolveMateriasSort(one(searchParams?.sortBy), one(searchParams?.sortDir), savedSort, isSortColumn);
   const filters: MateriasListFilters = {
     q: one(searchParams?.q).trim(),
     status: asStatus(one(searchParams?.status)),
@@ -82,8 +86,10 @@ export default async function MateriasPage(
     origin: "all",
     editionId: asEditionId(one(searchParams?.edition)),
     includeArchived: one(searchParams?.includeArchived) === "1",
-    sortBy: asSortColumn(one(searchParams?.sortBy)),
-    sortDir: asSortDir(one(searchParams?.sortDir)),
+    sortBy: sort.sortBy,
+    sortDir: sort.sortDir,
+    sortExplicit: sort.explicit,
+    savedSort,
     dateField: asDateField(one(searchParams?.dateField)),
     dateFrom: asDateOnly(one(searchParams?.dateFrom)),
     dateTo: asDateOnly(one(searchParams?.dateTo)),
@@ -98,7 +104,7 @@ export default async function MateriasPage(
   const requestedPage = Math.max(1, Number(one(searchParams?.page)) || 1);
   const requestedPageSize = Number(one(searchParams?.pageSize)) || 48;
 
-  // A listagem original permanece. A edição é apenas a ordenação padrão.
+  // Ordenação no banco, antes da paginação: preferência salva do usuário (padrão: publicação, mais recente primeiro).
   const [articlePage, sections, localities, editions, stats] = await Promise.all([
     listArticlesAdminPageSupabase(supabase, {
       page: requestedPage, pageSize: requestedPageSize, search: filters.q,

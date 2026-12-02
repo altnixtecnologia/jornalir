@@ -1,5 +1,40 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (32) — Matérias: ordenação padrão por usuário (SOMENTE LOCAL; acumulado com a entrada 31)
+
+Mesma branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy ou migration.
+
+- **O que faz:**
+  - ícone de engrenagem ao lado de Aplicar/Limpar abre um painel "Ordenação padrão";
+  - critérios: data de publicação, edição do jornal ou título; ordem crescente ou decrescente;
+  - botões Salvar e Restaurar padrão. Padrão inicial: data de publicação, mais recente primeiro.
+- **Onde fica salvo:** `user_metadata.ir_materias_sort` do Supabase Auth, a estrutura de preferências do usuário que já existe.
+  - Vale por usuário, depois de sair e entrar e em qualquer dispositivo. Sem tabela nova e sem migration.
+  - O Auth mescla as chaves, então a gravação do nome do colaborador (`usuarios/actions.ts`) não apaga a preferência.
+- **Sem consulta extra:** o middleware, que já chama `getUser()` em toda requisição, repassa a preferência validada à página de
+  Matérias num cabeçalho interno (`x-ir-materias-sort`, sempre substituído no servidor). A página ordena no banco antes da
+  paginação (mesmas ordenações já indexadas da listagem). Abrir o painel não consulta nada; só "Salvar" grava.
+- **Temporária × padrão:**
+  - clicar num cabeçalho de coluna põe `sortBy`/`sortDir` na URL e vale só naquela navegação, sem alterar a preferência;
+  - sem esses parâmetros, vale a preferência. A linha "Ordenação" indica "padrão" ou "temporária · usar padrão".
+  - Paginação, filtros e o retorno após editar uma matéria preservam o que estiver na URL.
+- **"Data de publicação"** é a coluna já existente `editorial_sort_at` (publicação nas publicadas, programação nas agendadas,
+  última atualização nos rascunhos), a mesma da coluna "Publicação/Programação". Nenhuma data ou vínculo com edição é alterado.
+- **Layout:** ícone de 32×32 px na mesma linha de Aplicar/Limpar; o painel flutua sobre a página, alinhado ao ícone e sempre
+  dentro da tela.
+  - No celular, rola até ficar visível acima da barra inferior.
+  - Barra de filtros com a mesma altura, com e sem o ícone e com o painel aberto (1.920, 1.366, 1.280, 1.024 e 390 px),
+    sem rolagem lateral; Esc e clique fora fecham.
+- **Mudança de padrão:** antes, sem parâmetros, a listagem abria por edição (decrescente). Agora abre pela preferência do
+  usuário (padrão: data de publicação). O teste `editorial-header-mini-cards` foi atualizado para a regra nova, por decisão do
+  proprietário.
+- **Testes:**
+  - novo `materias-sort-preference.test.ts` (6/6); encontrou e corrigiu a aceitação de `date:desc:x`;
+  - suítes relacionadas: 58/58; `tsc` limpo.
+  - Preview local: a gravação real não é testável (Supabase fictício); o salvar mostrou o aviso de erro corretamente.
+- **Conferir após publicar:** salvar "Título A → Z", sair e entrar de novo e confirmar a ordem; clicar num cabeçalho e confirmar
+  que, ao voltar pela "usar padrão", a preferência continua.
+
 ## 02/12/2026 (31) — Meu perfil: botão mostrar/ocultar senha (SOMENTE LOCAL; acumulado para a próxima publicação)
 
 Branch `fix/perfil-mostrar-senha-20261202` (a partir de `f6242a85`, oficial). Sem push, deploy ou migration.

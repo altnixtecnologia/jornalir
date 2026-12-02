@@ -8975,3 +8975,91 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
     font-size: 19px;
   }
 }
+
+/* Matérias — ordenação padrão por usuário (02/12/2026): ícone discreto ao lado de Aplicar/Limpar; o painel flutua sobre a
+   página (posição absoluta), sem aumentar a altura da barra de filtros. */
+.materias-sort-pref {
+  position: relative;
+  display: inline-flex;
+}
+.materias-filters-compact .materias-sort-pref-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.materias-filters-compact .materias-sort-pref-toggle:hover,
+.materias-filters-compact .materias-sort-pref-toggle:focus-visible,
+.materias-filters-compact .materias-sort-pref-toggle[aria-expanded="true"] {
+  color: var(--ink);
+  background: #f1efe8;
+  outline: none;
+}
+.materias-sort-pref-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  scroll-margin: 16px 0 96px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px rgba(20, 32, 50, 0.16);
+  text-align: left;
+}
+.materias-sort-pref-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.materias-sort-pref-panel label {
+  display: grid;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.materias-filters-compact .materias-sort-pref-panel select {
+  flex: none;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.materias-sort-pref-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.materias-sort-pref-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.materias-filters-compact .materias-sort-pref-panel .secondary-link {
+  height: auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 12px;
+}
+.materias-filters-compact .materias-sort-pref-panel .secondary-link:disabled {
+  color: var(--muted);
+  cursor: default;
+}

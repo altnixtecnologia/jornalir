@@ -4,6 +4,12 @@ import { isLocalPreviewEnabled } from "./lib/auth/localPreview";
 import { canEnterStaffPanel } from "./lib/auth/staffAccessPolicy";
 import { NFSE_AVAILABLE_IN_THIS_RELEASE, NFSE_PREPARATION_ACCESS_IN_THIS_RELEASE } from "./lib/release/releasePolicy";
 import { isRestrictedSefinEnvironment, restrictedSefinEnvironmentFromServer } from "./lib/nfse/restrictedSefinGate";
+import {
+  MATERIAS_LIST_PATHNAME,
+  MATERIAS_SORT_HEADER,
+  materiasSortFromMetadata,
+  serializeMateriasSortPreference,
+} from "./lib/editorial/materiasSortPreference";
 
 /**
  * Proteção real de `/sistema/*` — server-side, antes de qualquer conteúdo
@@ -150,6 +156,17 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
         return NextResponse.redirect(new URL("/sistema?erro=sem-permissao",request.url),303);
       }
     }
+  }
+
+  // Listagem de Matérias: repassa a ordenação padrão salva pelo usuário (user_metadata) ao Server Component, reaproveitando
+  // o `getUser()` acima — nenhuma consulta adicional. O valor do cliente é sempre substituído (nunca confiado).
+  if (pathname === MATERIAS_LIST_PATHNAME && user) {
+    const headers = new Headers(request.headers);
+    headers.set(MATERIAS_SORT_HEADER, serializeMateriasSortPreference(materiasSortFromMetadata(user.user_metadata)));
+    const forwarded = NextResponse.next({ request: { headers } });
+    // Preserva os cookies de sessão eventualmente renovados pelo getUser().
+    response.cookies.getAll().forEach((cookie) => forwarded.cookies.set(cookie));
+    return forwarded;
   }
 
   return response;

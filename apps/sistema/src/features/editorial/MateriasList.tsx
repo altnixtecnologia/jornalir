@@ -18,6 +18,8 @@ import {
   placementLabels,
 } from "./editorialLabels";
 import { PaginationControls } from "./PaginationControls";
+import { MateriasSortPreferenceButton } from "./MateriasSortPreferenceButton";
+import type { MateriasSortPreference } from "../../lib/editorial/materiasSortPreference";
 
 export interface MateriasListFilters {
   q: string;
@@ -29,6 +31,9 @@ export interface MateriasListFilters {
   includeArchived: boolean;
   sortBy: MateriasSortColumn;
   sortDir: SortDirection;
+  /** true = ordenação temporária vinda dos cabeçalhos (URL); false = preferência salva do usuário (ou padrão). */
+  sortExplicit: boolean;
+  savedSort: MateriasSortPreference;
   dateField?: MateriasDateField;
   dateFrom: string;
   dateTo: string;
@@ -209,10 +214,11 @@ export function MateriasList({
     [articles, highlightFilter],
   );
 
+  // A ordenação só vai na URL quando é temporária (cabeçalho clicado). Sem ela, o servidor aplica a preferência salva.
   function buildHref(
     targetPage: number,
     targetPageSize = pageSize,
-    overrides: { sortBy?: MateriasSortColumn; sortDir?: SortDirection } = {},
+    overrides: { sortBy?: MateriasSortColumn; sortDir?: SortDirection; dropSort?: boolean } = {},
   ): string {
     const params = new URLSearchParams();
     if (filters.q) params.set("q", filters.q);
@@ -224,10 +230,11 @@ export function MateriasList({
     if (filters.dateField) params.set("dateField", filters.dateField);
     if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
     if (filters.dateTo) params.set("dateTo", filters.dateTo);
-    const sortBy = overrides.sortBy ?? filters.sortBy;
-    const sortDir = overrides.sortDir ?? filters.sortDir;
-    if (sortBy !== "edition") params.set("sortBy", sortBy);
-    if (sortDir !== "desc") params.set("sortDir", sortDir);
+    const explicitSort = !overrides.dropSort && (Boolean(overrides.sortBy) || filters.sortExplicit);
+    if (explicitSort) {
+      params.set("sortBy", overrides.sortBy ?? filters.sortBy);
+      params.set("sortDir", overrides.sortDir ?? filters.sortDir);
+    }
     params.set("page", String(targetPage));
     params.set("pageSize", String(targetPageSize));
     return `/sistema/editorial/materias?${params.toString()}`;
@@ -255,7 +262,9 @@ export function MateriasList({
   const activeSortDirection = filters.sortDir === "asc" ? "↑" : "↓";
   const activeSortInfo = (
     <>Ordenação: <strong>{activeSortName} {activeSortDirection}</strong>
-      {filters.sortBy === "edition" && filters.sortDir === "desc" ? <span> · mais recente primeiro</span> : null}
+      {filters.sortExplicit
+        ? <span> · temporária · <a href={buildHref(1, pageSize, { dropSort: true })}>usar padrão</a></span>
+        : <span> · padrão</span>}
     </>
   );
 
@@ -287,8 +296,12 @@ export function MateriasList({
         action="/sistema/editorial/materias"
       >
         {filters.includeArchived ? <input type="hidden" name="includeArchived" value="1" /> : null}
-        <input type="hidden" name="sortBy" value={filters.sortBy} />
-        <input type="hidden" name="sortDir" value={filters.sortDir} />
+        {filters.sortExplicit ? (
+          <>
+            <input type="hidden" name="sortBy" value={filters.sortBy} />
+            <input type="hidden" name="sortDir" value={filters.sortDir} />
+          </>
+        ) : null}
         <div className="materias-filters-compact">
           <label className="materias-search-compact">
             <span className="sr-only">Buscar</span>
@@ -336,6 +349,7 @@ export function MateriasList({
           <div className="materias-toolbar-actions">
             <button type="submit" className="cadastros-btn-primary">Aplicar</button>
             <Link className="secondary-link" href="/sistema/editorial/materias">Limpar</Link>
+            <MateriasSortPreferenceButton saved={filters.savedSort} afterSaveHref={buildHref(1, pageSize, { dropSort: true })} />
           </div>
         </div>
         <div className="materias-toolbar-meta">

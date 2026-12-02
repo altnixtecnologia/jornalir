@@ -24,13 +24,16 @@ test("não publicadas não contabiliza nem filtra as programadas", () => {
   assert.match(cards, /status=scheduled/);
 });
 
-test("Matérias abre sempre a tabela anterior; edição só altera a ordenação inicial", () => {
+// 02/12/2026: a ordenação inicial passou a ser a preferência salva de cada usuário (padrão: data de publicação, mais recente
+// primeiro), por decisão do proprietário; a edição continua disponível como critério (preferência ou cabeçalho).
+test("Matérias abre sempre a tabela anterior; a ordenação inicial vem da preferência do usuário", () => {
   const page = read("../src/app/sistema/editorial/materias/page.tsx");
   const list = read("../src/features/editorial/MateriasList.tsx");
   const repo = read("../src/providers/supabase/articleRepository.supabase.ts");
   assert.match(page, /<MateriasList/);
   assert.doesNotMatch(page, /EditionArticleGroups|groupedView|Matérias agrupadas por edição/);
-  assert.match(page, /\(value as MateriasSortColumn\) : "edition"/);
+  assert.match(page, /resolveMateriasSort\(one\(searchParams\?\.sortBy\), one\(searchParams\?\.sortDir\), savedSort, isSortColumn\)/);
+  assert.match(page, /\?\? DEFAULT_MATERIAS_SORT;/);
   assert.match(list, /SORTABLE_COLUMNS/);
   assert.match(list, /<table className="materias-table">/);
   assert.match(list, /name="edition"/);
