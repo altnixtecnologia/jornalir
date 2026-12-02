@@ -135,3 +135,16 @@ contato e anúncios — sem rolagem lateral, imagem quebrada ou erro de console;
 service worker); metadados Open Graph/Twitter completos. **Corrigido:** editorias do cabeçalho passavam por baixo da busca em
 1.024/1.100/1.280 px (commit `0ecec630`). Observação: `robots.txt`/`sitemap.xml` não existem (nunca existiram) — decidir na
 troca do domínio.
+
+## 9. Vercel (conta oficial, consulta de 02/12/2026; somente nomes de variáveis, nenhum valor lido)
+
+- Crons: `jornalir-sistema` e `jornalir` **nenhum** (confirma a seção 2); `altnix-informativo`: `/api/internal/billing/reconcile`
+  (03:15 UTC) e `/api/internal/media/expire` (03:20 UTC, garantia diária além do pg_cron); `altnix-platform`:
+  `/api/internal/media/purge` (03:30 UTC).
+- `jornalir-sistema` (produção) já tem: `CRON_SECRET`, `ASAAS_*`, `WHATSAPP_TOKEN` (aceito pelo código como alternativa a
+  `WHATSAPP_ACCESS_TOKEN`), `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE`, `AGENDA_TELEGRAM_*`,
+  `SITE_REQUEST_TELEGRAM_ENABLED`, `JORNALIR_FINANCE_BRIDGE_*`, `JORNALIR_SERVICE_FINANCE_WORKER_ENABLED`.
+- **Ausentes (ativação depende do proprietário):** `WHATSAPP_AUTOMATIC_FINANCE_ENABLED`, `JORNALIR_NOTIFICATION_TEST_CLASSIFICATION_DONE`,
+  `WHATSAPP_FINANCE_NOTIFICATIONS_SINCE`, `WHATSAPP_TEMPLATE_*` (7, após aprovação na Meta), `WHATSAPP_RECEIPT_PORTAL_READY`,
+  `WHATSAPP_WEBHOOK_ENABLED`/`WHATSAPP_WEBHOOK_VERIFY_TOKEN`/`WHATSAPP_APP_SECRET` (status de entrega), `FINANCE_TELEGRAM_*`
+  (5) e `FINANCE_PARTIAL_REMINDERS_ENABLED`. `WHATSAPP_BILLING_TEMPLATE` usa o padrão `fatura_disponivel` quando ausente.
