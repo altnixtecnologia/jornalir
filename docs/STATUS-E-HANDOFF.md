@@ -1,5 +1,29 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (29) — Finalização financeira prioritária (SOMENTE LOCAL; nada publicado)
+
+Branch `fix/financeiro-finalizacao-20261202` (a partir de `6670ff6e`). Detalhes em `docs/FINANCEIRO-FINALIZACAO-20261202.md`.
+
+- **Asaas (`asaas-late-payment-reconciliation`):** causa de ambiente (checkout CRLF no Windows × busca textual com `\n`); o
+  teste normaliza o fim de linha, sem alterar asserções nem regras. Os 10 cenários pedidos (e mais 1) foram executados sobre as
+  definições exatas de produção, em Postgres descartável: 11/11 (`tests/security/payment-late-scenarios-assertions.sql`).
+- **Rotina `/api/cron/altnix-service-finance`:** nada a executa em produção (`finance_daily_progress` vazio). Sem impacto hoje:
+  0 vínculos de serviço, sem política de suspensão e 0 títulos em aberto. Proposta mínima (pg_cron com filtro, até
+  2 chamadas/dia) documentada e **não aplicada**.
+- **Registros de teste:** o único título é o de R$ 5,00. O script de classificação foi reconferido e aguarda autorização.
+- **WhatsApp:** `docs/operacao/whatsapp-templates-meta-20261127.md` corrigido a partir do código (frase obrigatória de atraso,
+  ordem das variáveis do recibo e `aviso_suspensao_ir`).
+- **Portal público:** editorias do cabeçalho deixaram de passar por baixo da busca em 1.024, 1.100 e 1.280 px (`0ecec630`).
+  Demais conferências sem falhas.
+- **Testes:**
+  - sistema: 1.106 aprovados e 2 ignorados (fontes TTF do NFS-e, ausentes no ambiente);
+  - `usuarios-modal`: 2/2 rodando da raiz (depende do diretório);
+  - site: 43/43 (com `--conditions=react-server`);
+  - cenários SQL: 11/11.
+- **Vercel:** o login no CLI desta máquina estava na conta `magiatvbr` (time `magia-tv`), que não é a oficial. Nada foi usado
+  com ela. Publicar exige `vercel login` com a conta Suporte Altnix.
+- **Pendências do proprietário:** listadas na seção 6 do documento da rodada e no relatório final.
+
 ## 01/12/2026 (28) — Finalização editorial: 10 rascunhos do PDF resolvidos e cabeçalho global em 1.280 px
 
 Autorização do proprietário ("FINALIZAÇÃO E PUBLICAÇÃO EDITORIAL"). Banco do Jornal IR alterado só nos registros
