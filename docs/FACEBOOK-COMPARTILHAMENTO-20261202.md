@@ -1,8 +1,14 @@
 # Compartilhamento de matérias na Página do Facebook — 02/12/2026
 
-Situação: implementado **somente localmente**, na branch `fix/perfil-mostrar-senha-20261202`. Nada foi publicado: sem push, deploy,
-migration em produção ou postagem real. A integração real está **desligada por padrão** e depende de homologação e autorização do
-proprietário.
+Situação (atualizada em 02/12/2026, publicação autorizada pelo proprietário):
+
+- **Publicado:** commits `fc0775b2`, `296b1547`, `c914229a` e `226f322e`, enviados sem force para
+  `solicitacoes-financeiro-contratos-irc-20261031`. Sistema e portal estão em produção (seção 7A).
+- **Migration aplicada:** `20261202200000_social_publications_facebook.sql`, em produção e registrada no ledger.
+- **Modo de homologação LIGADO:** `facebook_homologation_enabled = true`.
+  - Continuam desligados: `facebook_enabled = false` e o job `social-publications-worker`.
+  - Não há compartilhamento automático nem programado.
+- **Credenciais da Página:** ainda não configuradas. Nenhuma postagem real foi feita.
 
 ## 1. O que a equipe passa a ter
 
@@ -206,6 +212,72 @@ Projeto `jornalir` (portal): `NEXT_PUBLIC_SITE_URL=https://www.informativoregion
    - que salvar a matéria de novo não repete a postagem.
 8. **Desligar a qualquer momento:** `facebook_enabled = false`. O worker para de reservar e o pg_cron para de chamar a Vercel. Os
    pedidos ficam guardados.
+
+## 7A. Homologação antes da troca do DNS (publicada em 02/12/2026)
+
+Enquanto o domínio oficial ainda aponta para o site atual, a matéria nova não tem endereço oficial próprio. A homologação usa o
+endereço **da mesma matéria no site atual**, comprovado pelo sistema. Não se constroem endereços presumidos, e o endereço da
+Vercel nunca é aceito.
+
+- **Interface:** no editor, seção "Redes sociais", aparece só a opção "Agora (homologação)".
+  - Campo "Endereço público desta matéria" com o botão "Conferir endereço".
+  - "Compartilhar agora" só é liberado depois de o endereço ser conferido.
+  - Há confirmação antes da postagem real.
+- **Conferência (no servidor, antes de gravar e de novo antes de postar):**
+  - endereço `https` num host da lista `homologation_hosts` (padrão: `www.informativoregional.net` e
+    `informativoregional.net`);
+  - resposta 200 sem redirecionamento;
+  - `og:url` idêntico ao endereço;
+  - `og:title` igual ao título da matéria;
+  - nas matérias importadas, o número no fim do endereço igual ao do slug;
+  - imagem acessível.
+- **Proteções mantidas:**
+  - a RPC recusa "ao publicar" e "programado" em homologação;
+  - o endereço avulso só é aceito em homologação e em host autorizado;
+  - a reserva do worker só pega pedidos manuais de homologação;
+  - o pg_cron continua desligado;
+  - permanecem a permissão `materias_publicar`, a idempotência, a proteção contra duplicidade, o estado incerto sem reenvio
+    automático e a auditoria.
+- **Limite conhecido:** o cartão será o do site atual (imagem 400×300 e descrição vazia). O Facebook pode exibi-lo como miniatura
+  pequena. É esperado; o cartão definitivo vem com o portal novo após o DNS.
+- **Desligar:**
+
+  ```sql
+  update public.social_publication_settings set facebook_homologation_enabled = false;
+  ```
+
+### Publicação de 02/12/2026
+
+| Projeto | Novo deployment (produção) | Anterior (rollback) |
+| --- | --- | --- |
+| `jornalir-sistema` | `dpl_GFEPBRrNUW8GwNAAFVvQd7K5q1Ms` | `dpl_9NwunPpC1CNiYHvg3Qwoy5qmAeg8` |
+| `jornalir` (portal) | `dpl_9FqS98j4yNQgSCogyg2HFwDVMY7J` | `dpl_F2mQ1ameMvEp8jo3XVn5EZ9vSBAG` |
+
+- **Como foi publicado:** build local em Linux (contêiner `node:22-bookworm-slim`, commit `226f322e`) e `vercel deploy
+  --prebuilt --prod --skip-domain`. Depois do teste, `vercel promote`.
+  - Sem GitHub Actions, sem build remoto e sem deploy duplicado.
+  - Os builds automáticos continuam ignorados.
+- **Conferido:**
+  - `controle.altnix.com.br/login` devolve 200;
+  - `/api/cron/social-publications` sem autenticação devolve 401;
+  - o portal devolve 200 e a matéria publica `og:image:width`/`og:image:height`.
+- Informativo e Platform não foram tocados.
+
+### Passos do proprietário para concluir a homologação
+
+1. Gerar o token da Página no painel da Meta: aplicativo do portfólio, caso de uso "Gerenciar tudo na sua Página", permissões
+   `pages_show_list`, `pages_read_engagement` e `pages_manage_posts`, token estendido e `me/accounts`.
+2. Na Vercel, projeto `jornalir-sistema`, Settings → Environment Variables, somente Production:
+   - `JORNALIR_FACEBOOK_PAGE_ID`;
+   - `JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN`, marcada como **Sensitive**.
+   - Não colar o token em conversas nem em arquivos.
+3. Avisar. O sistema é republicado com o mesmo build, porque variáveis novas só valem em deploy novo.
+4. O proprietário escolhe uma matéria publicada que exista no site atual e cola o endereço dela. Depois clica em "Conferir
+   endereço" e em "Compartilhar agora".
+5. Conferir:
+   - a postagem na Página;
+   - o ID e o link no histórico;
+   - que um segundo envio pede confirmação de republicação.
 
 ## 8. Instagram (preparado, não implementado)
 

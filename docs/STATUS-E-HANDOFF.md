@@ -1,5 +1,36 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (34) — Publicação dos ajustes (31–33) e modo de homologação do Facebook
+
+Autorizado pelo proprietário. Detalhes: `docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`, seção 7A.
+
+- **Commits publicados** (push sem force, fast-forward `f6242a85..226f322e` em
+  `solicitacoes-financeiro-contratos-irc-20261031`):
+  - `fc0775b2`: mostrar senha;
+  - `296b1547`: ordenação padrão por usuário;
+  - `c914229a`: compartilhamento no Facebook;
+  - `226f322e`: modo de homologação.
+- **Migration:** somente `20261202200000_social_publications_facebook.sql`, aplicada em produção e registrada no ledger.
+  - Conferido: RLS ligada, reserva e finalização só para `service_role`, job criado inativo, view com `width`/`height`.
+- **Deploys** (build Linux local + prebuilt; previews e builds automáticos seguem desligados):
+  - `jornalir-sistema`: `dpl_GFEPBRrNUW8GwNAAFVvQd7K5q1Ms`; rollback `dpl_9NwunPpC1CNiYHvg3Qwoy5qmAeg8`.
+  - `jornalir`: `dpl_9FqS98j4yNQgSCogyg2HFwDVMY7J`; rollback `dpl_F2mQ1ameMvEp8jo3XVn5EZ9vSBAG`.
+  - Informativo e Platform não foram tocados.
+- **Configuração efetiva:**
+  - `facebook_homologation_enabled = true`;
+  - `facebook_enabled = false`;
+  - job `social-publications-worker` inativo;
+  - hosts de homologação: `www.informativoregional.net` e `informativoregional.net`;
+  - 0 pedidos.
+  - As variáveis `JORNALIR_FACEBOOK_*` ainda **não** existem na Vercel, por isso o painel bloqueia o envio.
+- **Pendências do proprietário:**
+  - gerar o token da Página e gravar as duas variáveis (Production, Sensitive);
+  - avisar, para o sistema ser republicado;
+  - testar o compartilhamento de uma matéria pelo endereço do site atual;
+  - conferir no próprio login o botão de mostrar senha e a ordenação salva entre sessões.
+- **Vercel CLI:** a variável de ambiente `VERCEL_TOKEN` deste computador é de outra conta (`altnixtecnologia-7622`). Sempre
+  executar sem ela: `env -u VERCEL_TOKEN vercel ...`.
+
 ## 02/12/2026 (33) — Compartilhamento de matérias na Página do Facebook (SOMENTE LOCAL; integração real desligada)
 
 Mesma branch `fix/perfil-mostrar-senha-20261202` (acumulado com as entradas 31 e 32). Sem push, deploy, migration em
