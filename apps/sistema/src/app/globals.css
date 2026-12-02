@@ -9264,3 +9264,8 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
   .social-share-grid { grid-template-columns: minmax(0, 1fr); }
   .social-preview { max-width: 420px; }
 }
+
+.social-share-homologation { margin: 0; }
+.social-share-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.social-share-link-row input { flex: 1 1 260px; min-width: 0; }
+.social-share-link-row button.secondary-link { cursor: pointer; white-space: nowrap; }

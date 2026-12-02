@@ -17,7 +17,13 @@
 --     republicação confirmada pelo operador; resposta incerta da Meta (ou processamento interrompido) => status 'uncertain',
 --     que NUNCA é reenviado automaticamente — só depois de o operador conferir a Página e confirmar.
 --   * Chave de ativação: social_publication_settings.facebook_enabled = false (padrão). Desligada, o pg_cron não chama a
---     Vercel e o worker não reserva nada; os pedidos ficam guardados como programados.
+--     Vercel, o worker não reserva pedidos automáticos/programados e as RPCs recusam "ao publicar"/"em data e horário"
+--     (nada fica acumulado para disparar em massa na ativação).
+--   * Homologação (antes da troca do DNS): facebook_homologation_enabled = true permite SOMENTE "Compartilhar agora",
+--     com o endereço público da matéria informado pelo operador (ex.: a mesma matéria no site atual em
+--     informativoregional.net). O host precisa estar em homologation_hosts (padrão: só o domínio oficial) e o worker
+--     comprova a correspondência (200 sem redirecionamento, og:url = endereço, og:title = título e, para matérias
+--     importadas do site antigo, o mesmo identificador no endereço e no slug) antes de publicar. Nada de URL presumida.
 --   * Tokens da Meta NÃO ficam no banco: variáveis server-side da Vercel (JORNALIR_FACEBOOK_PAGE_ID e
 --     JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN), separadas das do WhatsApp.
 --   * Sem cópia de imagens: o cartão do Facebook usa as tags Open Graph da matéria (capa já hospedada no R2).
@@ -30,14 +36,19 @@
 create table if not exists public.social_publication_settings (
   id boolean primary key default true check (id),
   facebook_enabled boolean not null default false,
+  facebook_homologation_enabled boolean not null default false,
+  homologation_hosts text[] not null default array['www.informativoregional.net', 'informativoregional.net']::text[],
   updated_at timestamptz not null default now()
 );
+alter table public.social_publication_settings add column if not exists facebook_homologation_enabled boolean not null default false;
+alter table public.social_publication_settings add column if not exists homologation_hosts text[] not null
+  default array['www.informativoregional.net', 'informativoregional.net']::text[];
 
 insert into public.social_publication_settings (id, facebook_enabled) values (true, false)
 on conflict (id) do nothing;
 
 comment on table public.social_publication_settings is
-  'Chave de ativação do compartilhamento real em redes sociais. facebook_enabled=false (padrão): o pg_cron não aciona a Vercel e o worker não publica. Alterar somente com autorização do proprietário (SQL/service_role).';
+  'Chaves do compartilhamento real em redes sociais. facebook_enabled=false (padrão): sem automação (ao publicar/programado) e sem acionamento pelo pg_cron. facebook_homologation_enabled: somente "Compartilhar agora" com endereço público comprovado num host de homologation_hosts. Alterar somente com autorização do proprietário (SQL/service_role).';
 
 alter table public.social_publication_settings enable row level security;
 revoke all on public.social_publication_settings from anon, authenticated;
@@ -61,6 +72,9 @@ create table if not exists public.social_publications (
   -- Dados do cartão no momento do pedido (título/descrição/imagem vindos da matéria), só para histórico e prévia.
   preview jsonb not null default '{}'::jsonb,
   link_url text,
+  -- Homologação: endereço público informado pelo operador (host autorizado em homologation_hosts); nulo em produção.
+  link_override text check (link_override is null or (link_override ~ '^https://[^/[:space:]]+/[^[:space:]]*$' and char_length(link_override) <= 2048)),
+  homologation boolean not null default false,
   request_key uuid not null,
   republish_of uuid references public.social_publications(id),
   requested_by uuid not null references public.profiles(id),
@@ -115,7 +129,8 @@ create or replace function public.request_social_publication(
   p_scheduled_for timestamptz,
   p_request_key uuid,
   p_preview jsonb default '{}'::jsonb,
-  p_confirm_republish boolean default false
+  p_confirm_republish boolean default false,
+  p_link_override text default null
 ) returns public.social_publications
 language plpgsql
 security definer
@@ -129,6 +144,10 @@ declare
   v_last_published public.social_publications;
   v_row public.social_publications;
   v_message text := btrim(coalesce(p_message, ''));
+  v_settings public.social_publication_settings;
+  v_link text := nullif(btrim(coalesce(p_link_override, '')), '');
+  v_host text;
+  v_homologation boolean := false;
 begin
   if v_uid is null or not public.staff_can_module_action('editorial', 'materias_publicar') then
     raise exception 'Sem permissão para compartilhar matérias.' using errcode = '42501';
@@ -144,6 +163,30 @@ begin
   end if;
   if p_request_key is null then
     raise exception 'Requisição sem identificador.' using errcode = '22023';
+  end if;
+
+  -- Automação (ao publicar/programado) só com a chave de produção; homologação só "agora" com endereço comprovável.
+  select * into v_settings from public.social_publication_settings where id;
+  if not coalesce(v_settings.facebook_enabled, false) then
+    if not coalesce(v_settings.facebook_homologation_enabled, false) then
+      raise exception 'Compartilhamento no Facebook ainda não liberado.' using errcode = '55000';
+    end if;
+    if p_mode <> 'manual' then
+      raise exception 'Em homologação só é permitido "Compartilhar agora"; ao publicar e programado ficam desativados.' using errcode = '55000';
+    end if;
+    if v_link is null then
+      raise exception 'Informe o endereço público da matéria para a homologação.' using errcode = '22023';
+    end if;
+    v_homologation := true;
+  end if;
+  if v_link is not null then
+    if not v_homologation then
+      raise exception 'Com o compartilhamento definitivo ligado, o endereço é sempre o oficial da matéria.' using errcode = '22023';
+    end if;
+    v_host := lower(substring(v_link from '^https://([^/:?#[:space:]]+)([/?#]|$)'));
+    if v_host is null or not (v_host = any (coalesce(v_settings.homologation_hosts, array[]::text[]))) then
+      raise exception 'Endereço não autorizado para homologação (use o domínio oficial do portal).' using errcode = '22023';
+    end if;
   end if;
 
   -- Repetição da mesma requisição (duplo clique, reenvio do navegador): devolve o que já foi gravado.
@@ -194,6 +237,8 @@ begin
            message = v_message,
            scheduled_for = case when p_mode = 'scheduled' then p_scheduled_for else null end,
            preview = coalesce(p_preview, '{}'::jsonb),
+           link_override = v_link,
+           homologation = v_homologation,
            next_attempt_at = null,
            updated_at = now()
      where id = v_active.id
@@ -213,19 +258,21 @@ begin
   end if;
 
   insert into public.social_publications
-    (article_id, network, mode, status, message, scheduled_for, preview, request_key, republish_of, requested_by)
+    (article_id, network, mode, status, message, scheduled_for, preview, request_key, republish_of, requested_by,
+     link_override, homologation)
   values
     (p_article_id, p_network, p_mode, 'scheduled', v_message,
      case when p_mode = 'scheduled' then p_scheduled_for else null end,
      coalesce(p_preview, '{}'::jsonb), p_request_key,
-     case when v_last_published.id is not null then v_last_published.id else null end, v_uid)
+     case when v_last_published.id is not null then v_last_published.id else null end, v_uid,
+     v_link, v_homologation)
   returning * into v_row;
 
   insert into public.audit_events (user_id, entity_type, entity_id, action, metadata)
   values (v_uid, 'articles', p_article_id,
           case when v_row.republish_of is null then 'social_share_requested' else 'social_share_republish_requested' end,
           jsonb_build_object('network', p_network, 'mode', p_mode, 'socialPublicationId', v_row.id,
-                             'scheduledFor', v_row.scheduled_for));
+                             'scheduledFor', v_row.scheduled_for, 'homologation', v_homologation, 'link', v_link));
   return v_row;
 end;
 $$;
@@ -283,6 +330,10 @@ begin
   if v_current.status not in ('failed', 'uncertain') then
     raise exception 'Somente compartilhamentos com falha podem ser repetidos.' using errcode = '55000';
   end if;
+  if not exists (select 1 from public.social_publication_settings s where s.facebook_enabled
+                 or (s.facebook_homologation_enabled and v_current.homologation and v_current.mode = 'manual')) then
+    raise exception 'Compartilhamento no Facebook ainda não liberado para esta tentativa.' using errcode = '55000';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('social_publication:' || v_current.article_id::text || ':' || v_current.network, 0));
   begin
     update public.social_publications
@@ -302,10 +353,10 @@ begin
 end;
 $$;
 
-revoke all on function public.request_social_publication(uuid, text, text, text, timestamptz, uuid, jsonb, boolean) from public, anon;
+revoke all on function public.request_social_publication(uuid, text, text, text, timestamptz, uuid, jsonb, boolean, text) from public, anon;
 revoke all on function public.cancel_social_publication(uuid) from public, anon;
 revoke all on function public.retry_social_publication(uuid, boolean) from public, anon;
-grant execute on function public.request_social_publication(uuid, text, text, text, timestamptz, uuid, jsonb, boolean) to authenticated;
+grant execute on function public.request_social_publication(uuid, text, text, text, timestamptz, uuid, jsonb, boolean, text) to authenticated;
 grant execute on function public.cancel_social_publication(uuid) to authenticated;
 grant execute on function public.retry_social_publication(uuid, boolean) to authenticated;
 
@@ -335,9 +386,14 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_full boolean;
+  v_homologation boolean;
 begin
   perform public.mark_stale_social_publications_uncertain();
-  if not exists (select 1 from public.social_publication_settings where facebook_enabled) then
+  select coalesce(bool_or(facebook_enabled), false), coalesce(bool_or(facebook_homologation_enabled), false)
+    into v_full, v_homologation from public.social_publication_settings;
+  if not (v_full or v_homologation) then
     return;
   end if;
   return query
@@ -350,6 +406,8 @@ begin
        and a.status = 'published' and a.published_at is not null and a.published_at <= now()
        and (sp.scheduled_for is null or sp.scheduled_for <= now())
        and (sp.next_attempt_at is null or sp.next_attempt_at <= now())
+       -- Em homologação, somente "agora" com endereço comprovável; nada automático/programado.
+       and (v_full or (sp.homologation and sp.mode = 'manual' and sp.link_override is not null))
      order by coalesce(sp.scheduled_for, a.published_at), sp.created_at
      limit greatest(1, least(coalesce(p_limit, 5), 10))
      for update of sp skip locked

@@ -10,6 +10,9 @@ export type SocialNetwork = "facebook";
 
 export const SOCIAL_NETWORK_LABELS: Record<SocialNetwork, string> = { facebook: "Facebook" };
 
+/** off: nada liberado; homologation: só "agora" com endereço comprovado; production: completo (domínio oficial). */
+export type SocialIntegrationMode = "off" | "homologation" | "production";
+
 export type SocialShareMode = "on_publish" | "scheduled" | "manual";
 
 export type SocialPublicationStatus = "scheduled" | "processing" | "published" | "failed" | "uncertain" | "cancelled";
@@ -35,6 +38,9 @@ export interface SocialPublicationRow {
   message: string;
   scheduled_for: string | null;
   link_url: string | null;
+  /** Homologação: endereço público informado pelo operador (host autorizado); nulo em produção. */
+  link_override: string | null;
+  homologation: boolean;
   republish_of: string | null;
   requested_by: string;
   attempts: number;
@@ -50,7 +56,7 @@ export interface SocialPublicationRow {
 
 /** Colunas lidas pelo sistema (nunca há token na tabela). */
 export const SOCIAL_PUBLICATION_COLUMNS =
-  "id,article_id,network,mode,status,message,scheduled_for,link_url,republish_of,requested_by,attempts,next_attempt_at," +
+  "id,article_id,network,mode,status,message,scheduled_for,link_url,link_override,homologation,republish_of,requested_by,attempts,next_attempt_at," +
   "external_post_id,external_url,shared_at,error_kind,last_error,created_at,updated_at";
 
 /** Resultado de uma tentativa de publicação numa rede. `uncertain` = não se sabe se a rede recebeu: nunca reenviar sozinho. */

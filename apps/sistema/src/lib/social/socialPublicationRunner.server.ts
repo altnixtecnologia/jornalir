@@ -1,13 +1,26 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient, hasServiceRoleKey } from "../supabase/admin";
 import { createFacebookPublisher, facebookConfigFromEnv } from "./facebookGraph";
 import { resolvePublicSiteBaseUrl } from "./publicSiteUrl";
 import { createPublicPageChecker, processSocialPublications, type SocialWorkerReport } from "./socialPublicationWorker";
-import type { SocialPublicationRow } from "./socialTypes";
+import type { SocialIntegrationMode, SocialPublicationRow } from "./socialTypes";
 
 export type SocialRunResult =
-  | { status: "ok"; report: SocialWorkerReport }
+  | { status: "ok"; mode: SocialIntegrationMode; report: SocialWorkerReport }
   | { status: "disabled" | "not_configured" | "not_installed"; reason: string };
+
+export interface SocialSettings {
+  facebook_enabled: boolean;
+  facebook_homologation_enabled: boolean;
+  homologation_hosts: string[];
+}
+
+export function socialModeFromSettings(settings: Partial<SocialSettings> | null | undefined): SocialIntegrationMode {
+  if (settings?.facebook_enabled) return "production";
+  if (settings?.facebook_homologation_enabled) return "homologation";
+  return "off";
+}
 
 /** Situação da integração para a interface — somente booleanos/motivos, nunca valores de credenciais. */
 export function socialIntegrationConfigStatus(): { credentials: boolean; domain: { ok: boolean; reason?: string; baseUrl?: string } } {
@@ -18,22 +31,35 @@ export function socialIntegrationConfigStatus(): { credentials: boolean; domain:
   };
 }
 
+export async function readSocialSettings(db: SupabaseClient): Promise<SocialSettings | null> {
+  const { data, error } = await db.from("social_publication_settings")
+    .select("facebook_enabled,facebook_homologation_enabled,homologation_hosts").maybeSingle();
+  if (error) return null;
+  return {
+    facebook_enabled: Boolean(data?.facebook_enabled),
+    facebook_homologation_enabled: Boolean(data?.facebook_homologation_enabled),
+    homologation_hosts: Array.isArray(data?.homologation_hosts) ? data.homologation_hosts : [],
+  };
+}
+
 /**
- * Uma rodada do worker. Usada pela rota /api/cron/social-publications (pg_cron, só quando há trabalho) e pelo disparo
- * imediato depois de "Publicar agora"/"Compartilhar agora". Antes de reservar qualquer item confere chave de ativação,
- * credenciais e domínio oficial — sem isso nada é reservado nem enviado.
+ * Uma rodada do worker. Usada pela rota /api/cron/social-publications (pg_cron, só em produção e só com trabalho) e pelo
+ * disparo imediato ("Publicar agora", "Compartilhar agora", "Tentar novamente"). Antes de reservar qualquer item confere
+ * credenciais e chaves; em produção também o domínio oficial. Em homologação, o banco só entrega pedidos "agora" com
+ * endereço informado, e o worker comprova a correspondência antes de publicar.
  */
 export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunResult> {
   const config = facebookConfigFromEnv();
   if (!config) return { status: "not_configured", reason: "Credenciais da Página do Facebook ausentes." };
-  const domain = resolvePublicSiteBaseUrl(process.env.JORNALIR_SOCIAL_PUBLIC_SITE_URL);
-  if (!domain.ok) return { status: "not_configured", reason: domain.reason };
   if (!hasServiceRoleKey()) return { status: "not_configured", reason: "Banco sem credencial de serviço neste ambiente." };
 
   const db = createSupabaseAdminClient();
-  const settings = await db.from("social_publication_settings").select("facebook_enabled").maybeSingle();
-  if (settings.error) return { status: "not_installed", reason: "Estrutura de compartilhamento ainda não instalada no banco." };
-  if (!settings.data?.facebook_enabled) return { status: "disabled", reason: "Compartilhamento real desativado." };
+  const settings = await readSocialSettings(db);
+  if (!settings) return { status: "not_installed", reason: "Estrutura de compartilhamento ainda não instalada no banco." };
+  const mode = socialModeFromSettings(settings);
+  if (mode === "off") return { status: "disabled", reason: "Compartilhamento real desativado." };
+  const domain = resolvePublicSiteBaseUrl(process.env.JORNALIR_SOCIAL_PUBLIC_SITE_URL);
+  if (mode === "production" && !domain.ok) return { status: "not_configured", reason: domain.reason };
 
   const report = await processSocialPublications({
     async claim(max) {
@@ -42,7 +68,7 @@ export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunRes
       return (data ?? []) as SocialPublicationRow[];
     },
     async loadArticle(id) {
-      const { data, error } = await db.from("articles").select("slug,status,published_at").eq("id", id).maybeSingle();
+      const { data, error } = await db.from("articles").select("slug,status,published_at,title,origin").eq("id", id).maybeSingle();
       if (error) throw new Error("Falha ao carregar a matéria.");
       return data;
     },
@@ -61,7 +87,8 @@ export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunRes
     },
     checkPublicPage: createPublicPageChecker(),
     publisher: createFacebookPublisher(config),
-    baseUrl: domain.baseUrl,
+    baseUrl: mode === "production" && domain.ok ? domain.baseUrl : null,
+    homologationHosts: settings.homologation_hosts,
   }, limit);
-  return { status: "ok", report };
+  return { status: "ok", mode, report };
 }

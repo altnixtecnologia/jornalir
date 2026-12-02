@@ -7,6 +7,7 @@ import { confirmDialog } from "../../lib/feedback/confirmStore";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
 import {
   cancelSocialShare,
+  checkSocialHomologationLink,
   requestSocialShare,
   retrySocialShare,
   type SocialActionResult,
@@ -23,11 +24,14 @@ import {
   SOCIAL_MESSAGE_MAX,
   suggestSocialMessage,
 } from "../../lib/social/socialText";
-import type { SocialPublicationRow, SocialShareMode } from "../../lib/social/socialTypes";
+import type { SocialIntegrationMode, SocialPublicationRow, SocialShareMode } from "../../lib/social/socialTypes";
 
 export interface SocialIntegrationStatus {
   /** Estrutura instalada no banco (migration aplicada). */
   installed: boolean;
+  /** off: nada liberado; homologation: só "agora" com endereço público comprovado; production: completo. */
+  mode: SocialIntegrationMode;
+  homologationHosts: string[];
   /** Chave de ativação do compartilhamento real. */
   enabled: boolean;
   credentials: boolean;
@@ -84,26 +88,58 @@ export function SocialSharePanel({ article, card, history, integration, canShare
 
   // Matéria já no ar só oferece "Agora"/"Em data e horário"; antes de publicar, "Ao publicar"/"Em data e horário"/"Depois".
   const savedMode = active?.status === "scheduled" ? active.mode : null;
-  const initialChoice: Choice = savedMode === "scheduled"
-    ? "scheduled"
-    : published ? "manual" : "on_publish";
+  const homologation = integration.mode === "homologation";
+  const initialChoice: Choice = homologation
+    ? "manual"
+    : savedMode === "scheduled"
+      ? "scheduled"
+      : published ? "manual" : "on_publish";
   const [choice, setChoice] = useState<Choice>(initialChoice);
   const [message, setMessage] = useState(active?.message ?? suggestSocialMessage({ title: article.title, subtitle: article.subtitle }));
   const [scheduledFor, setScheduledFor] = useState(toDatetimeLocalValue(active?.scheduled_for ?? undefined));
   const [requestKey, setRequestKey] = useState(newKey);
+  // Homologação: endereço público desta matéria (ex.: no site atual) conferido antes de compartilhar.
+  const [linkOverride, setLinkOverride] = useState(latest?.link_override ?? "");
+  const [checked, setChecked] = useState<{ url: string; card: { title: string; description: string; image: string | null; host: string } } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const linkChecked = Boolean(checked && checked.url === linkOverride.trim());
   const markdown = useMemo(() => hasMarkdownMarks(message), [message]);
   const editingScheduled = active?.status === "scheduled";
-  const blocked = !integration.installed || !canShare || active?.status === "processing" || active?.status === "uncertain";
+  const blocked = !integration.installed || integration.mode === "off" || !canShare
+    || active?.status === "processing" || active?.status === "uncertain"
+    || (homologation && (!published || !integration.credentials));
 
   const notReady: string | null = !integration.installed
     ? "O compartilhamento ainda não foi instalado no banco de dados (migration pendente)."
-    : !integration.enabled
-      ? "Compartilhamento real desativado até a homologação: os pedidos ficam guardados e só serão enviados após a ativação."
+    : integration.mode === "off"
+      ? "Compartilhamento no Facebook ainda não liberado."
       : !integration.credentials
-        ? "Credenciais da Página do Facebook ainda não configuradas: os pedidos ficam guardados."
-        : !integration.domainOk
-          ? `${integration.domainReason ?? "Domínio oficial indisponível."} Os pedidos ficam guardados.`
-          : null;
+        ? "Credenciais da Página do Facebook ainda não configuradas no servidor."
+        : homologation
+          ? (published
+            ? "Homologação: somente “Compartilhar agora”, com o endereço público desta matéria no site atual. “Ao publicar” e programado ficam desativados até a liberação definitiva."
+            : "Homologação: só é possível compartilhar matérias já publicadas.")
+          : !integration.domainOk
+            ? `${integration.domainReason ?? "Domínio oficial indisponível."} Os pedidos ficam guardados.`
+            : null;
+
+  async function checkLink(): Promise<void> {
+    const url = linkOverride.trim();
+    if (!url) { notify.error("Cole o endereço público desta matéria."); return; }
+    setChecking(true);
+    try {
+      const result = await checkSocialHomologationLink(article.id, url);
+      if (result.ok) {
+        setChecked({ url, card: result.card });
+        notify.success("Endereço conferido", "A página corresponde a esta matéria.");
+      } else {
+        setChecked(null);
+        notify.error("Endereço não aceito", result.error);
+      }
+    } finally {
+      setChecking(false);
+    }
+  }
 
   function handleResult(result: SocialActionResult): boolean {
     if (result.ok) {
@@ -124,16 +160,25 @@ export function SocialSharePanel({ article, card, history, integration, canShare
       notify.error("Informe a data e a hora do compartilhamento.");
       return;
     }
+    if (homologation && !linkChecked) {
+      notify.error("Confira o endereço antes de compartilhar.");
+      return;
+    }
     if (mode === "manual" && !confirmRepublish) {
       const ok = await confirmDialog({
-        title: "Compartilhar agora no Facebook?",
-        description: "A publicação será feita na Página oficial com este texto e o cartão da matéria.",
+        title: homologation ? "Compartilhar agora no Facebook (homologação)?" : "Compartilhar agora no Facebook?",
+        description: homologation
+          ? `Publicação REAL na Página oficial, com este texto e o cartão de ${linkOverride.trim()}.`
+          : "A publicação será feita na Página oficial com este texto e o cartão da matéria.",
         confirmLabel: "Compartilhar",
       });
       if (!ok) return;
     }
     startTransition(async () => {
-      const result = await requestSocialShare({ articleId: article.id, mode, message, scheduledFor: iso, requestKey, confirmRepublish });
+      const result = await requestSocialShare({
+        articleId: article.id, mode, message, scheduledFor: iso, requestKey, confirmRepublish,
+        linkOverride: homologation ? linkOverride.trim() : undefined,
+      });
       if (!result.ok && result.needsRepublishConfirm) {
         const again = await confirmDialog({
           title: "Publicar novamente no Facebook?",
@@ -169,7 +214,9 @@ export function SocialSharePanel({ article, card, history, integration, canShare
     startTransition(async () => { handleResult(await retrySocialShare(row.id, article.id, confirmNotPublished)); });
   }
 
-  const choices: { value: Choice; label: string }[] = published
+  const choices: { value: Choice; label: string }[] = homologation
+    ? [{ value: "manual", label: "Agora (homologação)" }]
+    : published
     ? [{ value: "manual", label: "Agora" }, { value: "scheduled", label: "Em data e horário" }]
     : [{ value: "on_publish", label: "Ao publicar a matéria" }, { value: "scheduled", label: "Em data e horário" }, { value: "later", label: "Depois, manualmente" }];
 
@@ -255,9 +302,27 @@ export function SocialSharePanel({ article, card, history, integration, canShare
             ) : null}
           </fieldset>
 
+          {homologation ? (
+            <div className="form-field social-share-homologation">
+              <label htmlFor="social-link" className="field-label">Endereço público desta matéria (homologação)</label>
+              <div className="social-share-link-row">
+                <input id="social-link" type="url" inputMode="url" maxLength={2048} value={linkOverride} disabled={blocked || pending || checking}
+                  placeholder="https://www.informativoregional.net/editoria/titulo-da-materia.123456" autoComplete="off"
+                  onChange={(event) => setLinkOverride(event.target.value)} />
+                <button type="button" className="secondary-link" disabled={blocked || pending || checking || !linkOverride.trim()} onClick={() => void checkLink()}>
+                  {checking ? "Conferindo…" : linkChecked ? "Conferido ✓" : "Conferir endereço"}
+                </button>
+              </div>
+              <p className="helper-text">
+                Cole o endereço desta mesma matéria no site atual ({integration.homologationHosts[0] ?? "domínio oficial"}). O sistema confere se a
+                página é pública, se o título é o desta matéria e, nas matérias importadas, se o número no fim do endereço é o mesmo.
+              </p>
+            </div>
+          ) : null}
+
           <div className="social-share-actions">
             {choice !== "later" ? (
-              <button type="button" className="cadastros-btn-primary" disabled={blocked || pending} onClick={() => void submit()}>
+              <button type="button" className="cadastros-btn-primary" disabled={blocked || pending || (homologation && !linkChecked)} onClick={() => void submit()}>
                 {pending ? "Enviando…" : primaryLabel}
               </button>
             ) : null}
@@ -273,17 +338,25 @@ export function SocialSharePanel({ article, card, history, integration, canShare
             <span><strong>Informativo Regional</strong><small>Prévia · Página do Facebook</small></span>
           </div>
           <p className="social-preview-text">{message || "Texto da publicação"}</p>
-          <div className="social-preview-card">
-            {card.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={card.image.url} alt={card.image.alt ?? ""} loading="lazy" />
-            ) : <div className="social-preview-noimage">Sem imagem de capa</div>}
-            <div className="social-preview-card-body">
-              <small>{integration.displayHost}</small>
-              <strong>{card.title}</strong>
-              <span>{card.description}</span>
-            </div>
-          </div>
+          {(() => {
+            // Em homologação, o cartão é o da página conferida (é ela que a Meta vai ler).
+            const shown = homologation && linkChecked && checked
+              ? { image: checked.card.image ? { url: checked.card.image, alt: "" } : null, host: checked.card.host, title: checked.card.title, description: checked.card.description }
+              : { image: card.image ?? null, host: integration.displayHost, title: card.title, description: card.description };
+            return (
+              <div className="social-preview-card">
+                {shown.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={shown.image.url} alt={shown.image.alt ?? ""} loading="lazy" />
+                ) : <div className="social-preview-noimage">Sem imagem de capa</div>}
+                <div className="social-preview-card-body">
+                  <small>{shown.host}</small>
+                  <strong>{shown.title}</strong>
+                  <span>{shown.description}</span>
+                </div>
+              </div>
+            );
+          })()}
           <p className="helper-text social-preview-note">
             Imagem, título e descrição do cartão vêm da própria matéria (capa definida na aba Imagens). Antes de publicar, o
             sistema pede à Meta para reler a matéria, dispensando o “Atualizar anexo compartilhado”. A aparência final é do Facebook.

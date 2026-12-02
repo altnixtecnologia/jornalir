@@ -1,7 +1,8 @@
 -- Cenários do compartilhamento no Facebook (migration 20261202200000) — SOMENTE em banco descartável (ver harness).
 -- Cobre: permissão, idempotência, duplicidade/concorrência, matéria não publicada, programada, chave de ativação,
 -- acionamento só com trabalho, processamento interrompido => incerto, nova tentativa com confirmação, cancelamento,
--- republicação confirmada, view com dimensões e privilégios das funções do worker.
+-- republicação confirmada, view com dimensões, privilégios das funções do worker e o modo de homologação
+-- (somente "agora", endereço em host autorizado, nada automático/programado, sem acionar o pg_cron).
 \set ON_ERROR_STOP 1
 
 create or replace function pg_temp.expect(p_label text, p_got text, p_want text) returns void language plpgsql as $$
@@ -30,6 +31,61 @@ select pg_temp.expect('01 chave de ativação desligada por padrão',
   (select facebook_enabled::text from public.social_publication_settings), 'false');
 select pg_temp.expect('02 job do pg_cron criado desativado',
   (select active::text from cron.job where jobname = 'social-publications-worker'), 'false');
+
+select pg_temp.expect('02b homologação desligada e só domínio oficial autorizado por padrão',
+  (select facebook_homologation_enabled::text || ':' || array_to_string(homologation_hosts, ',') from public.social_publication_settings),
+  'false:www.informativoregional.net,informativoregional.net');
+
+-- A) Tudo desligado: nenhum pedido é aceito (nada se acumula para disparar na ativação)
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect('A1 desligado: "agora" recusado => 55000', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'manual', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000a1', '{}'::jsonb, false, 'https://www.informativoregional.net/geral/publicada.2') $q$), '55000');
+select pg_temp.expect('A2 desligado: "ao publicar" recusado => 55000', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000001', 'facebook', 'on_publish', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000a2') $q$), '55000');
+
+-- B) Homologação: somente "agora", com endereço público num host autorizado; nada automático/programado
+update public.social_publication_settings set facebook_homologation_enabled = true;
+select pg_temp.expect('B1 homologação: "ao publicar" recusado => 55000', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000001', 'facebook', 'on_publish', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000b1') $q$), '55000');
+select pg_temp.expect('B2 homologação: programado recusado => 55000', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'scheduled', 'Texto',
+    now() + interval '1 day', '20000000-0000-0000-0000-0000000000b2') $q$), '55000');
+select pg_temp.expect('B3 homologação sem endereço => 22023', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'manual', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000b3') $q$), '22023');
+select pg_temp.expect('B4 endereço provisório da Vercel => 22023', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'manual', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000b4', '{}'::jsonb, false, 'https://jornalir.vercel.app/noticias/publicada-2') $q$), '22023');
+select pg_temp.expect('B5 domínio parecido (sufixo) => 22023', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'manual', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000b5', '{}'::jsonb, false, 'https://www.informativoregional.net.evil.com/x') $q$), '22023');
+select pg_temp.expect('B6 HTTP sem TLS => 22023', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook', 'manual', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000b6', '{}'::jsonb, false, 'http://www.informativoregional.net/geral/publicada.2') $q$), '22023');
+select pg_temp.expect('B7 homologação no domínio oficial: aceito e marcado',
+  (select homologation::text || ':' || link_override from public.request_social_publication('10000000-0000-0000-0000-000000000002', 'facebook',
+    'manual', 'Texto', null, '20000000-0000-0000-0000-0000000000b7', '{}'::jsonb, false, 'https://www.informativoregional.net/geral/publicada.2')),
+  'true:https://www.informativoregional.net/geral/publicada.2');
+select public.invoke_social_publications_cron();
+select pg_temp.expect('B8 homologação não aciona o pg_cron/Vercel (só o disparo manual)', (select count(*)::text from net.calls), '0');
+create temp table claimed_h as select * from public.claim_social_publications(5);
+select pg_temp.expect('B9 reserva somente o pedido de homologação',
+  (select count(*) || ':' || bool_and(homologation) from claimed_h), '1:true');
+select (public.finish_social_publication((select id from claimed_h), 'published', '999_1', 'https://www.facebook.com/999_1')).status;
+insert into public.social_publications (article_id, network, mode, status, message, request_key, requested_by)
+values ('10000000-0000-0000-0000-000000000003', 'facebook', 'on_publish', 'failed', 'x', gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect('B10 homologação não repete pedido automático antigo => 55000', pg_temp.err(format(
+  'select public.retry_social_publication(%L)', (select id from public.social_publications where article_id = '10000000-0000-0000-0000-000000000003'))), '55000');
+delete from public.social_publications where article_id = '10000000-0000-0000-0000-000000000003';
+
+-- C) Produção (compartilhamento definitivo ligado)
+update public.social_publication_settings set facebook_homologation_enabled = false, facebook_enabled = true;
+select pg_temp.expect('C0 produção não aceita endereço avulso => 22023', pg_temp.err($q$
+  select public.request_social_publication('10000000-0000-0000-0000-000000000001', 'facebook', 'on_publish', 'Texto',
+    null, '20000000-0000-0000-0000-0000000000c0', '{}'::jsonb, false, 'https://www.informativoregional.net/geral/x.1') $q$), '22023');
 
 -- Permissão
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000b2');
@@ -74,6 +130,7 @@ select pg_temp.expect('11 concorrência: segunda linha ativa barrada pelo índic
   values ('10000000-0000-0000-0000-000000000001', 'facebook', 'manual', 'x', gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1') $q$), '23505');
 
 -- Chave desligada: nada é reservado nem chama a Vercel, mesmo com trabalho pronto
+update public.social_publication_settings set facebook_enabled = false;
 update public.articles set status = 'published', published_at = now() - interval '1 minute' where id = '10000000-0000-0000-0000-000000000001';
 select public.invoke_social_publications_cron();
 select pg_temp.expect('12 desligado: nenhuma chamada à Vercel', (select count(*)::text from net.calls), '0');
@@ -172,7 +229,7 @@ select pg_temp.expect('34 view expõe dimensões e mantém só publicadas',
 select pg_temp.expect('35 navegador não executa claim/finish/stale',
   (select (has_function_privilege('authenticated', 'public.claim_social_publications(integer)', 'execute')
         or has_function_privilege('authenticated', 'public.finish_social_publication(uuid,text,text,text,text,text,text,timestamptz)', 'execute')
-        or has_function_privilege('anon', 'public.request_social_publication(uuid,text,text,text,timestamptz,uuid,jsonb,boolean)', 'execute')
+        or has_function_privilege('anon', 'public.request_social_publication(uuid,text,text,text,timestamptz,uuid,jsonb,boolean,text)', 'execute')
         or has_function_privilege('authenticated', 'public.invoke_social_publications_cron()', 'execute'))::text), 'false');
 select pg_temp.expect('36 navegador não altera tabelas diretamente',
   (select (has_table_privilege('authenticated', 'public.social_publications', 'insert')

@@ -120,7 +120,7 @@ test("conferência pública: 200 sem redirecionamento, og:url idêntico e imagem
 function row(partial: Partial<SocialPublicationRow> = {}): SocialPublicationRow {
   return {
     id: "p1", article_id: "a1", network: "facebook", mode: "on_publish", status: "processing", message: "Texto",
-    scheduled_for: null, link_url: null, republish_of: null, requested_by: "u1", attempts: 1, next_attempt_at: null,
+    scheduled_for: null, link_url: null, link_override: null, homologation: false, republish_of: null, requested_by: "u1", attempts: 1, next_attempt_at: null,
     external_post_id: null, external_url: null, shared_at: null, error_kind: null, last_error: null,
     created_at: "2026-12-02T10:00:00Z", updated_at: "2026-12-02T10:00:00Z", ...partial,
   };
@@ -254,7 +254,7 @@ test("evento: só a transição para publicada aciona; salvar matéria publicada
 
 test("permissões e segredos: ações exigem materias_publicar; nada da Meta no navegador", () => {
   const social = read("../src/app/sistema/editorial/materias/socialActions.ts");
-  assert.equal((social.match(/checkModuleAction\("editorial", "materias_publicar"\)/g) ?? []).length, 3);
+  assert.equal((social.match(/checkModuleAction\("editorial", "materias_publicar"\)/g) ?? []).length, 4); // pedir, conferir endereço, cancelar, tentar de novo
   for (const file of ["../src/features/editorial/SocialSharePanel.tsx", "../src/features/editorial/SocialShareBadge.tsx"]) {
     const source = read(file);
     assert.doesNotMatch(source, /process\.env|ACCESS_TOKEN|graph\.facebook\.com|socialPublicationRunner|facebookGraph/);

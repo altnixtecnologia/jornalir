@@ -70,6 +70,10 @@ function asEditionId(value: string): string {
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
+// "Compartilhar agora"/"Tentar novamente" (Facebook) rodam o envio na própria ação: conferência da página, re-scrape e
+// publicação, cada etapa com limite próprio de tempo (≤ 50 s no total).
+export const maxDuration = 60;
+
 export default async function MateriasPage(
   props: {
     searchParams?: Promise<Record<string, string | string[] | undefined>>;

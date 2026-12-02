@@ -1,11 +1,23 @@
 import type { SocialErrorKind, SocialPublicationRow, SocialPublisher } from "./socialTypes";
 import { articlePublicUrl } from "./publicSiteUrl";
+import {
+  inspectPublicPage,
+  validateHomologationLink,
+  verifyHomologationPage,
+  verifyProductionPage,
+  type ProofArticle,
+  type ProofResult,
+} from "./socialLinkProof";
 
 /**
  * Processa os compartilhamentos vencidos (reservados atomicamente no banco por claim_social_publications).
  * Ordem por item: matéria publicada → página acessível no domínio oficial com og:url idêntico → Meta relê as tags
  * (scrape) → publicação do link. Qualquer falha ANTES da publicação é segura para repetir (com espera crescente, no
  * máximo 4 tentativas). Falha na publicação sem resposta conclusiva vira "uncertain" e nunca é repetida sozinha.
+ *
+ * Homologação (pedido com link_override, antes da troca do DNS): o link é o endereço público informado pelo operador,
+ * em host autorizado, com correspondência comprovada à matéria (socialLinkProof). Sem pg_cron nessa fase, qualquer falha
+ * antes da publicação vira Falha imediata (o operador decide tentar de novo).
  */
 export const MAX_AUTOMATIC_ATTEMPTS = 4;
 const RETRY_MINUTES = [5, 15, 60];
@@ -26,11 +38,15 @@ export type FinishInput = {
 
 export interface SocialWorkerDeps {
   claim(limit: number): Promise<SocialPublicationRow[]>;
-  loadArticle(id: string): Promise<{ slug: string | null; status: string; published_at: string | null } | null>;
+  loadArticle(id: string): Promise<{ slug: string | null; status: string; published_at: string | null; title?: string; origin?: string } | null>;
   finish(id: string, input: FinishInput): Promise<void>;
-  checkPublicPage(link: string): Promise<{ ok: true } | { ok: false; message: string }>;
+  /** Sem `proof`: regra de produção (endereço oficial). Com `proof`: regra de homologação (correspondência comprovada). */
+  checkPublicPage(link: string, proof?: ProofArticle): Promise<ProofResult>;
   publisher: SocialPublisher;
-  baseUrl: string;
+  /** Endereço oficial do portal (produção); nulo enquanto o domínio não estiver liberado. */
+  baseUrl: string | null;
+  /** Hosts autorizados para homologação (social_publication_settings.homologation_hosts). */
+  homologationHosts?: string[];
   now?: () => Date;
 }
 
@@ -45,6 +61,11 @@ export async function processSocialPublications(deps: SocialWorkerDeps, limit = 
   for (const row of rows) {
     // Falhas antes da publicação: nova tentativa programada, até o limite; depois, falha visível ao operador.
     const retryOrFail = async (kind: SocialErrorKind, message: string, linkUrl?: string): Promise<void> => {
+      if (row.homologation) {
+        await deps.finish(row.id, { outcome: "failed", errorKind: kind, error: message, linkUrl });
+        report.failed++;
+        return;
+      }
       if (row.attempts >= MAX_AUTOMATIC_ATTEMPTS) {
         await deps.finish(row.id, { outcome: "failed", errorKind: kind, error: message + " (tentativas esgotadas)", linkUrl });
         report.failed++;
@@ -60,13 +81,37 @@ export async function processSocialPublications(deps: SocialWorkerDeps, limit = 
       // O banco já só reserva matérias no ar; esta conferência cobre a corrida "despublicada entre a reserva e o envio".
       if (!article || article.status !== "published" || !article.slug
           || (article.published_at && Date.parse(article.published_at) > now().getTime())) {
-        await deps.finish(row.id, { outcome: "retry", errorKind: "site_unavailable", error: "A matéria não está publicada no portal.", retryAt: new Date(now().getTime() + 60 * 60_000).toISOString() });
-        report.retried++;
+        if (row.homologation) {
+          await deps.finish(row.id, { outcome: "failed", errorKind: "site_unavailable", error: "A matéria não está publicada no sistema." });
+          report.failed++;
+        } else {
+          await deps.finish(row.id, { outcome: "retry", errorKind: "site_unavailable", error: "A matéria não está publicada no portal.", retryAt: new Date(now().getTime() + 60 * 60_000).toISOString() });
+          report.retried++;
+        }
         continue;
       }
-      const link = articlePublicUrl(deps.baseUrl, article.slug);
 
-      const page = await deps.checkPublicPage(link);
+      let link: string;
+      let proof: ProofArticle | undefined;
+      if (row.link_override) {
+        const invalid = validateHomologationLink(row.link_override, deps.homologationHosts ?? []);
+        if (invalid || !row.homologation) {
+          await deps.finish(row.id, { outcome: "failed", errorKind: "domain_not_allowed", error: invalid ?? "Endereço avulso só é aceito em homologação." });
+          report.failed++;
+          continue;
+        }
+        link = row.link_override;
+        proof = { title: article.title ?? "", slug: article.slug, origin: article.origin ?? "" };
+      } else {
+        if (!deps.baseUrl) {
+          await deps.finish(row.id, { outcome: "failed", errorKind: "domain_not_allowed", error: "Domínio oficial do portal ainda não liberado para compartilhamento." });
+          report.failed++;
+          continue;
+        }
+        link = articlePublicUrl(deps.baseUrl, article.slug);
+      }
+
+      const page = await deps.checkPublicPage(link, proof);
       if (!page.ok) {
         await retryOrFail("site_unavailable", page.message, link);
         continue;
@@ -109,54 +154,14 @@ export async function processSocialPublications(deps: SocialWorkerDeps, limit = 
   return report;
 }
 
-const OG_URL = /<meta\b[^>]*\bproperty=["']og:url["'][^>]*>/i;
-const OG_IMAGE = /<meta\b[^>]*\bproperty=["']og:image["'][^>]*>/i;
-function metaContent(tag: string | undefined): string | null {
-  if (!tag) return null;
-  const match = /\bcontent=["']([^"']*)["']/i.exec(tag);
-  return match ? match[1].replace(/&amp;/g, "&") : null;
-}
-function sameUrl(a: string, b: string): boolean {
-  try {
-    return new URL(a).href.replace(/\/$/, "") === new URL(b).href.replace(/\/$/, "");
-  } catch {
-    return false;
-  }
-}
-
 /**
- * Conferência pública antes de publicar, como o robô da Meta enxerga: 200 sem redirecionamento, og:url igual ao link
- * (garante domínio oficial já apontado ao portal novo) e imagem do cartão acessível.
+ * Conferência pública antes de publicar, como o robô da Meta enxerga (socialLinkProof): 200 sem redirecionamento,
+ * og:url idêntico ao link e imagem do cartão acessível; em homologação, também título e identificador da matéria.
  */
 export function createPublicPageChecker(fetchImpl: (input: string, init: RequestInit) => Promise<Response> = fetch) {
-  const headers = { "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", Accept: "text/html" };
-  return async function checkPublicPage(link: string): Promise<{ ok: true } | { ok: false; message: string }> {
-    let html = "";
-    try {
-      const response = await fetchImpl(link, { method: "GET", headers, redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(10000) });
-      if (response.status !== 200) {
-        return { ok: false, message: `A matéria não respondeu no domínio oficial (HTTP ${response.status}).` };
-      }
-      html = (await response.text()).slice(0, 1_000_000);
-    } catch (error) {
-      return { ok: false, message: "A matéria não respondeu no domínio oficial (" + (error instanceof Error ? error.name : "falha") + ")." };
-    }
-    const ogUrl = metaContent(OG_URL.exec(html)?.[0]);
-    if (!ogUrl || !sameUrl(ogUrl, link)) {
-      return { ok: false, message: "A página não informa este endereço oficial em og:url (domínio ou portal ainda não migrado)." };
-    }
-    const image = metaContent(OG_IMAGE.exec(html)?.[0]);
-    if (image) {
-      try {
-        const response = await fetchImpl(image, { method: "HEAD", headers: { "User-Agent": headers["User-Agent"] }, cache: "no-store", signal: AbortSignal.timeout(10000) });
-        const type = response.headers.get("content-type") ?? "";
-        if (!response.ok || !type.startsWith("image/")) {
-          return { ok: false, message: `A imagem do cartão não está acessível publicamente (HTTP ${response.status}).` };
-        }
-      } catch {
-        return { ok: false, message: "A imagem do cartão não respondeu." };
-      }
-    }
-    return { ok: true };
+  return async function checkPublicPage(link: string, proof?: ProofArticle): Promise<ProofResult> {
+    const page = await inspectPublicPage(link, fetchImpl);
+    if ("error" in page) return { ok: false, message: page.error };
+    return proof ? verifyHomologationPage(page, link, proof) : verifyProductionPage(page, link);
   };
 }

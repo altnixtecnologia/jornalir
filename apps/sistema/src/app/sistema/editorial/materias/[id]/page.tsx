@@ -17,6 +17,10 @@ import {
 import { loadSocialPanelData } from "../../../../../lib/social/socialPanelData.server";
 import { socialCardDescription } from "../../../../../lib/social/socialText";
 
+// "Compartilhar agora"/"Tentar novamente" (Facebook) rodam o envio na própria ação: conferência da página, re-scrape e
+// publicação, cada etapa com limite próprio de tempo (≤ 50 s no total).
+export const maxDuration = 60;
+
 export default async function MateriaEditPage(
   props: {
     params: Promise<{ id: string }>;

@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import { isLocalPreviewEnabled } from "../auth/localPreview";
 import { publicSiteDisplayHost } from "./publicSiteUrl";
 import { latestSocialByArticle } from "./socialPublicationState";
-import { socialIntegrationConfigStatus } from "./socialPublicationRunner.server";
-import { SOCIAL_PUBLICATION_COLUMNS, type SocialPublicationRow } from "./socialTypes";
+import { readSocialSettings, socialIntegrationConfigStatus, socialModeFromSettings } from "./socialPublicationRunner.server";
+import { SOCIAL_PUBLICATION_COLUMNS, type SocialIntegrationMode, type SocialPublicationRow } from "./socialTypes";
 
 type HistoryRow = SocialPublicationRow & { requested_by_name?: string | null };
 
@@ -15,7 +15,10 @@ type HistoryRow = SocialPublicationRow & { requested_by_name?: string | null };
  */
 export async function loadSocialPanelData(client: SupabaseClient, articleId: string): Promise<{
   history: HistoryRow[];
-  integration: { installed: boolean; enabled: boolean; credentials: boolean; domainOk: boolean; domainReason?: string; displayHost: string };
+  integration: {
+    installed: boolean; mode: SocialIntegrationMode; enabled: boolean; credentials: boolean; domainOk: boolean; domainReason?: string;
+    displayHost: string; homologationHosts: string[];
+  };
   canShare: boolean;
 }> {
   const config = socialIntegrationConfigStatus();
@@ -23,17 +26,21 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
     const history = await previewSocialRows(articleId);
     return {
       history: history.map((row) => ({ ...row, requested_by_name: "Visualização Local" })),
-      integration: { installed: true, enabled: false, credentials: false, domainOk: false, domainReason: config.domain.reason, displayHost: publicSiteDisplayHost(null) },
+      integration: {
+        installed: true, mode: "homologation", enabled: false, credentials: false, domainOk: false, domainReason: config.domain.reason,
+        displayHost: publicSiteDisplayHost(null), homologationHosts: ["www.informativoregional.net", "informativoregional.net"],
+      },
       canShare: true,
     };
   }
   const [historyResult, settingsResult, permission] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
       .eq("article_id", articleId).order("created_at", { ascending: false }).limit(10),
-    client.from("social_publication_settings").select("facebook_enabled").maybeSingle(),
+    readSocialSettings(client),
     client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
   ]);
-  const installed = !historyResult.error && !settingsResult.error;
+  const installed = !historyResult.error && settingsResult !== null;
+  const mode = socialModeFromSettings(settingsResult);
   const history = (installed ? historyResult.data ?? [] : []) as unknown as HistoryRow[];
   const requesterIds = [...new Set(history.map((row) => row.requested_by))];
   if (requesterIds.length) {
@@ -45,7 +52,9 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
     history,
     integration: {
       installed,
-      enabled: Boolean(settingsResult.data?.facebook_enabled),
+      mode,
+      enabled: mode === "production",
+      homologationHosts: settingsResult?.homologation_hosts ?? [],
       credentials: config.credentials,
       domainOk: config.domain.ok,
       domainReason: config.domain.reason,
@@ -78,7 +87,7 @@ async function previewSocialRows(articleId: string): Promise<SocialPublicationRo
   const now = Date.now();
   const base: SocialPublicationRow = {
     id: "00000000-0000-4000-8000-0000000000f1", article_id: articleId, network: "facebook", mode: "on_publish", status: "scheduled",
-    message: "Texto de exemplo da publicação no Facebook.\n\nSegunda linha.", scheduled_for: null, link_url: null, republish_of: null,
+    message: "Texto de exemplo da publicação no Facebook.\n\nSegunda linha.", scheduled_for: null, link_url: null, link_override: null, homologation: false, republish_of: null,
     requested_by: "00000000-0000-0000-0000-000000000000", attempts: 0, next_attempt_at: null, external_post_id: null, external_url: null,
     shared_at: null, error_kind: null, last_error: null, created_at: new Date(now - 3_600_000).toISOString(), updated_at: new Date(now - 600_000).toISOString(),
   };
