@@ -16,11 +16,13 @@ const widthOf = (n: number): number => Number(new RegExp(`materias-table thead t
 test("tabela de matérias: largura mínima reduzida (1180px) e colunas somando 100%", () => {
   assert.match(css, /\.materias-mobile-page \.materias-list-root \.materias-table\{\n\s+table-layout:fixed;\n[^}]*min-width:1180px;/);
   assert.doesNotMatch(css, /min-width:1340px/);
-  const widths = Array.from({ length: 10 }, (_, i) => widthOf(i + 1));
+  // 03/12/2026: 11 colunas — "Quantidade de fotos" (3ª, estreita) entre Matéria e Edição.
+  const widths = Array.from({ length: 11 }, (_, i) => widthOf(i + 1));
   assert.ok(widths.every(Number.isFinite), JSON.stringify(widths));
   assert.equal(widths.reduce((a, b) => a + b, 0), 100);
-  assert.ok(widthOf(10) >= 8, "coluna Ações com espaço para o botão Remover inteiro");
-  assert.ok(widthOf(8) >= 8 && widthOf(9) >= 8, "Notificação e Destaque mais largas");
+  assert.ok(widthOf(3) <= 4, "coluna de fotos estreita");
+  assert.ok(widthOf(11) >= 8, "coluna Ações com espaço para o botão Remover inteiro");
+  assert.ok(widthOf(9) >= 8 && widthOf(10) >= 8, "Notificação e Destaque mais largas");
 });
 
 test("rótulos de Notificação/Destaque quebram linha só dentro da tabela; botão Remover continua sem quebra", () => {

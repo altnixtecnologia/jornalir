@@ -53,6 +53,20 @@ interface MateriasListProps {
   filters: MateriasListFilters;
   /** Situação do compartilhamento no Facebook das matérias desta página (uma consulta por página). */
   socialStates?: Record<string, SocialPublicationRow>;
+  /** Quantidade de fotos (capa + galeria) das matérias desta página — mesma consulta da capa. */
+  photoCounts?: Record<string, number>;
+}
+
+/** Ícone do cabeçalho "Quantidade de fotos" (desenho próprio, sem arquivo externo). */
+function PhotosIcon(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" className="materia-photos-icon">
+      <rect x="6" y="3" width="15" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M3 7v11a2 2 0 0 0 2 2h13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M8.5 13l3.2-3.4 2.3 2.4 1.6-1.6 3.4 2.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <circle cx="16.5" cy="7" r="1.3" fill="currentColor" />
+    </svg>
+  );
 }
 
 const STATUS_OPTIONS: ArticleStatus[] = ["draft", "adjusting", "scheduled", "published", "archived"];
@@ -69,6 +83,8 @@ const DATE_FIELD_OPTIONS: { value: MateriasDateField; label: string }[] = [
 const SORTABLE_COLUMNS: { key: MateriasSortColumn; label: string }[] = [
   { key: "reference", label: "Referência" },
   { key: "title", label: "Matéria" },
+  // Coluna estreita: só o ícone no cabeçalho (o rótulo vai na dica e no leitor de tela).
+  { key: "photos", label: "Quantidade de fotos" },
   { key: "edition", label: "Edição" },
   { key: "section", label: "Editoria" },
   { key: "locality", label: "Abrangência" },
@@ -109,6 +125,7 @@ export function MateriasList({
   totalPages,
   filters,
   socialStates,
+  photoCounts,
 }: MateriasListProps): JSX.Element {
   // Destaques são filtrados apenas na página atual; demais filtros rodam no banco.
   const [highlightFilter, setHighlightFilter] = useState<HighlightFilter>("all");
@@ -382,10 +399,11 @@ export function MateriasList({
                 <tr>
                   {SORTABLE_COLUMNS.map((column) => (
                     <th key={column.key}
+                      data-col={column.key}
                       className={filters.sortBy === column.key ? "is-active-sort" : undefined}
                       aria-sort={filters.sortBy === column.key ? (filters.sortDir === "asc" ? "ascending" : "descending") : "none"}>
-                      <a href={buildSortHref(column.key)} title={filters.sortBy === column.key ? "Ordenando por " + column.label + ". Clique para inverter." : "Ordenar por " + column.label} className={`materia-sort-link${filters.sortBy === column.key ? " is-active" : ""}`}>
-                        {column.label}
+                      <a href={buildSortHref(column.key)} title={column.key === "photos" ? "Quantidade de fotos" : filters.sortBy === column.key ? "Ordenando por " + column.label + ". Clique para inverter." : "Ordenar por " + column.label} className={`materia-sort-link${filters.sortBy === column.key ? " is-active" : ""}`}>
+                        {column.key === "photos" ? <><PhotosIcon /><span className="sr-only">{column.label}</span></> : column.label}
                         {sortIndicator(column.key)}
                       </a>
                     </th>
@@ -407,6 +425,7 @@ export function MateriasList({
                         <Link className="materia-title materia-title-link" href={articleEditHref(article.id, listQuery)}>{article.urgent ? <span className="urgent-badge">Urgente</span> : null}{article.title}</Link>
                         {article.subtitle ? <span className="materia-subtitle">{article.subtitle}</span> : null}
                       </td>
+                      <td className="materia-photos-cell" title="Quantidade de fotos">{photoCounts?.[article.id] ?? "—"}</td>
                       <td className="materia-edition-cell">
                         {edition ? (
                           <>
@@ -459,6 +478,9 @@ export function MateriasList({
                       {hasPlacement ? <span className="placement-pill">{placementLabels[article.placement.type]}</span> : null}
                       {article.notificationMode !== "none" ? <span className={`notification-pill notification-pill--${article.notificationMode}`}>{notificationLabels[article.notificationMode]}</span> : null}
                       <span className={`media-indicator${hasCoverImage(article) ? " media-indicator--cover" : ""}`}>{mediaSummary(article)}</span>
+                      {photoCounts?.[article.id] !== undefined ? (
+                        <span className="materia-photo-count" title="Quantidade de fotos"><PhotosIcon />{photoCounts[article.id]}</span>
+                      ) : null}
                     </div>
                   </Link>
                   {canRemove(article) ? <div className="materia-card-remove">{renderRemoveButton(article)}</div> : null}

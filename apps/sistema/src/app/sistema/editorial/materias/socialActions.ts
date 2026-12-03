@@ -13,7 +13,7 @@ const LIST_PATH = "/sistema/editorial/materias";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export type SocialActionResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; /** Instagram: pedido registrado (processamento fora da requisição). */ publicationId?: string }
   | { ok: false; error: string; needsRepublishConfirm?: boolean; notInstalled?: boolean };
 
 function rpcFailure(error: { code?: string; message?: string } | null): SocialActionResult {

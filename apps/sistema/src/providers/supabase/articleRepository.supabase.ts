@@ -375,6 +375,31 @@ async function fetchCoverMediaByArticle(
   return map;
 }
 
+/**
+ * Listagem administrativa: a MESMA consulta da capa, ampliada para capa + galeria das matérias da página, devolve a
+ * capa (como antes) e a quantidade de fotos de cada matéria. article_media é única por (matéria, mídia) e só admite
+ * uma capa, então a capa nunca é contada duas vezes. Nenhuma imagem é carregada; uma consulta para a página inteira.
+ */
+async function fetchListMediaByArticle(
+  client: SupabaseClient,
+  articleIds: string[],
+): Promise<{ cover: Map<string, ArticleMedia[]>; photoCounts: Record<string, number> }> {
+  const cover = new Map<string, ArticleMedia[]>();
+  const photoCounts: Record<string, number> = Object.fromEntries(articleIds.map((id) => [id, 0]));
+  if (articleIds.length === 0) return { cover, photoCounts };
+  const { data, error } = await client
+    .from(ARTICLE_MEDIA_TABLE)
+    .select("id, article_id, media_id, role, sort_order, caption_override, credit_override")
+    .in("article_id", articleIds)
+    .in("role", ["cover", "gallery"]);
+  if (error) throw new Error(error.message);
+  for (const row of (data ?? []) as ArticleMediaRow[]) {
+    photoCounts[row.article_id] = (photoCounts[row.article_id] ?? 0) + 1;
+    if (row.role === "cover") cover.set(row.article_id, [articleMediaToDomain(row)]);
+  }
+  return { cover, photoCounts };
+}
+
 /** Detalhe/editor: capa + galeria completa, na ordem correta. */
 async function fetchArticleMedia(client: SupabaseClient, articleId: string): Promise<ArticleMedia[]> {
   const { data, error } = await client
@@ -471,7 +496,8 @@ export type MateriasSortColumn =
   | "locality"
   | "status"
   | "date"
-  | "notification";
+  | "notification"
+  | "photos";
 
 export type SortDirection = "asc" | "desc";
 
@@ -492,7 +518,13 @@ const SORT_COLUMN_TO_DB: Record<MateriasSortColumn, string> = {
   status: "status",
   date: "editorial_sort_at",
   notification: "notification_mode",
+  // Quantidade de fotos (capa + galeria): view articles_admin_photo_sort (migration 20261205100000), usada SÓ nesta
+  // ordenação — as demais continuam direto em `articles`.
+  photos: "photo_count",
 };
+
+/** View com a contagem de fotos por matéria (security_invoker), para ordenar a listagem inteira por quantidade. */
+const ARTICLES_PHOTO_SORT_VIEW = "articles_admin_photo_sort";
 
 const DATE_FIELD_TO_DB: Record<MateriasDateField, string> = {
   published: "published_at",
@@ -534,6 +566,8 @@ export interface ArticleAdminPageQuery {
 
 export interface ArticleAdminPageResult {
   articles: Article[];
+  /** Quantidade de fotos (capa + galeria, sem repetir a capa) das matérias desta página. */
+  photoCounts: Record<string, number>;
   total: number;
   page: number;
   pageSize: number;
@@ -563,7 +597,10 @@ export async function listArticlesAdminPageSupabase(
   input: ArticleAdminPageQuery = {},
 ): Promise<ArticleAdminPageResult> {
   if (isLocalPreviewEnabled()) {
-    return { articles: PREVIEW_ARTICLES, total: PREVIEW_ARTICLES.length, page: 1, pageSize: normalizePageSize(input.pageSize), totalPages: 1 };
+    return {
+      articles: PREVIEW_ARTICLES, total: PREVIEW_ARTICLES.length, page: 1, pageSize: normalizePageSize(input.pageSize), totalPages: 1,
+      photoCounts: Object.fromEntries(PREVIEW_ARTICLES.map((article) => [article.id, article.media.filter((item) => item.role === "cover" || item.role === "gallery").length])),
+    };
   }
   const pageSize = normalizePageSize(input.pageSize);
   const requestedPage = Math.max(1, Math.floor(input.page ?? 1));
@@ -582,7 +619,7 @@ export async function listArticlesAdminPageSupabase(
     // valor real nesses casos). Documentado também em STATUS-E-HANDOFF.md.
     let query = client
       // Ordenação pela edição usa índice em articles, sem varrer todo o acervo.
-      .from(ARTICLES_TABLE)
+      .from(sortBy === "photos" ? ARTICLES_PHOTO_SORT_VIEW : ARTICLES_TABLE)
       .select(ARTICLE_LIST_COLUMNS, { count: "estimated" })
       .order(SORT_COLUMN_TO_DB[sortBy], { ascending, ...(sortBy === "edition" ? { nullsFirst: false } : {}) });
     if (sortBy === "edition") {
@@ -662,9 +699,9 @@ export async function listArticlesAdminPageSupabase(
     body: "",
   })) as ArticleRow[];
   const ids = rows.map((row) => row.id);
-  const [placements, coverMedia] = await Promise.all([
+  const [placements, { cover: coverMedia, photoCounts }] = await Promise.all([
     fetchActivePlacements(client, ids),
-    fetchCoverMediaByArticle(client, ids),
+    fetchListMediaByArticle(client, ids),
   ]);
 
   // Se a página devolvida está cheia e a contagem estimada diz que já é (ou
@@ -676,6 +713,7 @@ export async function listArticlesAdminPageSupabase(
     articles: rows.map((row) =>
       toDomain(row, placements.get(row.id) ?? null, coverMedia.get(row.id) ?? []),
     ),
+    photoCounts,
     total,
     page,
     pageSize,

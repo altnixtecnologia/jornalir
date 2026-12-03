@@ -45,6 +45,7 @@ const SORT_COLUMNS: MateriasSortColumn[] = [
   "status",
   "date",
   "notification",
+  "photos",
 ];
 
 function isSortColumn(value: string): value is MateriasSortColumn {
@@ -156,6 +157,7 @@ export default async function MateriasPage(
         totalPages={articlePage.totalPages}
         filters={filters}
         socialStates={socialStates}
+        photoCounts={articlePage.photoCounts}
       />
     </div>
   );

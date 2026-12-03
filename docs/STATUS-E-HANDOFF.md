@@ -1,5 +1,80 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (47) — Instagram em etapas duráveis (correção do 504) + coluna "Quantidade de fotos" — SOMENTE LOCAL
+
+Sem push, deploy, alteração no banco de produção ou postagem real. Só houve consultas de leitura no banco de produção
+(diagnóstico).
+
+**Diagnóstico.** O teste com 20 fotos (pedido `2b51a2d7`, 03/12 17:03h, deployment `dpl_DBxW95ePLeu7JnPezdVrVrVUEJhi`)
+excedeu os 60 s da Server Action do editor.
+- O processamento todo rodava dentro da ação, com os contêineres criados em sequência.
+- No banco, o pedido seguia `processing`, com 1 tentativa e sem `external_post_id`. O proprietário conferiu o perfil e
+  nada foi publicado.
+
+**Correção do Instagram** (migration `20261205100000_instagram_durable_steps_photo_count.sql`):
+- **O editor só registra o pedido.** `requestInstagramShare`/`retryInstagramShare` respondem na hora e devolvem o id do
+  pedido.
+  - Erros de rede mostram uma mensagem própria; a tela de erro genérica da listagem não aparece mais.
+- **Execução fora da requisição, acionada por evento** (sem consulta periódica):
+  - o gatilho `social_publications_kick_instagram` (pedido entrou em `scheduled`) chama
+    `invoke_instagram_publications()` → pg_net → `/api/cron/instagram-publications` (`CRON_SECRET`, `maxDuration` 60);
+  - com fila vazia, nenhuma chamada à Vercel.
+- **Etapas recuperáveis com progresso gravado** (`social_publications.progress`). O worker trabalha até 40 s por execução
+  e, se faltar tempo, devolve o pedido à fila (`yield_instagram_publication`); o gatilho aciona a próxima execução. As
+  etapas:
+  1. quadros 4:5 (reaproveitados);
+  2. contêineres de cada foto em paralelo (máximo de 4), na ordem rigorosa das fotos, gravados a cada item e
+     reaproveitados por até 23 h;
+  3. contêiner final;
+  4. espera limitada por FINISHED;
+  5. `publishAttemptedAt` gravado e só então `media_publish`.
+- **Vigia temporário** (`instagram-publications-watchdog`, pg_cron): é criado pelo gatilho só quando há pedido ativo e
+  se remove sozinho quando não há nenhum.
+  - Pedido parado sem a marca: volta à fila pela etapa gravada; após 3 retomadas, vira falha (nada publicado).
+  - Pedido parado com a marca: vira "Situação incerta" e nunca é reenviado.
+  - Reaciona pedidos cujo acionamento se perdeu.
+- **Duplicidade:** se a execução cair depois do `media_publish`, o pedido não é publicado de novo.
+  - O worker lê a situação do contêiner na Meta: PUBLISHED = "foi criada"; FINISHED = "não foi concluída".
+  - O `yield` recusa pedido com a marca.
+- **"Tentar novamente"** (`retry_instagram_publication`): descarta a marca e o contêiner final e mantém quadros e
+  contêineres válidos. Continuações de etapa não contam como nova tentativa.
+- **Pedido `2b51a2d7`:** a migration o marca como "Situação incerta" com explicação e auditoria
+  (`migration:20261205100000`), sem reenvio. Depois disso, o operador usa "Conferir e tentar novamente", que reaproveita
+  os quadros já gravados no R2.
+- **Tela:**
+  - faixa "Preparando as imagens (12 de 20)… / Enviando as imagens à Meta (8 de 20)… / Publicando no Instagram…";
+  - aviso final de publicada, falha ou situação incerta.
+  - Como a tela lê: só a linha do pedido, direto do Supabase com a sessão (RLS, sem chamar a Vercel), a cada 3 s, por no
+    máximo cerca de 5 min e só enquanto houver pedido ativo.
+- **Preservados:**
+  - o fluxo de foto única (mesmas chamadas homologadas);
+  - as funções do Facebook (conferidas por hash);
+  - modais, históricos, autoria, WhatsApp e alertas pelo Telegram (a recusa de credencial continua avisada).
+
+**Coluna "Quantidade de fotos"** (entre Matéria e Edição, estreita, ícone com dica "Quantidade de fotos", número
+centralizado; no celular, um contador no cartão):
+- A contagem é capa + galeria. `article_media` é única por matéria+mídia, então a capa não se repete.
+- Na página, as contagens vêm da MESMA consulta da capa, ampliada para capa+galeria e agrupada para a página inteira.
+- A ordenação global usa a view `articles_admin_photo_sort` (`security_invoker`), só quando se ordena por fotos.
+  - Nenhuma linha nem coluna de `articles` é alterada (os gatilhos de `articles` mexeriam em `updated_at`/`updated_by`).
+- A preferência salva continua igual: ordenar pela coluna vale só para a URL.
+
+**Testes:**
+- Simulação com latência realista (1, 6, 20, 30, 39 fotos; Meta e geração lentas em várias execuções; queda no meio dos
+  contêineres; queda depois do `media_publish`; falha da Meta num item; contêineres vencidos; checkpoint recusado), mais
+  contagem, ordenação e paginação: 113/113 nas suítes direcionadas; `tsc` limpo.
+- SQL em PostgreSQL 18 descartável (`tests/security/instagram-durable-prep.sql` + `instagram-durable-assertions.sql`):
+  27/27. A suíte anterior do Instagram também passou: 27/27.
+- Conferência visual local (prévia, sem banco real): faixa de andamento e coluna/ordenação em 1366/1280/390 px, sem
+  rolagem lateral.
+
+**Publicação (quando autorizada), nesta ordem:**
+1. aplicar `20261205100000` no Supabase (exige pg_net, pg_cron e o segredo `edition_materias_cron_secret` no Vault, já
+   usados);
+2. publicar o sistema. Sem a migration, as novas rotas e ações falham.
+
+Novas variáveis não são necessárias. Depois disso, o proprietário repete o pedido de 20 fotos.
+
 ## 03/12/2026 (46) — Publicação da seção compacta das redes sociais (1f208d8f)
 
 Autorizada pelo proprietário. Somente o `jornalir-sistema`, sem alteração de banco, credenciais, DNS, portal, WhatsApp

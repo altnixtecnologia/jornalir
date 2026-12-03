@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { createSupabaseAdminClient, hasServiceRoleKey } from "../../../../lib/supabase/admin";
 import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
-import { instagramIntegrationConfigStatus, loadInstagramPhotos, runInstagramPublicationsOnce } from "../../../../lib/social/instagramRunner.server";
+import { instagramIntegrationConfigStatus, loadInstagramPhotos } from "../../../../lib/social/instagramRunner.server";
 import { INSTAGRAM_CAPTION_MAX } from "../../../../lib/social/instagramCaption";
 import { planInstagramSlides } from "../../../../lib/social/instagramSlides";
 import type { SocialActionResult } from "./socialActions";
@@ -22,13 +22,16 @@ function failure(error: { code?: string; message?: string } | null): SocialActio
   return { ok: false, error: own && error?.message ? error.message : "Não foi possível concluir a operação. Tente novamente." };
 }
 
-async function runNow(client: ReturnType<typeof createSupabaseServerClient>, id: string): Promise<SocialActionResult> {
-  try { await runInstagramPublicationsOnce(1); } catch { /* o resultado é lido abaixo; nunca repetir aqui */ }
-  const { data } = await client.from("social_publications").select("status,last_error").eq("id", id).maybeSingle();
-  if (data?.status === "published") return { ok: true, message: "Publicada no Instagram." };
-  if (data?.status === "failed") return { ok: false, error: data.last_error ?? "O compartilhamento falhou." };
-  if (data?.status === "uncertain") return { ok: false, error: "Situação incerta: confira o perfil do Instagram antes de tentar novamente." };
-  return { ok: true, message: "Compartilhamento enviado para processamento." };
+/**
+ * O editor só REGISTRA o pedido: o processamento (imagens, Meta, publicação) roda fora desta requisição, em etapas
+ * duráveis acionadas pelo banco (gatilho → /api/cron/instagram-publications). A tela acompanha a situação do pedido.
+ */
+function queued(id: string | undefined, retry = false): SocialActionResult {
+  return {
+    ok: true,
+    message: retry ? "Nova tentativa iniciada. A situação aparece aqui ao concluir." : "Compartilhamento iniciado. A situação aparece aqui ao concluir.",
+    ...(id ? { publicationId: id } : {}),
+  };
 }
 
 function ready(): string | null {
@@ -70,8 +73,7 @@ export async function requestInstagramShare(input: {
   if (error) return failure(error);
   revalidatePath(LIST_PATH);
   revalidatePath(`${LIST_PATH}/${input.articleId}`);
-  const id = (data as { id?: string } | null)?.id;
-  return id ? runNow(client, id) : { ok: true, message: "Compartilhamento enviado para processamento." };
+  return queued((data as { id?: string } | null)?.id);
 }
 
 export async function retryInstagramShare(id: string, articleId: string, confirmNotPublished = false): Promise<SocialActionResult> {
@@ -84,5 +86,5 @@ export async function retryInstagramShare(id: string, articleId: string, confirm
   const { error } = await client.rpc("retry_instagram_publication", { p_id: id, p_confirm_not_published: confirmNotPublished });
   if (error) return failure(error);
   revalidatePath(`${LIST_PATH}/${articleId}`);
-  return runNow(client, id);
+  return queued(id, true);
 }

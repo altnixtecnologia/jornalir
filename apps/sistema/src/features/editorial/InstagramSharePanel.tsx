@@ -10,6 +10,8 @@ import { formatSocialDateTime } from "../../lib/social/socialPublicationState";
 import { INSTAGRAM_CAPTION_MAX } from "../../lib/social/instagramCaption";
 import { describeInstagramPlan, INSTAGRAM_MAX_PHOTOS, planInstagramSlides, type InstagramPhoto } from "../../lib/social/instagramSlides";
 import type { SocialPublicationRow } from "../../lib/social/socialTypes";
+import { describeInstagramProgress } from "../../lib/social/instagramProgressText";
+import { useInstagramShareWatch, type InstagramWatchResult } from "./useInstagramShareWatch";
 
 export interface InstagramPanelData {
   photos: InstagramPhoto[];
@@ -50,6 +52,18 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
   const lastShared = data.history.find((row) => row.status === "published") ?? null;
   const published = article.status === "published";
   const { integration } = data;
+  // Pedido em andamento (aberto agora ou ao carregar a página): acompanhado até concluir, sem esperar na requisição.
+  const [watchId, setWatchId] = useState<string | null>(
+    active && (active.status === "scheduled" || active.status === "processing") ? active.id : null,
+  );
+  const { live, expired } = useInstagramShareWatch(watchId, (row: InstagramWatchResult) => {
+    if (row.status === "published") notify.success("Publicada no Instagram.");
+    else if (row.status === "uncertain") notify.error("Instagram: situação incerta", row.last_error ?? "Confira o perfil do Instagram antes de tentar novamente.");
+    else if (row.status === "failed") notify.error("Instagram: compartilhamento não realizado", row.last_error ?? "Nada foi publicado; tente novamente.");
+    setWatchId(null);
+    router.refresh();
+  });
+  const running = watchId !== null;
 
   const notReady = !integration.installed ? "O compartilhamento no Instagram ainda não foi instalado no banco de dados (migration pendente)."
     : !integration.enabled ? "Compartilhamento no Instagram ainda não liberado."
@@ -58,12 +72,23 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     : !published ? "Só é possível compartilhar no Instagram depois que a matéria estiver publicada."
     : !plan.total ? "A matéria não tem fotografias: o Instagram exige ao menos uma imagem."
     : null;
-  const blocked = Boolean(notReady) || !canShare || active?.status === "processing" || active?.status === "uncertain";
+  const blocked = Boolean(notReady) || !canShare || running || active?.status === "processing" || active?.status === "uncertain";
   const needsExcess = plan.excess.length > 0;
 
   function handle(result: SocialActionResult): void {
-    if (result.ok) { notify.success(result.message); setRequestKey(newKey()); router.refresh(); return; }
+    if (result.ok) {
+      notify.success(result.message);
+      setRequestKey(newKey());
+      if (result.publicationId) setWatchId(result.publicationId);
+      router.refresh();
+      return;
+    }
     notify.error("Instagram: compartilhamento não realizado", result.error);
+  }
+
+  /** Falha de rede/servidor ao registrar: mensagem própria (nunca a tela de erro genérica da listagem). */
+  function unreachable(): void {
+    notify.error("Instagram: não foi possível confirmar o pedido", "Atualize a página para ver a situação antes de tentar de novo.");
   }
 
   async function share(confirmRepublish = false): Promise<void> {
@@ -77,7 +102,13 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
       if (!ok) return;
     }
     startTransition(async () => {
-      const result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, excessConfirmed });
+      let result: SocialActionResult;
+      try {
+        result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, excessConfirmed });
+      } catch {
+        unreachable();
+        return;
+      }
       if (!result.ok && result.needsRepublishConfirm) {
         const again = await confirmDialog({
           title: "Publicar novamente no Instagram?",
@@ -102,21 +133,31 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
       if (!ok) return;
       confirmNotPublished = true;
     }
-    startTransition(async () => handle(await retryInstagramShare(row.id, article.id, confirmNotPublished)));
+    startTransition(async () => {
+      try { handle(await retryInstagramShare(row.id, article.id, confirmNotPublished)); } catch { unreachable(); }
+    });
   }
 
   return (
     <div className={inModal ? "ig-share ig-share--modal" : "ig-share"}>
       <div className="social-share-head">
         {inModal ? <span /> : <h3>Instagram</h3>}
-        <span className={`ig-state ig-state--${latest?.status ?? "none"}`}>{latest ? INSTAGRAM_STATUS_TEXT[latest.status] : "Não compartilhada"}</span>
+        <span className={`ig-state ig-state--${(live ?? latest)?.status ?? "none"}`}>{(live ?? latest) ? INSTAGRAM_STATUS_TEXT[(live ?? latest)!.status] : "Não compartilhada"}</span>
       </div>
+      {running ? (
+        <p className="ig-progress" role="status" aria-live="polite">
+          <span className="ig-progress-dot" aria-hidden="true" />
+          {describeInstagramProgress(live ?? { status: active?.status === "processing" ? "processing" : "scheduled" })}
+          <small>Pode fechar esta janela: o compartilhamento continua no servidor.</small>
+        </p>
+      ) : null}
+      {expired ? <p className="social-share-notice" role="status">O compartilhamento continua em processamento. Atualize a página mais tarde para ver o resultado.</p> : null}
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
       {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar e agendar matérias”, necessária para compartilhar.</p> : null}
       {latest?.status === "published" && latest.external_url ? (
         <a className="secondary-link" href={latest.external_url} target="_blank" rel="noopener noreferrer">Abrir publicação no Instagram ↗</a>
       ) : null}
-      {latest && (latest.status === "failed" || latest.status === "uncertain") && canShare ? (
+      {!running && latest && (latest.status === "failed" || latest.status === "uncertain") && canShare ? (
         <div className="social-share-outcome">
           {latest.last_error ? <span className="social-history-error">{latest.last_error}</span> : null}
           <button type="button" className="secondary-link" disabled={pending || Boolean(notReady)} onClick={() => void retry(latest)}>

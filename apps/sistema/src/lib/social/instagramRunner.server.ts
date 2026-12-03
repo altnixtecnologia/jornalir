@@ -5,8 +5,7 @@ import { reportCredentialRejected } from "../credentials/credentialAlertsRuntime
 import { createInstagramPublisher, instagramConfigFromEnv } from "./instagramGraph";
 import { createR2InstagramTempStorage, fetchSourceImage, renderInstagramSlide, slideKey } from "./instagramRender.server";
 import { orderInstagramPhotos, type InstagramPhoto } from "./instagramSlides";
-import { processInstagramPublications, type InstagramWorkerReport } from "./instagramWorker";
-import type { SocialPublicationRow } from "./socialTypes";
+import { processInstagramPublications, type InstagramWorkerReport, type InstagramWorkRow } from "./instagramWorker";
 
 export type InstagramRunResult =
   | { status: "ok"; report: InstagramWorkerReport }
@@ -37,8 +36,11 @@ export async function loadInstagramPhotos(db: Admin, articleId: string): Promise
   })));
 }
 
-/** Uma rodada (disparada pelo próprio "Compartilhar agora"/"Tentar novamente"). */
-export async function runInstagramPublicationsOnce(limit = 1): Promise<InstagramRunResult> {
+/**
+ * Uma execução (rota /api/cron/instagram-publications, acionada pelo banco SOMENTE quando há pedido na fila): reserva um
+ * pedido e avança as etapas dentro do orçamento de tempo; o que faltar continua na execução seguinte.
+ */
+export async function runInstagramPublicationsOnce(options: { budgetMs?: number } = {}): Promise<InstagramRunResult> {
   const config = instagramConfigFromEnv();
   if (!config) return { status: "not_configured", reason: "Conta do Instagram não configurada (JORNALIR_INSTAGRAM_USER_ID)." };
   if (!hasServiceRoleKey()) return { status: "not_configured", reason: "Banco sem credencial de serviço neste ambiente." };
@@ -52,12 +54,22 @@ export async function runInstagramPublicationsOnce(limit = 1): Promise<Instagram
     async claim(max) {
       const { data, error } = await db.rpc("claim_instagram_publications", { p_limit: max });
       if (error) throw new Error("Falha ao reservar compartilhamentos do Instagram.");
-      return (data ?? []) as Array<SocialPublicationRow & { preview?: Record<string, unknown> | null }>;
+      return (data ?? []) as InstagramWorkRow[];
     },
     async loadArticle(id) {
       const { data, error } = await db.from("articles").select("status,published_at").eq("id", id).maybeSingle();
       if (error || !data) return null;
       return { status: data.status as string, published_at: (data.published_at as string | null) ?? null, photos: await loadInstagramPhotos(db, id) };
+    },
+    async checkpoint(id, progress) {
+      const { data, error } = await db.rpc("checkpoint_instagram_publication", { p_id: id, p_progress: progress });
+      if (error) throw new Error("Falha ao gravar o progresso do compartilhamento.");
+      return data === true;
+    },
+    async yieldStep(id, progress) {
+      const { data, error } = await db.rpc("yield_instagram_publication", { p_id: id, p_progress: progress });
+      if (error) throw new Error("Falha ao devolver o compartilhamento à fila.");
+      return data === true;
     },
     async finish(id, input) {
       const { error } = await db.rpc("finish_social_publication", {
@@ -72,7 +84,8 @@ export async function runInstagramPublicationsOnce(limit = 1): Promise<Instagram
     render: renderInstagramSlide,
     slideKey,
     publisher: createInstagramPublisher(config),
-  }, limit);
+    budgetMs: options.budgetMs,
+  }, 1);
   if (rejection) {
     await reportCredentialRejected({ provider: "instagram", accountRef: config.igUserId, reason: rejection, secrets: [config.accessToken] });
   }

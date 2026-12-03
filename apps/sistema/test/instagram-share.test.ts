@@ -4,9 +4,6 @@ import { readFileSync } from "node:fs";
 import { buildInstagramCaption, INSTAGRAM_CAPTION_MAX, INSTAGRAM_CONTINUATION, plainParagraphs } from "../src/lib/social/instagramCaption";
 import { describeInstagramPlan, orderInstagramPhotos, planInstagramSlides, type InstagramPhoto } from "../src/lib/social/instagramSlides";
 import { createInstagramPublisher, instagramConfigFromEnv } from "../src/lib/social/instagramGraph";
-import { processInstagramPublications, type InstagramWorkerDeps } from "../src/lib/social/instagramWorker";
-import type { FinishInput } from "../src/lib/social/socialPublicationWorker";
-import type { SocialPublicationRow } from "../src/lib/social/socialTypes";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const photos = (n: number): InstagramPhoto[] => Array.from({ length: n }, (_, i) => ({ mediaId: "m" + (i + 1), url: `https://cdn.test/${i + 1}.webp` }));
@@ -148,80 +145,7 @@ test("falhas: antes de publicar = falha (nada publicado); sem resposta no media_
   assert.equal(many.calls.length, 0);
 });
 
-// ---------- Worker ----------
-function row(partial: Partial<SocialPublicationRow & { preview: Record<string, unknown> }> = {}) {
-  return {
-    id: "00000000-0000-4000-8000-000000000001", article_id: "a1", network: "instagram", mode: "manual", status: "processing", message: "LEGENDA",
-    scheduled_for: null, link_url: null, link_override: null, homologation: false, republish_of: null, requested_by: "u", attempts: 1,
-    next_attempt_at: null, external_post_id: null, external_url: null, shared_at: null, error_kind: null, last_error: null,
-    created_at: "", updated_at: "", preview: {}, ...partial,
-  } as SocialPublicationRow & { preview: Record<string, unknown> };
-}
-function worker(n: number, opts: { preview?: Record<string, unknown>; existing?: string[]; renderFails?: boolean; outcome?: "published" | "uncertain" | "failed" } = {}) {
-  const finished: Array<FinishInput> = [];
-  const stored = new Set(opts.existing ?? []);
-  const rendered: string[] = [];
-  const posted: string[][] = [];
-  let removed = 0;
-  let queue = [row({ preview: opts.preview ?? {} })];
-  const deps: InstagramWorkerDeps = {
-    claim: async () => { const out = queue; queue = []; return out; },
-    loadArticle: async () => ({ status: "published", published_at: "2026-12-01T00:00:00Z", photos: photos(n) }),
-    finish: async (_id, input) => { finished.push(input); },
-    storage: {
-      exists: async (key) => stored.has(key), put: async (key) => { stored.add(key); },
-      publicUrl: (key) => "https://r2.test/" + key, removePublication: async () => { removed++; },
-    },
-    fetchSource: async () => Buffer.from("x"),
-    render: async (slide) => { if (opts.renderFails) throw new Error("imagem corrompida"); rendered.push(slide.photos.map((p) => p.mediaId).join("+")); return Buffer.from("jpg"); },
-    slideKey: (id, slide) => `social-temp/instagram/${id}/${slide.photos.map((p) => p.mediaId).join("-")}.jpg`,
-    publisher: { publishImages: async ({ imageUrls }) => { posted.push(imageUrls); return opts.outcome === "uncertain" ? { kind: "uncertain", errorKind: "uncertain", message: "?" } : opts.outcome === "failed" ? { kind: "failed", errorKind: "auth", message: "token" } : { kind: "published", externalId: "M", externalUrl: "https://www.instagram.com/p/x/" }; } },
-  };
-  return { deps, finished, rendered, posted, get removed() { return removed; } };
-}
-
-test("worker: 30 fotos => 20 quadros (10 + 10 duplas), publica, registra e apaga os temporários", async () => {
-  const w = worker(30);
-  const report = await processInstagramPublications(w.deps);
-  assert.equal(report.published, 1);
-  assert.equal(w.posted[0].length, 20);
-  assert.equal(w.rendered.filter((r) => r.includes("+")).length, 10);
-  assert.equal(w.finished[0].outcome, "published");
-  assert.equal(w.removed, 1);
-});
-
-test("worker: reaproveita quadros já gerados (nova tentativa) e não processa de novo", async () => {
-  const id = "00000000-0000-4000-8000-000000000001";
-  const w = worker(3, { existing: [`social-temp/instagram/${id}/m1.jpg`, `social-temp/instagram/${id}/m2.jpg`] });
-  const report = await processInstagramPublications(w.deps);
-  assert.deepEqual([report.reused, report.generated], [2, 1]);
-});
-
-test("worker: 40 fotos sem confirmação => falha clara, nada gerado nem publicado; com confirmação publica 39", async () => {
-  const no = worker(40);
-  await processInstagramPublications(no.deps);
-  assert.equal(no.finished[0].outcome, "failed");
-  assert.match(no.finished[0].error ?? "", /40 fotos; cabem 39/);
-  assert.equal(no.posted.length + no.rendered.length, 0);
-  const yes = worker(40, { preview: { excessConfirmed: true } });
-  await processInstagramPublications(yes.deps);
-  assert.equal(yes.finished[0].outcome, "published");
-  assert.equal(yes.posted[0].length, 20);
-});
-
-test("worker: imagem que falha = falha (nada publicado); incerto não apaga nem reenvia; sem fotos = falha", async () => {
-  const bad = worker(2, { renderFails: true });
-  await processInstagramPublications(bad.deps);
-  assert.equal(bad.finished[0].outcome, "failed");
-  assert.equal(bad.posted.length, 0);
-  const unsure = worker(2, { outcome: "uncertain" });
-  await processInstagramPublications(unsure.deps);
-  assert.equal(unsure.finished[0].outcome, "uncertain");
-  assert.equal(unsure.removed, 0);
-  const none = worker(0);
-  await processInstagramPublications(none.deps);
-  assert.match(none.finished[0].error ?? "", /não tem fotografias/);
-});
+// Worker em etapas: ver instagram-durable.test.ts.
 
 test("estrutura: Facebook intocado (claim/request próprios), Instagram só manual, sem processamento ao navegar", () => {
   const panelData = read("../src/lib/social/socialPanelData.server.ts");
@@ -248,11 +172,4 @@ test("cota oficial lida antes de gerar imagens: esgotada ou credencial recusada 
   assert.deepEqual(await createInstagramPublisher(CONFIG, odd.fetchImpl, noSleep).checkQuota(), { ok: true });
   const ok = meta([{ status: 200, body: { data: [{ quota_usage: 3, config: { quota_total: 100 } }] } }]);
   assert.deepEqual(await createInstagramPublisher(CONFIG, ok.fetchImpl, noSleep).checkQuota(), { ok: true });
-  // No worker: cota esgotada => falha sem gerar nem publicar
-  const w = worker(5);
-  w.deps.publisher.checkQuota = async () => ({ kind: "failed", errorKind: "rate_limit", message: "Limite diário" });
-  await processInstagramPublications(w.deps);
-  assert.equal(w.finished[0].outcome, "failed");
-  assert.equal(w.finished[0].errorKind, "rate_limit");
-  assert.equal(w.rendered.length + w.posted.length, 0);
 });
