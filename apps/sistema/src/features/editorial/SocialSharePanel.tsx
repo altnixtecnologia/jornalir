@@ -15,6 +15,7 @@ import {
   formatSocialDateTime,
   SOCIAL_DISPLAY_LABELS,
   socialDisplayState,
+  socialPublishSummary,
   socialStateDetail,
 } from "../../lib/social/socialPublicationState";
 import {
@@ -24,7 +25,8 @@ import {
   suggestSocialMessage,
 } from "../../lib/social/socialText";
 import type { SocialIntegrationMode, SocialPublicationRow, SocialShareMode } from "../../lib/social/socialTypes";
-import { InstagramSharePanel, type InstagramPanelData } from "./InstagramSharePanel";
+import { InstagramSharePanel, INSTAGRAM_STATUS_TEXT, type InstagramPanelData } from "./InstagramSharePanel";
+import { SocialNetworkIcon, SocialNetworkModal } from "./SocialNetworkModal";
 
 export interface SocialIntegrationStatus {
   /** Estrutura instalada no banco (migration aplicada). */
@@ -78,10 +80,10 @@ const STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
 };
 
 /**
- * Seção "Redes sociais" do editor (aba Publicação). Independente do formulário da matéria: salvar aqui não altera a
- * matéria, e salvar a matéria não cria postagem. Hoje só Facebook (Página oficial, publicação de link com cartão).
+ * Conteúdo do Facebook (dentro do modal "Postar no Facebook"). Independente do formulário da matéria: salvar aqui não
+ * altera a matéria, e salvar a matéria não cria postagem. Página oficial, publicação de link com cartão nativo.
  */
-export function SocialSharePanel({ article, card, history, integration, canShare, instagram }: SocialSharePanelProps): JSX.Element {
+function FacebookShareContent({ article, card, history, integration, canShare }: Omit<SocialSharePanelProps, "instagram">): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const published = article.status === "published";
@@ -209,9 +211,8 @@ export function SocialSharePanel({ article, card, history, integration, canShare
   const minDate = toDatetimeLocalValue(new Date(Math.max(Date.now() + 5 * 60_000, article.status === "scheduled" && article.scheduledAt ? Date.parse(article.scheduledAt) : 0)).toISOString());
 
   return (
-    <section className="form-section form-section--compact social-share" id="redes-sociais" aria-labelledby="redes-sociais-title">
+    <div className="social-share social-share--modal">
       <div className="social-share-head">
-        <h2 id="redes-sociais-title">Redes sociais</h2>
         <span className={`social-state social-state--${state}`} title={socialStateDetail(latest, state, article)}>
           <span className="social-state-icon" aria-hidden="true">f</span>
           {latest?.status === "uncertain" ? "Falha · situação incerta" : SOCIAL_DISPLAY_LABELS[state]}
@@ -341,6 +342,7 @@ export function SocialSharePanel({ article, card, history, integration, canShare
             {history.map((row) => (
               <li key={row.id}>
                 <span className={`social-history-status social-history-status--${row.status}`}>{STATUS_TEXT[row.status]}</span>
+                {row.republish_of ? <span className="social-history-tag">Republicação</span> : null}
                 <span>{formatSocialDateTime(row.shared_at ?? row.updated_at)}</span>
                 <span>{row.requested_by_name ?? "—"}</span>
                 <span>{row.attempts} tentativa(s)</span>
@@ -351,7 +353,64 @@ export function SocialSharePanel({ article, card, history, integration, canShare
           </ul>
         </details>
       ) : null}
-      {instagram ? <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={canShare} /> : null}
+    </div>
+  );
+}
+
+function NetworkSummary({ status, summary }: { status: string; summary: ReturnType<typeof socialPublishSummary> }): JSX.Element {
+  return (
+    <p className="social-net-summary">
+      <span>{status}</span>
+      {summary.lastSharedAt ? (
+        <span>
+          Última postagem: {summary.lastSharedAt}
+          {summary.lastSharedBy ? ` · ${summary.lastSharedBy}` : ""}
+        </span>
+      ) : <span>Nenhuma postagem ainda</span>}
+    </p>
+  );
+}
+
+/**
+ * Seção "Redes sociais" do editor (aba Publicação) — compacta (03/12/2026): só "Postar no Facebook" e "Postar no
+ * Instagram", cada um abrindo o seu modal com TODAS as opções (texto/legenda, prévia, fotos e colagens, compartilhar,
+ * histórico). Abaixo de cada botão: situação, data/hora da última postagem bem-sucedida e quem a pediu — tudo a partir
+ * do histórico já carregado com a página (nenhuma consulta nova, nenhum processamento).
+ */
+export function SocialSharePanel(props: SocialSharePanelProps): JSX.Element {
+  const [open, setOpen] = useState<"facebook" | "instagram" | null>(null);
+  const { article, history, instagram } = props;
+  const fbLatest = history.find((row) => row.status === "scheduled" || row.status === "processing" || row.status === "uncertain") ?? history[0] ?? null;
+  const fbState = socialDisplayState(fbLatest, { status: article.status, publishedAt: article.publishedAt });
+  const fbStatus = fbLatest?.status === "uncertain" ? "Falha · situação incerta" : SOCIAL_DISPLAY_LABELS[fbState];
+  const igLatest = instagram?.history[0] ?? null;
+  return (
+    <section className="form-section form-section--compact social-share" id="redes-sociais" aria-labelledby="redes-sociais-title">
+      <h2 id="redes-sociais-title">Redes sociais</h2>
+      <div className="social-net-grid">
+        <div className="social-net-card">
+          <button type="button" className="social-net-button" aria-haspopup="dialog" onClick={() => setOpen("facebook")}>
+            <SocialNetworkIcon network="facebook" /> Postar no Facebook
+          </button>
+          <NetworkSummary status={fbStatus} summary={socialPublishSummary(history)} />
+        </div>
+        {instagram ? (
+          <div className="social-net-card">
+            <button type="button" className="social-net-button" aria-haspopup="dialog" onClick={() => setOpen("instagram")}>
+              <SocialNetworkIcon network="instagram" /> Postar no Instagram
+            </button>
+            <NetworkSummary status={igLatest ? INSTAGRAM_STATUS_TEXT[igLatest.status] : "Não compartilhada"} summary={socialPublishSummary(instagram.history)} />
+          </div>
+        ) : null}
+      </div>
+      <SocialNetworkModal open={open === "facebook"} onClose={() => setOpen(null)} network="facebook" title="Postar no Facebook">
+        <FacebookShareContent {...props} />
+      </SocialNetworkModal>
+      {instagram ? (
+        <SocialNetworkModal open={open === "instagram"} onClose={() => setOpen(null)} network="instagram" title="Postar no Instagram">
+          <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={props.canShare} inModal />
+        </SocialNetworkModal>
+      ) : null}
     </section>
   );
 }

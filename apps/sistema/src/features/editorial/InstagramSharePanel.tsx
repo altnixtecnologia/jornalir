@@ -18,7 +18,7 @@ export interface InstagramPanelData {
   integration: { installed: boolean; enabled: boolean; credentials: boolean; storage: boolean };
 }
 
-const STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
+export const INSTAGRAM_STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
   scheduled: "Na fila", processing: "Processando", published: "Publicada", failed: "Falha", uncertain: "Situação incerta", cancelled: "Cancelada",
 };
 
@@ -32,10 +32,12 @@ function newKey(): string {
  * automática (editável, opcional editar), fotos da própria matéria em quadros 4:5 (capa primeiro, colagens duplas só acima
  * de 20 fotos). A prévia usa as fotos originais com o mesmo encaixe dos quadros — nenhuma imagem é processada ao navegar.
  */
-export function InstagramSharePanel({ article, data, canShare }: {
+export function InstagramSharePanel({ article, data, canShare, inModal = false }: {
   article: { id: string; status: string };
   data: InstagramPanelData;
   canShare: boolean;
+  /** Dentro do modal "Postar no Instagram": o título já está no cabeçalho do modal. */
+  inModal?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -104,10 +106,10 @@ export function InstagramSharePanel({ article, data, canShare }: {
   }
 
   return (
-    <div className="ig-share" aria-labelledby="ig-share-title">
+    <div className={inModal ? "ig-share ig-share--modal" : "ig-share"}>
       <div className="social-share-head">
-        <h3 id="ig-share-title">Instagram</h3>
-        <span className={`ig-state ig-state--${latest?.status ?? "none"}`}>{latest ? STATUS_TEXT[latest.status] : "Não compartilhada"}</span>
+        {inModal ? <span /> : <h3>Instagram</h3>}
+        <span className={`ig-state ig-state--${latest?.status ?? "none"}`}>{latest ? INSTAGRAM_STATUS_TEXT[latest.status] : "Não compartilhada"}</span>
       </div>
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
       {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar e agendar matérias”, necessária para compartilhar.</p> : null}
@@ -179,7 +181,8 @@ export function InstagramSharePanel({ article, data, canShare }: {
           <ul>
             {data.history.map((row) => (
               <li key={row.id}>
-                <span className={`social-history-status social-history-status--${row.status}`}>{STATUS_TEXT[row.status]}</span>
+                <span className={`social-history-status social-history-status--${row.status}`}>{INSTAGRAM_STATUS_TEXT[row.status]}</span>
+                {row.republish_of ? <span className="social-history-tag">Republicação</span> : null}
                 <span>{formatSocialDateTime(row.shared_at ?? row.updated_at)}</span>
                 <span>{row.requested_by_name ?? "—"}</span>
                 <span>{row.attempts} tentativa(s)</span>

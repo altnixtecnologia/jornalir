@@ -38,7 +38,7 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
   }
   const [historyResult, settingsResult, permission, sourceResult] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
-      .eq("article_id", articleId).eq("network", "facebook").order("created_at", { ascending: false }).limit(10),
+      .eq("article_id", articleId).eq("network", "facebook").order("created_at", { ascending: false }).limit(50),
     readSocialSettings(client),
     client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
     client.from("article_external_sources").select("source_url")
@@ -119,7 +119,7 @@ export async function loadInstagramPanelData(client: SupabaseClient, articleId: 
   }
   const [historyResult, settingsResult] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
-      .eq("article_id", articleId).eq("network", "instagram").order("created_at", { ascending: false }).limit(10),
+      .eq("article_id", articleId).eq("network", "instagram").order("created_at", { ascending: false }).limit(50),
     client.from("social_publication_settings").select("instagram_enabled").maybeSingle(),
   ]);
   const installed = !historyResult.error && !settingsResult.error;

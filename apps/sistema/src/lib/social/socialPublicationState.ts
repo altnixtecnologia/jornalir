@@ -47,10 +47,33 @@ export function latestSocialByArticle<T extends Pick<SocialPublicationRow, "arti
 }
 
 const TZ = "America/Sao_Paulo";
+/** DD/MM/AAAA HH:MMh, horário de Brasília (ex.: 03/12/2026 14:35h). */
 export function formatSocialDateTime(value: string | null | undefined): string {
   if (!value) return "";
-  return new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
-    .format(new Date(value));
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("pt-BR", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(value)).map((part) => [part.type, part.value]));
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}h`;
+}
+
+/**
+ * Resumo discreto exibido abaixo do botão de cada rede (03/12/2026): situação do pedido mais recente e a última postagem
+ * BEM-SUCEDIDA (data/hora e quem pediu). Usa só o histórico já carregado; quem pediu é o requested_by gravado no pedido
+ * (sem nome atribuído quando o perfil não existir mais).
+ */
+export function socialPublishSummary(history: Array<SocialPublicationRow & { requested_by_name?: string | null }>): {
+  latestStatus: SocialPublicationRow["status"] | null;
+  lastSharedAt: string | null;
+  lastSharedBy: string | null;
+  lastSharedUrl: string | null;
+} {
+  const latest = history[0] ?? null;
+  const shared = history.find((row) => row.status === "published") ?? null;
+  return {
+    latestStatus: latest?.status ?? null,
+    lastSharedAt: shared ? formatSocialDateTime(shared.shared_at ?? shared.updated_at) : null,
+    lastSharedBy: shared ? shared.requested_by_name ?? null : null,
+    lastSharedUrl: shared?.external_url ?? null,
+  };
 }
 
 /** Texto auxiliar curto da situação (tooltip da listagem e cabeçalho do editor). */

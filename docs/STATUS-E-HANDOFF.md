@@ -1,5 +1,32 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (45) — Redes sociais compactas (dois botões + modais) — SOMENTE LOCAL
+
+O primeiro compartilhamento real no Instagram (uma fotografia) foi homologado pelo proprietário. Sem push, deploy,
+alteração em produção ou nova postagem. O mecanismo de compartilhamento não mudou: mesmas ações, RPCs, worker, proteções
+de duplicidade, credenciais e alertas pelo Telegram.
+
+- **Seção "Redes sociais":** só os botões "Postar no Facebook" e "Postar no Instagram", com ícones.
+  - Abaixo de cada um: situação, data e hora da última postagem bem-sucedida (DD/MM/AAAA HH:MMh, Brasília) e quem a
+    pediu.
+  - Tudo vem do histórico já carregado com a página, sem nenhuma consulta nova.
+- **Modais independentes** (`SocialNetworkModal`, `<dialog>` nativo como o ConfirmDialog): Escape, × e clique fora
+  fecham; o foco fica preso no modal; tela cheia no celular, com cabeçalho fixo.
+  - Todo o conteúdo anterior foi transferido sem alteração de lógica:
+    - Facebook: texto, homologação, prévia, compartilhar, tentar novamente;
+    - Instagram: legenda, fotos, colagens, excedente, compartilhar.
+  - O conteúdo fica montado, então a edição da legenda se preserva ao fechar e reabrir.
+- **Histórico completo nos modais:** até 50 por rede (era 10), na mesma consulta de antes.
+  - Mostra usuário (o `requested_by` gravado; sem nome inventado), data e hora, situação, link da publicação, marcação de
+    "Republicação" (`republish_of`) e motivo da falha.
+  - Nenhum campo novo foi necessário: a auditoria e o histórico existentes já guardam tudo.
+- **Formato de data** (`formatSocialDateTime`): DD/MM/AAAA HH:MMh no horário de Brasília, também nas confirmações.
+- **Testes:**
+  - `social-modals.test.ts` (novo), mais as suítes do Facebook, Instagram e credenciais: 54/54;
+  - `tsc` limpo.
+  - Conferência visual no computador e no celular por rota temporária, já removida: abrir, fechar com Escape e ×,
+    histórico, sem estouro lateral.
+
 ## 03/12/2026 (44) — Publicação: alertas de credenciais e Instagram (manual)
 
 Autorizada pelo proprietário. Facebook e WhatsApp preservados. Portal não republicado. DNS sem alteração.

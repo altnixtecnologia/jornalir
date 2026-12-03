@@ -9287,3 +9287,23 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .ig-slide-number { position: absolute; top: 3px; left: 3px; font-size: 10px; font-weight: 700; background: rgba(22, 24, 29, .72); color: #fff; border-radius: 3px; padding: 0 4px; line-height: 16px; }
 .ig-excess-confirm { display: flex; gap: 6px; align-items: center; font-weight: 700; }
 .ig-excess-confirm input { width: auto; }
+
+/* Redes sociais compactas (03/12/2026): dois botões com resumo; cada rede abre o seu modal. */
+.social-net-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 8px; }
+.social-net-card { display: grid; gap: 6px; align-content: start; }
+.social-net-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; font-size: 13px; width: 100%; }
+.social-net-icon { flex: 0 0 auto; display: block; }
+.social-net-summary { margin: 0; display: grid; gap: 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.social-net-summary span:first-child { font-weight: 700; }
+.social-modal { max-height: calc(100dvh - 32px); overflow: auto; padding: 0; }
+.social-modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: #fffefa; border-bottom: 1px solid var(--line); }
+.social-modal-head h2 { margin: 0; display: inline-flex; align-items: center; gap: 10px; }
+.social-modal-close { width: 36px; padding: 0; font-size: 22px; line-height: 1; border: 0; background: transparent; }
+.social-modal-body { padding: 16px 20px 20px; }
+.social-share--modal { display: grid; gap: 12px; }
+.ig-share--modal { margin-top: 0; padding-top: 0; border-top: 0; }
+.social-history-tag { font-size: 11px; font-weight: 700; color: #7b3fbf; }
+@media (max-width: 640px) {
+  .social-modal { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; border-radius: 0; margin: 0; }
+  .social-modal-body { padding: 12px 14px 18px; }
+}
