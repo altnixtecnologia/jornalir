@@ -18,7 +18,11 @@ export interface InstagramWorkerDeps {
   fetchSource(url: string): Promise<Buffer>;
   render(slide: InstagramSlide, sources: Buffer[]): Promise<Buffer>;
   slideKey(publicationId: string, slide: InstagramSlide): string;
-  publisher: { publishImages(input: { imageUrls: string[]; caption: string }): Promise<SocialPublishOutcome> };
+  publisher: {
+    publishImages(input: { imageUrls: string[]; caption: string }): Promise<SocialPublishOutcome>;
+    /** Cota/credencial conferidas antes de gerar as imagens (opcional). */
+    checkQuota?(): Promise<{ ok: true } | SocialPublishOutcome>;
+  };
   /** Quadros gerados em paralelo (limitado). */
   concurrency?: number;
 }
@@ -54,6 +58,10 @@ export async function processInstagramPublications(deps: InstagramWorkerDeps, li
       if (plan.excess.length && row.preview?.excessConfirmed !== true) {
         await fail(`A matéria tem ${plan.total} fotos; cabem ${plan.used}. Confirme a publicação sem as ${plan.excess.length} excedentes.`);
         continue;
+      }
+      if (deps.publisher.checkQuota) {
+        const quota = await deps.publisher.checkQuota();
+        if ("kind" in quota && quota.kind !== "published") { await fail(quota.message, quota.errorKind); continue; }
       }
       let urls: string[];
       try {

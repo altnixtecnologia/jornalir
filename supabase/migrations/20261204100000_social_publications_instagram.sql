@@ -169,3 +169,20 @@ revoke all on function public.retry_instagram_publication(uuid, boolean) from pu
 grant execute on function public.retry_instagram_publication(uuid, boolean) to authenticated;
 revoke all on function public.claim_instagram_publications(integer) from public, anon, authenticated;
 grant execute on function public.claim_instagram_publications(integer) to service_role;
+
+-- Validade da credencial do Instagram nos alertas de credenciais (migration 20261203200000, quando aplicada).
+-- Token de usuário do sistema do Meta ("Painel IR System User"), informado sem expiração definida; a depuração da Meta
+-- (debug_token) exige token do aplicativo e não pôde confirmar — por isso nenhuma data é registrada (nada é inventado).
+-- Sem data, não há aviso de vencimento; a recusa antecipada (autenticação/permissão) gera aviso imediato. Datas podem
+-- ser preenchidas depois em Configurações › Validade das credenciais.
+do $$
+begin
+  if to_regclass('public.integration_credentials') is not null then
+    insert into public.integration_credentials
+      (provider, account_ref, account_label, token_expires_on, data_access_expires_on, data_access_precision, last_renewed_on, notes)
+    values
+      ('instagram', '17841416342007455', 'Perfil @jornal.informativoregional', null, null, 'approximate', date '2026-12-03',
+       'Aplicativo Painel IR, usuário do sistema; token sem expiração definida (informado pelo proprietário).')
+    on conflict (provider, account_ref) do nothing;
+  end if;
+end $$;

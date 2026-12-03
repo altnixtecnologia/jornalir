@@ -86,6 +86,31 @@ Não há API oficial para canais de transmissão do Instagram (nada consta no í
 
 ## 5. Ação do proprietário (Meta)
 
+> **Atualização de 03/12/2026 — autorização concluída e validada (só leituras, nada publicado):**
+>
+> - **Conta:** `17841416342007455` = **@jornal.informativoregional** ("Jornal Informativo Regional"), com o aplicativo
+>   Painel IR (configuração `1495943622510664`).
+> - **Token:** usuário do sistema do Meta ("Painel IR System User", prefixo `EA`).
+>   - Aceito em `graph.facebook.com`, que é a API usada pela implementação. Não é aceito em `graph.instagram.com`.
+>   - Nenhuma troca de API foi necessária.
+>   - Variável própria `JORNALIR_INSTAGRAM_ACCESS_TOKEN`; o token do Facebook não foi alterado.
+> - **Permissões efetivas:** `instagram_basic` e `instagram_content_publish`.
+>   - Também concedidas, sem uso: `instagram_manage_comments` e `instagram_manage_messages`. Recomenda-se retirá-las do
+>     usuário do sistema (menor privilégio).
+> - **Cota medida** (`content_publishing_limit`): 0 de **100** publicações por 24 h.
+>   - O sistema passa a ler a cota no momento de compartilhar, antes de gerar as imagens. Cota esgotada ou credencial
+>     recusada param cedo, sem gerar arquivos.
+> - **Validade:** informada como sem expiração. O `debug_token` da Meta exige o token do aplicativo, então não foi
+>   possível confirmar.
+>   - Registrada nos alertas de credenciais sem datas (nada inventado): sem aviso de vencimento.
+>   - A recusa antecipada (autenticação ou permissão) gera aviso imediato pelo Telegram: "🚫 INSTAGRAM — AUTORIZAÇÃO
+>     RECUSADA … ao perfil @jornal.informativoregional".
+>   - Se a Meta indicar datas, preencher em Configurações › Validade das credenciais.
+> - **Código do sistema com o token real:** leitura da configuração e da cota com resultado `ok`.
+>
+> O texto abaixo era a orientação anterior, mantida para referência.
+
+
 A Página respondeu à consulta `instagram_business_account` sem conta vinculada. Isso indica uma de duas situações:
 - o Instagram profissional ainda não está ligado à Página Informativo Regional; ou
 - o token atual (só permissões de Página) não tem `instagram_basic`.

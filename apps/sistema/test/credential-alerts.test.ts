@@ -137,3 +137,12 @@ test("rota exige CRON_SECRET; tela só para owner/admin; nenhum campo de token n
   assert.match(actions, /\["owner", "admin"\]\.includes\(profile\.role\)/);
   assert.match(actions, /rpc\("update_integration_credential"/);
 });
+
+test("Instagram: mensagens com concordância de perfil, sem token", () => {
+  const ig: CredentialAlertDue = { ...FB, provider: "instagram", account_label: "Perfil @jornal.informativoregional" };
+  const expiring = buildCredentialAlertMessage(ig, "2027-02-23");
+  assert.ok(expiring.startsWith("⚠️ INSTAGRAM — VENCIMENTO DE ACESSO\n\nA autorização de acesso ao perfil @jornal.informativoregional vencerá em 02/03/2027."));
+  const refused = buildCredentialAlertMessage({ ...ig, kind: "invalidated", invalidated_reason: "Token do Instagram inválido (190)" }, "2026-12-10");
+  assert.ok(refused.startsWith("🚫 INSTAGRAM — AUTORIZAÇÃO RECUSADA\n\nA Meta recusou a autorização de acesso ao perfil @jornal.informativoregional durante um compartilhamento."));
+  assert.ok(buildCredentialAlertMessage(FB, "2027-02-23").includes("acesso à página Informativo Regional"));
+});

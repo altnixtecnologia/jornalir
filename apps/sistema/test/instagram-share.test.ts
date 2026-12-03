@@ -235,3 +235,24 @@ test("estrutura: Facebook intocado (claim/request próprios), Instagram só manu
   const panel = read("../src/features/editorial/InstagramSharePanel.tsx");
   assert.doesNotMatch(panel, /setInterval|setTimeout/, "sem consulta periódica no navegador");
 });
+
+test("cota oficial lida antes de gerar imagens: esgotada ou credencial recusada param cedo; erro de leitura não bloqueia", async () => {
+  const full = meta([{ status: 200, body: { data: [{ quota_usage: 100, config: { quota_total: 100, quota_duration: 86400 } }] } }]);
+  const r1 = await createInstagramPublisher(CONFIG, full.fetchImpl, noSleep).checkQuota();
+  assert.ok("kind" in r1 && r1.kind === "failed" && r1.errorKind === "rate_limit");
+  assert.ok(full.calls[0].url.includes("/17841400000000000/content_publishing_limit?fields=quota_usage%2Cconfig"));
+  const auth = meta([{ status: 400, body: { error: { code: 190, message: "expired" } } }]);
+  const r2 = await createInstagramPublisher(CONFIG, auth.fetchImpl, noSleep).checkQuota();
+  assert.ok("kind" in r2 && r2.kind === "failed" && r2.errorKind === "auth");
+  const odd = meta([{ status: 500, body: { error: { code: 2, message: "temp" } } }]);
+  assert.deepEqual(await createInstagramPublisher(CONFIG, odd.fetchImpl, noSleep).checkQuota(), { ok: true });
+  const ok = meta([{ status: 200, body: { data: [{ quota_usage: 3, config: { quota_total: 100 } }] } }]);
+  assert.deepEqual(await createInstagramPublisher(CONFIG, ok.fetchImpl, noSleep).checkQuota(), { ok: true });
+  // No worker: cota esgotada => falha sem gerar nem publicar
+  const w = worker(5);
+  w.deps.publisher.checkQuota = async () => ({ kind: "failed", errorKind: "rate_limit", message: "Limite diário" });
+  await processInstagramPublications(w.deps);
+  assert.equal(w.finished[0].outcome, "failed");
+  assert.equal(w.finished[0].errorKind, "rate_limit");
+  assert.equal(w.rendered.length + w.posted.length, 0);
+});

@@ -47,14 +47,21 @@ export function scrubSecrets(text: string, secrets: string[] = []): string {
   return out.replace(/\bEAA[A-Za-z0-9]{20,}\b/g, "[removido]").replace(/(access_token=)[^&\s]+/gi, "$1[removido]");
 }
 
+/** "à página X" / "ao perfil Y" (concordância conforme o rótulo cadastrado). */
+export function accessTarget(label: string): string {
+  if (/^Página\s+/i.test(label)) return "à " + label.replace(/^Página\s+/i, "página ");
+  if (/^Perfil\s+/i.test(label)) return "ao " + label.replace(/^Perfil\s+/i, "perfil ");
+  return "à conta " + label;
+}
+
 export function buildCredentialAlertMessage(alert: CredentialAlertDue, today: string): string {
   const network = PROVIDER_LABEL[alert.provider] ?? alert.provider.toUpperCase();
-  const target = alert.account_label.replace(/^Página\s+/i, "página ");
+  const target = accessTarget(alert.account_label);
   if (alert.kind === "invalidated") {
     return [
       `🚫 ${network} — AUTORIZAÇÃO RECUSADA`,
       "",
-      `A Meta recusou a autorização de acesso à ${target} durante um compartilhamento.`,
+      `A Meta recusou a autorização de acesso ${target} durante um compartilhamento.`,
       alert.invalidated_reason ? "Motivo informado: " + scrubSecrets(alert.invalidated_reason).slice(0, 200) : null,
       "",
       "Os compartilhamentos estão interrompidos até a renovação. Gere uma nova autorização e registre a renovação em Configurações › Credenciais.",
@@ -69,7 +76,7 @@ export function buildCredentialAlertMessage(alert: CredentialAlertDue, today: st
   return [
     `⚠️ ${network} — VENCIMENTO DE ACESSO`,
     "",
-    `${what} à ${target} ${when}.`,
+    `${what} ${target} ${when}.`,
     "",
     `Prazo restante: ${deadline}.`,
     "",

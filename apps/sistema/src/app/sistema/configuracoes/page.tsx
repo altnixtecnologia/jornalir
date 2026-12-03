@@ -34,7 +34,7 @@ export default async function ConfiguracoesPage(): Promise<JSX.Element> {
           {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/condicoes-contratuais">Condições contratuais padrão</Link> : null}
           {canManageSponsors === true ? <Link className="materia-title-link" href="/sistema/configuracoes/patrocinadores">Patrocinadores do site</Link> : null}
           {canReadAudit === true ? <Link className="materia-title-link" href="/sistema/configuracoes/auditoria">Auditoria e Atividades</Link> : null}
-          {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/credenciais">Validade das credenciais (Facebook) e avisos</Link> : null}
+          {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/credenciais">Validade das credenciais (Facebook e Instagram) e avisos</Link> : null}
           {isAdminOrOwner ? <Link className="materia-title-link" href="/sistema/configuracoes/tv-pauta">TV Pauta — autorizar e gerenciar televisões</Link> : null}
           {isAdminOrOwner&&!isBusinessCoowner?<Link className="materia-title-link" href="/sistema/configuracoes/aplicativo">Aplicativo Jornal IR — versões e APK</Link>:null}
           {canManageOffers === true ? <Link className="materia-title-link" href="/sistema/configuracoes/valores-assine">Valores da página Assine</Link> : null}

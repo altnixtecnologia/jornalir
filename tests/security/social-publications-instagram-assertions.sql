@@ -91,3 +91,20 @@ select pg_temp.expect('I18 privilégios: navegador pede/repete, mas não reserva
 select pg_temp.expect('I19 rede inválida continua recusada pela tabela', pg_temp.err($q$
   insert into public.social_publications (article_id, network, mode, status, message, request_key, requested_by)
   values ('12000000-0000-0000-0000-000000000003', 'tiktok', 'manual', 'scheduled', '', gen_random_uuid(), '00000000-0000-0000-0000-0000000000a1') $q$), '23514');
+
+-- Alertas de credenciais (executar com 20261203200000 aplicada antes de 20261204100000)
+select pg_temp.expect('I20 credencial do Instagram cadastrada sem datas inventadas',
+  (select account_label || '|' || coalesce(token_expires_on::text, 'sem') || '|' || coalesce(data_access_expires_on::text, 'sem')
+     from public.integration_credentials where provider = 'instagram' and account_ref = '17841416342007455'),
+  'Perfil @jornal.informativoregional|sem|sem');
+select pg_temp.expect('I21 sem data definida: nenhum aviso de vencimento do Instagram',
+  (select count(*)::text from public.integration_credential_alerts_due('2027-12-31') where provider = 'instagram'), '0');
+select pg_temp.expect('I22a recusa no compartilhamento do Instagram marca a credencial uma vez',
+  (select count(*)::text from public.mark_integration_credential_invalidated('instagram', '17841416342007455', 'Token do Instagram inválido (190)')), '1');
+select pg_temp.expect('I22b segunda recusa não marca de novo',
+  (select count(*)::text from public.mark_integration_credential_invalidated('instagram', '17841416342007455', 'de novo')), '0');
+select pg_temp.expect('I22c aviso de recusa do Instagram devido',
+  (select count(*)::text from public.integration_credential_alerts_due(null) where provider = 'instagram' and kind = 'invalidated'), '1');
+select pg_temp.expect('I23 credencial do Facebook continua intacta',
+  (select data_access_expires_on::text || '|' || (invalidated_at is null)::text from public.integration_credentials where provider = 'facebook'),
+  '2027-03-02|true');

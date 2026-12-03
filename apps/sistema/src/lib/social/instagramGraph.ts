@@ -7,7 +7,9 @@ import type { SocialErrorKind, SocialPublishOutcome } from "./socialTypes";
  *   - foto única: POST /{ig-user-id}/media (image_url, caption) → contêiner; POST /{ig-user-id}/media_publish (creation_id);
  *   - carrossel (até 20): um contêiner por imagem com is_carousel_item=true; depois media_type=CAROUSEL, children, caption;
  *   - só JPEG, até 8 MB, proporção 4:5 a 1,91:1; a Meta baixa (cURL) a imagem do endereço público na hora;
- *   - permissões: instagram_basic, instagram_content_publish, pages_read_engagement (conta profissional ligada à Página).
+ *   - permissões: instagram_basic, instagram_content_publish (conta profissional ligada à Página).
+ * Token em uso (validado em 03/12/2026, só leituras): usuário do sistema do Meta ("Painel IR System User", prefixo EA),
+ * aceito em graph.facebook.com — NÃO em graph.instagram.com; cota medida: 100 publicações por 24 h.
  * Situação do contêiner: espera curta e LIMITADA (algumas consultas em segundos) antes de publicar — nunca consulta
  * permanente. O token vai sempre no corpo/consulta POST e nunca aparece em mensagens.
  */
@@ -92,6 +94,29 @@ export function createInstagramPublisher(config: InstagramConfig, fetchImpl: Fet
 
   return {
     network: "instagram" as const,
+    /**
+     * Cota oficial (GET /{ig-user-id}/content_publishing_limit), lida só no momento de compartilhar e ANTES de gerar
+     * imagens: cota esgotada ou credencial recusada param cedo. Falha de leitura da cota não bloqueia (a publicação
+     * confere de novo do lado da Meta).
+     */
+    async checkQuota(): Promise<{ ok: true } | SocialPublishOutcome> {
+      const result = await call("GET", `/${config.igUserId}/content_publishing_limit`, { fields: "quota_usage,config" });
+      if (result.body?.error) {
+        const error = result.body.error as GraphError;
+        const verdict = classifyGraphError(error, "scrape");
+        if (verdict.kind === "auth" || verdict.kind === "permission") {
+          return { kind: "failed", errorKind: verdict.kind, message: sanitizeSocialError(friendly(verdict.kind, error, "a verificação da conta"), secrets) };
+        }
+        return { ok: true };
+      }
+      const data = Array.isArray(result.body?.data) ? (result.body?.data as Array<{ quota_usage?: number; config?: { quota_total?: number } }>)[0] : undefined;
+      const used = Number(data?.quota_usage);
+      const total = Number(data?.config?.quota_total);
+      if (Number.isFinite(used) && Number.isFinite(total) && total > 0 && used >= total) {
+        return { kind: "failed", errorKind: "rate_limit", message: `Limite diário do Instagram atingido (${used} de ${total} publicações em 24 h). Tente mais tarde.` };
+      }
+      return { ok: true };
+    },
     /** Publica 1 imagem (foto única) ou 2–20 (carrossel). As imagens precisam estar em endereços públicos (JPEG). */
     async publishImages(input: { imageUrls: string[]; caption: string }): Promise<SocialPublishOutcome> {
       const urls = input.imageUrls;

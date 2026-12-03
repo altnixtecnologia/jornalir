@@ -1,5 +1,39 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (43) — Instagram: token validado (somente leituras) e alertas de credenciais — SOMENTE LOCAL
+
+Commits `913b6807` e `34cc49ba` preservados. Sem push, deploy, migration em produção ou postagem. Facebook e WhatsApp
+intocados: `JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN` não foi alterado.
+
+- **`.env.local`** do sistema (checkout principal, ignorado pelo git): `JORNALIR_INSTAGRAM_USER_ID=17841416342007455` e
+  `JORNALIR_INSTAGRAM_ACCESS_TOKEN` (colado pelo proprietário). O token não aparece em saídas, documentos ou commits.
+- **Validação** (GET): identidade @jornal.informativoregional confirmada.
+  - Token de usuário do sistema do Meta ("Painel IR System User", `EA`), aceito em `graph.facebook.com` (API usada)
+    e não em `graph.instagram.com`.
+  - Permissões: `instagram_basic` e `instagram_content_publish`; extras sem uso: `instagram_manage_comments` e
+    `instagram_manage_messages` (recomendado retirar).
+  - Cota: 0 de 100 por 24 h.
+  - `debug_token` indisponível sem token do aplicativo, então a validade não foi confirmada (informada como sem
+    expiração).
+- **Adaptações:**
+  - leitura da cota oficial antes de gerar imagens (para cedo se esgotada ou se a credencial for recusada);
+  - credencial do Instagram cadastrada nos alertas, sem datas (sem aviso de vencimento; recusa avisa na hora);
+  - mensagens com "ao perfil @…";
+  - menu de Configurações: "Facebook e Instagram";
+  - `.env.example` com as variáveis vazias.
+- **Testes:**
+  - código: Instagram, credenciais e Facebook, 51/51;
+  - SQL do Instagram 27/27, com credenciais aplicadas e as funções do Facebook idênticas;
+  - SQL de credenciais 28/28;
+  - código do sistema com o token real: configuração e cota `ok` (só leitura);
+  - `tsc` limpo.
+- **Pendente:**
+  - aplicar as migrations `20261203200000` e `20261204100000`;
+  - criar na Vercel `JORNALIR_INSTAGRAM_USER_ID` e `JORNALIR_INSTAGRAM_ACCESS_TOKEN` (Sensitive);
+  - publicar o sistema;
+  - ligar `instagram_enabled`;
+  - homologação real dos cenários.
+
 ## 03/12/2026 (42) — Instagram: primeira versão do compartilhamento — SOMENTE LOCAL
 
 Detalhes, ação do proprietário na Meta e roteiro de ativação: `docs/INSTAGRAM-COMPARTILHAMENTO-20261203.md`. Sem push,
