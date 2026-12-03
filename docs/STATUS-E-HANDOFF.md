@@ -1,5 +1,46 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (44) — Publicação: alertas de credenciais e Instagram (manual)
+
+Autorizada pelo proprietário. Facebook e WhatsApp preservados. Portal não republicado. DNS sem alteração.
+
+- **Commits publicados** (push sem force `363dc08e..a0bd890f` em `solicitacoes-financeiro-contratos-irc-20261031`):
+  `913b6807` (alertas de credenciais), `34cc49ba` (Instagram) e `a0bd890f` (validação do token).
+- **Migrations aplicadas**, na ordem e registradas no ledger:
+  - `20261203200000_integration_credentials_expiry_alerts`;
+  - `20261204100000_social_publications_instagram`.
+  - Credenciais cadastradas: Facebook (acesso aos dados em 02/03/2027, aproximado) e Instagram (sem datas).
+  - RLS ligado; reserva e consulta de avisos só pelo serviço; `anon` sem acesso.
+- **Vercel** (`jornalir-sistema`, Production): `JORNALIR_INSTAGRAM_USER_ID`, `JORNALIR_INSTAGRAM_ACCESS_TOKEN`
+  (sensível) e `CREDENTIAL_ALERTS_TELEGRAM_ENABLED=true`.
+  - Os alertas usam o bot e o grupo já existentes "Jornal IR | Agenda e Pauta" (`AGENDA_TELEGRAM_*`).
+  - Variáveis do Facebook intocadas.
+- **Deploy** somente do sistema (build Linux local + prebuilt, commit `a0bd890f`):
+  - novo: `dpl_6RwT1oSQbnz6gezmYuvUJLBgEAX6`;
+  - **rollback:** `dpl_Bmw8Nxy3hkzgZZW9fWfAxYKMS8Ba`.
+- **Ativado:**
+  - `instagram_enabled = true`, somente "Compartilhar agora";
+  - job `integration-credential-alerts-daily` (11:15 UTC, só SQL);
+  - nenhum aviso devido hoje, e a invocação devolveu nulo (Vercel não acionada).
+  - Continuam como antes: `facebook_enabled = false`, homologação do Facebook ligada e `social-publications-worker`
+    inativo. Nada automático ou programado.
+- **Conferido:**
+  - `controle.altnix.com.br/login` devolve 200;
+  - rotas de cron devolvem 401 sem autenticação;
+  - `/api/cron/social-publications` devolve `mode: homologation`, com 0 pedidos;
+  - `/api/cron/credential-alerts` devolve `due: 0, sent: 0` (nenhuma mensagem enviada);
+  - nenhuma postagem real.
+- **IMPEDIMENTO — limpeza do R2 (`social-temp/`, 2 dias) NÃO configurada:**
+  - a chave R2 do sistema (bucket `jornalir-media`, o mesmo das mídias de produção) é de objeto, e a leitura das
+    regras de ciclo de vida devolveu **403 AccessDenied**;
+  - não há sessão da Cloudflare (Wrangler) neste computador;
+  - o prefixo está vazio hoje, e o código apaga os temporários após cada publicação.
+  - **Proprietário**, no painel da Cloudflare: R2 › `jornalir-media` › Settings › Object lifecycle rules › Add rule.
+    Nome `social-temp-2-dias`, prefixo `social-temp/`, ação "excluir objetos 2 dias após o envio". Nenhum outro
+    prefixo deve ser afetado.
+- **Pendente (proprietário):** homologação real do Instagram (1, várias, 20, 30 e 40 fotos e texto longo) pelo
+  editor.
+
 ## 03/12/2026 (43) — Instagram: token validado (somente leituras) e alertas de credenciais — SOMENTE LOCAL
 
 Commits `913b6807` e `34cc49ba` preservados. Sem push, deploy, migration em produção ou postagem. Facebook e WhatsApp
