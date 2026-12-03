@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
 import {
@@ -6,6 +7,10 @@ import {
   authConfirmSuccessDestination,
   authConfirmErrorDestination,
   INVALID_LINK_DESTINATION,
+  AUTH_CONFIRM_NONCE_COOKIE,
+  AUTH_CONFIRM_NONCE_MAX_AGE,
+  decideAuthConfirmPost,
+  type AuthConfirmType,
 } from "../../../lib/auth/authConfirmFlow";
 
 /**
@@ -18,6 +23,11 @@ import {
  *
  * O token nunca é incluído em logs, redirecionamentos ou URLs de destino.
  * O tipo e os destinos são limitados a invite/recovery.
+ *
+ * CSRF (02/12/2026): a tela grava um token aleatório num cookie HttpOnly/SameSite=Strict restrito a /auth/confirm e o
+ * repete num campo oculto; o POST só chama verifyOtp quando os dois coincidem (ver `decideAuthConfirmPost`). A política
+ * no-referrer faz o navegador mandar `Origin: null` no POST legítimo — a regra antiga recusava isso e devolvia toda
+ * recuperação/convite ao login sem nunca chamar verifyOtp.
  */
 const PRIVATE_HEADERS = {
   "Cache-Control": "private, no-store, max-age=0",
@@ -38,11 +48,24 @@ function invalidLink(request: NextRequest): NextResponse {
   });
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
-  const tokenHash = request.nextUrl.searchParams.get("token_hash");
-  const type = parseAuthConfirmType(request.nextUrl.searchParams.get("type"));
-  if (!isValidAuthTokenHash(tokenHash) || !type) return invalidLink(request);
+function nonceCookieOptions(request: NextRequest, maxAge: number) {
+  return {
+    httpOnly: true,
+    sameSite: "strict" as const,
+    secure: request.nextUrl.protocol === "https:",
+    path: "/auth/confirm",
+    maxAge,
+  };
+}
 
+function clearNonce(request: NextRequest, response: NextResponse): NextResponse {
+  // maxAge 0 não é emitido pelo Next (o cookie vazio ficaria como cookie de sessão): expira no passado.
+  response.cookies.set(AUTH_CONFIRM_NONCE_COOKIE, "", { ...nonceCookieOptions(request, 0), maxAge: undefined, expires: new Date(0) });
+  return response;
+}
+
+function confirmationPage(request: NextRequest, tokenHash: string, type: AuthConfirmType, again = false): NextResponse {
+  const nonce = randomBytes(32).toString("base64url");
   const isInvite = type === "invite";
   const heading = isInvite ? "Confirme seu convite" : "Confirme a recuperação";
   const detail = isInvite
@@ -77,16 +100,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 <body>
 <main>
 <h1>${heading}</h1>
-<p>${detail}</p>
+<p>${again ? "A confirmação anterior expirou nesta página. Clique novamente para continuar." : detail}</p>
 <form method="POST" action="/auth/confirm">
   <input type="hidden" name="token_hash" value="${escapeHtml(tokenHash)}">
   <input type="hidden" name="type" value="${type}">
+  <input type="hidden" name="confirm_nonce" value="${nonce}">
   <button type="submit">${button}</button>
 </form>
 <small>Informativo Regional — <a href="/login">Voltar ao login</a></small>
 </main>
 </body></html>`;
-  return new NextResponse(html, {
+  const response = new NextResponse(html, {
     status: 200,
     headers: {
       ...PRIVATE_HEADERS,
@@ -94,12 +118,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
     },
   });
+  response.cookies.set(AUTH_CONFIRM_NONCE_COOKIE, nonce, nonceCookieOptions(request, AUTH_CONFIRM_NONCE_MAX_AGE));
+  return response;
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const tokenHash = request.nextUrl.searchParams.get("token_hash");
+  const type = parseAuthConfirmType(request.nextUrl.searchParams.get("type"));
+  if (!isValidAuthTokenHash(tokenHash) || !type) return invalidLink(request);
+  return confirmationPage(request, tokenHash, type);
 }
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) return invalidLink(request);
-  if (request.headers.get("sec-fetch-site") === "cross-site") return invalidLink(request);
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  // Recusa cedo (antes de ler o corpo) o que já se sabe ser de outro site.
+  if ((origin !== null && origin !== "null" && origin !== request.nextUrl.origin) ||
+      (secFetchSite !== null && secFetchSite !== "same-origin")) {
+    return clearNonce(request, invalidLink(request));
+  }
 
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.startsWith("application/x-www-form-urlencoded")) return invalidLink(request);
@@ -115,25 +152,37 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const tokenHash = typeof rawToken === "string" ? rawToken : null;
   const rawType = form.get("type");
   const type = parseAuthConfirmType(typeof rawType === "string" ? rawType : null);
-  if (!isValidAuthTokenHash(tokenHash) || !type) return invalidLink(request);
+  if (!isValidAuthTokenHash(tokenHash) || !type) return clearNonce(request, invalidLink(request));
+
+  const rawNonce = form.get("confirm_nonce");
+  const decision = decideAuthConfirmPost({
+    origin,
+    secFetchSite,
+    ownOrigin: request.nextUrl.origin,
+    cookieNonce: request.cookies.get(AUTH_CONFIRM_NONCE_COOKIE)?.value,
+    formNonce: typeof rawNonce === "string" ? rawNonce : null,
+  });
+  if (decision === "reject") return clearNonce(request, invalidLink(request));
+  // Sem o cookie (expirou ou foi limpo): nova confirmação, sem consumir o token e sem colocá-lo em URL.
+  if (decision === "reconfirm") return confirmationPage(request, tokenHash, type, true);
 
   let supabase;
   try {
     supabase = createSupabaseServerClient();
   } catch {
-    return invalidLink(request);
+    return clearNonce(request, invalidLink(request));
   }
 
   const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
   if (error) {
     console.error("Supabase Auth verifyOtp falhou:", error.code ?? "unknown");
-    return NextResponse.redirect(new URL(authConfirmErrorDestination(type), request.url), {
+    return clearNonce(request, NextResponse.redirect(new URL(authConfirmErrorDestination(type), request.url), {
       status: 303,
       headers: PRIVATE_HEADERS,
-    });
+    }));
   }
-  return NextResponse.redirect(new URL(authConfirmSuccessDestination(type), request.url), {
+  return clearNonce(request, NextResponse.redirect(new URL(authConfirmSuccessDestination(type), request.url), {
     status: 303,
     headers: PRIVATE_HEADERS,
-  });
+  }));
 }

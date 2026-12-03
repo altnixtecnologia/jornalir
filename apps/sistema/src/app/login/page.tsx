@@ -46,6 +46,8 @@ function LoginForm(): JSX.Element {
       setError("Seu e-mail ainda não foi confirmado. Abra o convite enviado ou solicite novo acesso à administração.");
     } else if (errorCode === "sessao") {
       setError("Sua sessão expirou. Entre novamente para continuar.");
+    } else if (errorCode === "link-invalido") {
+      setError("Não foi possível validar o link de acesso. Abra novamente o link mais recente do e-mail ou solicite outro em “Esqueci minha senha”.");
     }
   }, [searchParams]);
 
