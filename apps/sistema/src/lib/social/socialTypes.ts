@@ -3,12 +3,12 @@
  *
  * Estrutura comum a todas as redes: um pedido (`social_publications`) tem matéria, rede, modalidade, texto, situação,
  * tentativas, ID/URL externos e erro sanitizado. Cada rede implementa um `SocialPublisher`. Hoje existe somente o Facebook
- * (Página oficial, publicação de link com cartão nativo). O Instagram será acrescentado depois, como outro `SocialPublisher`
- * e outro valor em `SocialNetwork` — sem nova tabela nem nova fila. NÃO implementado nesta etapa.
+ * (Página oficial, publicação de link com cartão nativo). Instagram (03/12/2026): mesma tabela, histórico e duplicidade,
+ * com RPCs/worker próprios (somente "Compartilhar agora", fotos da matéria em 4:5) — ver instagramWorker.ts.
  */
-export type SocialNetwork = "facebook";
+export type SocialNetwork = "facebook" | "instagram";
 
-export const SOCIAL_NETWORK_LABELS: Record<SocialNetwork, string> = { facebook: "Facebook" };
+export const SOCIAL_NETWORK_LABELS: Record<SocialNetwork, string> = { facebook: "Facebook", instagram: "Instagram" };
 
 /** off: nada liberado; homologation: só "agora" com endereço comprovado; production: completo (domínio oficial). */
 export type SocialIntegrationMode = "off" | "homologation" | "production";

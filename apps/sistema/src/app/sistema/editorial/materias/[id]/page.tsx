@@ -14,7 +14,9 @@ import {
   getMediaAssetsByIdsSupabase,
   listRecentMediaAssetsSupabase,
 } from "../../../../../providers/supabase/mediaAssetRepository.supabase";
-import { loadSocialPanelData } from "../../../../../lib/social/socialPanelData.server";
+import { loadInstagramPanelData, loadSocialPanelData } from "../../../../../lib/social/socialPanelData.server";
+import { buildInstagramCaption } from "../../../../../lib/social/instagramCaption";
+import { orderInstagramPhotos } from "../../../../../lib/social/instagramSlides";
 import { socialCardDescription } from "../../../../../lib/social/socialText";
 
 // "Compartilhar agora"/"Tentar novamente" (Facebook) rodam o envio na própria ação: conferência da página, re-scrape e
@@ -37,13 +39,14 @@ export default async function MateriaEditPage(
   if (!article) notFound();
 
   const linkedMediaIds = article.media.map((item) => item.mediaAssetId);
-  const [sections, localities, recentMedia, linkedMedia, editions, social] = await Promise.all([
+  const [sections, localities, recentMedia, linkedMedia, editions, social, instagramData] = await Promise.all([
     getEditorialSectionService(supabase).list(),
     getLocalityService(supabase).list(),
     listRecentMediaAssetsSupabase(supabase, 60),
     getMediaAssetsByIdsSupabase(supabase, linkedMediaIds),
     getNewspaperEditionService(supabase).list(),
     loadSocialPanelData(supabase, article.id),
+    loadInstagramPanelData(supabase, article.id),
   ]);
 
   // Sempre mantém disponíveis as mídias já vinculadas à matéria, mesmo que
@@ -58,6 +61,16 @@ export default async function MateriaEditPage(
     title: article.title,
     description: socialCardDescription(article.subtitle, article.body),
     image: cover?.url ? { url: cover.url, alt: cover.altText || article.title } : null,
+  };
+
+  // Instagram: fotos da matéria (capa + galeria, sem repetir) e legenda automática — só dados, nenhuma imagem processada.
+  const instagram = {
+    ...instagramData,
+    photos: orderInstagramPhotos(article.media.map((item) => ({
+      mediaId: item.mediaAssetId, role: item.role, sortOrder: item.order,
+      url: mediaById.get(item.mediaAssetId)?.url ?? null, alt: mediaById.get(item.mediaAssetId)?.altText ?? null,
+    }))),
+    autoCaption: buildInstagramCaption({ title: article.title, subtitle: article.subtitle, body: article.body }),
   };
 
   const initialTab =
@@ -90,7 +103,7 @@ export default async function MateriaEditPage(
         mediaAssets={mediaAssets}
         editions={editions}
         initialTab={initialTab}
-        social={{ ...social, card: socialCard }}
+        social={{ ...social, card: socialCard, instagram }}
       />
     </>
   );

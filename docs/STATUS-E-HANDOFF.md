@@ -1,5 +1,38 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (42) — Instagram: primeira versão do compartilhamento — SOMENTE LOCAL
+
+Detalhes, ação do proprietário na Meta e roteiro de ativação: `docs/INSTAGRAM-COMPARTILHAMENTO-20261203.md`. Sem push,
+deploy, migration em produção ou postagem real. Commit `913b6807` preservado.
+
+- **Editor:** bloco "Instagram" na seção Redes sociais, abaixo do Facebook, com "Compartilhar agora".
+  - Legenda automática: título em caixa alta, subtítulo e texto; editável, sem obrigação; acima de 2.200, reduzida por
+    parágrafos e frases inteiros, com continuação no portal.
+  - Prévia dos quadros; aviso e confirmação para 40 fotos ou mais; histórico; nova tentativa; incerto e republicação
+    confirmados.
+- **Fotos:** capa primeiro e individual, galeria na ordem, sem duplicar a capa.
+  - 1080 × 1350 JPEG, foto inteira sobre fundo branco (sem corte, texto, logotipo, filtro ou IA).
+  - Colagens duplas só acima de 20 fotos, no mínimo necessário (21 → 19+1, 25 → 15+5, 30 → 10+10, 39 → capa + 19).
+- **API oficial** (Instagram API with Facebook Login): contêineres, carrossel até 20 e `media_publish`, com espera
+  limitada.
+  - Imagens geradas só ao compartilhar, no prefixo temporário `social-temp/instagram/` do R2; reaproveitadas na nova
+    tentativa e apagadas após publicar.
+- **Banco:** migration `20261204100000_social_publications_instagram.sql`.
+  - Rede `instagram` na mesma tabela; chave `instagram_enabled` (desligada).
+  - RPCs próprias; nenhuma função do Facebook alterada (comparado byte a byte).
+  - Histórico do Facebook agora filtrado por rede.
+- **Canal de transmissão:** não implementado; não há API oficial na documentação da Meta.
+- **Meta:** a Página não mostrou Instagram vinculado (conta não ligada ou token sem `instagram_basic`).
+  - Ação do proprietário: ligar a conta profissional à Página, acrescentar `instagram_basic` e
+    `instagram_content_publish` ao Painel IR, gerar novo token e informar `JORNALIR_INSTAGRAM_USER_ID`.
+- **Homologação local** (sem Meta): 1 foto, várias, 20, 30, 40 e texto longo, com 0 problemas de tamanho, formato ou
+  corte. A interface foi conferida com 30 e 42 fotos, em computador e celular. A homologação real fica pendente.
+- **Testes:**
+  - `instagram-share.test.ts` (14);
+  - SQL `social-publications-instagram-assertions.sql` (21);
+  - regressão do Facebook: código 25/25 e SQL v2 15/15;
+  - `tsc` limpo.
+
 ## 03/12/2026 (41) — Aviso de vencimento de credenciais pelo Telegram — SOMENTE LOCAL
 
 Sem push, deploy, migration em produção ou envio real pelo Telegram. O compartilhamento homologado do Facebook não mudou:

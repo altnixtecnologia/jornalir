@@ -24,6 +24,7 @@ import {
   suggestSocialMessage,
 } from "../../lib/social/socialText";
 import type { SocialIntegrationMode, SocialPublicationRow, SocialShareMode } from "../../lib/social/socialTypes";
+import { InstagramSharePanel, type InstagramPanelData } from "./InstagramSharePanel";
 
 export interface SocialIntegrationStatus {
   /** Estrutura instalada no banco (migration aplicada). */
@@ -54,6 +55,8 @@ export interface SocialSharePanelProps {
   history: (SocialPublicationRow & { requested_by_name?: string | null })[];
   integration: SocialIntegrationStatus;
   canShare: boolean;
+  /** Instagram (03/12/2026): bloco próprio na mesma seção, abaixo do Facebook. */
+  instagram?: InstagramPanelData;
 }
 
 type Choice = "on_publish" | "scheduled" | "manual" | "later";
@@ -78,7 +81,7 @@ const STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
  * Seção "Redes sociais" do editor (aba Publicação). Independente do formulário da matéria: salvar aqui não altera a
  * matéria, e salvar a matéria não cria postagem. Hoje só Facebook (Página oficial, publicação de link com cartão).
  */
-export function SocialSharePanel({ article, card, history, integration, canShare }: SocialSharePanelProps): JSX.Element {
+export function SocialSharePanel({ article, card, history, integration, canShare, instagram }: SocialSharePanelProps): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const published = article.status === "published";
@@ -348,6 +351,7 @@ export function SocialSharePanel({ article, card, history, integration, canShare
           </ul>
         </details>
       ) : null}
+      {instagram ? <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={canShare} /> : null}
     </section>
   );
 }

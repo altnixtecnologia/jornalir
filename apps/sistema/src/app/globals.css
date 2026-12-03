@@ -9273,3 +9273,17 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .social-share-link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .social-share-link-row input { flex: 1 1 260px; min-width: 0; }
 .social-share-link-row button.secondary-link { cursor: pointer; white-space: nowrap; }
+
+/* Instagram na seção Redes sociais (03/12/2026): prévia dos quadros 4:5 com o mesmo encaixe da geração (foto inteira,
+   fundo branco; colagem dupla = uma acima da outra). */
+.ig-share { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 12px; }
+.ig-share h3 { margin: 0; font-size: 15px; }
+.ig-state { font-size: 12px; font-weight: 700; color: var(--muted); }
+.ig-state--published { color: #11603d; }
+.ig-state--failed, .ig-state--uncertain { color: #a42b2b; }
+.ig-slides { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+.ig-slide { position: relative; aspect-ratio: 4 / 5; background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; display: flex; flex-direction: column; }
+.ig-slide img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; display: block; }
+.ig-slide-number { position: absolute; top: 3px; left: 3px; font-size: 10px; font-weight: 700; background: rgba(22, 24, 29, .72); color: #fff; border-radius: 3px; padding: 0 4px; line-height: 16px; }
+.ig-excess-confirm { display: flex; gap: 6px; align-items: center; font-weight: 700; }
+.ig-excess-confirm input { width: auto; }

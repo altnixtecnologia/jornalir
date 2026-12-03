@@ -1,0 +1,141 @@
+import { classifyGraphError, DEFAULT_GRAPH_VERSION, sanitizeSocialError } from "./facebookGraph";
+import type { SocialErrorKind, SocialPublishOutcome } from "./socialTypes";
+
+/**
+ * Instagram — API oficial de publicação de conteúdo ("Instagram API with Facebook Login", graph.facebook.com), conferida
+ * na documentação da Meta em 02/12/2026:
+ *   - foto única: POST /{ig-user-id}/media (image_url, caption) → contêiner; POST /{ig-user-id}/media_publish (creation_id);
+ *   - carrossel (até 20): um contêiner por imagem com is_carousel_item=true; depois media_type=CAROUSEL, children, caption;
+ *   - só JPEG, até 8 MB, proporção 4:5 a 1,91:1; a Meta baixa (cURL) a imagem do endereço público na hora;
+ *   - permissões: instagram_basic, instagram_content_publish, pages_read_engagement (conta profissional ligada à Página).
+ * Situação do contêiner: espera curta e LIMITADA (algumas consultas em segundos) antes de publicar — nunca consulta
+ * permanente. O token vai sempre no corpo/consulta POST e nunca aparece em mensagens.
+ */
+export interface InstagramConfig { igUserId: string; accessToken: string; graphVersion: string }
+type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
+export function instagramConfigFromEnv(env: Record<string, string | undefined> = process.env): InstagramConfig | null {
+  const igUserId = (env.JORNALIR_INSTAGRAM_USER_ID ?? "").trim();
+  // Token próprio do Instagram, se definido; senão o token da Página (gerado também com as permissões do Instagram).
+  const accessToken = ((env.JORNALIR_INSTAGRAM_ACCESS_TOKEN ?? "").trim() || (env.JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN ?? "").trim());
+  const version = (env.JORNALIR_META_GRAPH_VERSION ?? "").trim();
+  if (!/^\d{5,25}$/.test(igUserId) || accessToken.length < 20) return null;
+  return { igUserId, accessToken, graphVersion: /^v\d{1,3}\.\d$/.test(version) ? version : DEFAULT_GRAPH_VERSION };
+}
+
+interface GraphError { code?: number; error_subcode?: number; message?: string; is_transient?: boolean }
+
+function friendly(kind: SocialErrorKind, error: GraphError, phase: string): string {
+  const code = error.code ? ` (código ${error.code}${error.error_subcode ? "/" + error.error_subcode : ""})` : "";
+  switch (kind) {
+    case "auth": return `Token do Instagram inválido ou expirado${code}. Gere um novo token com as permissões do Instagram.`;
+    case "permission": return `Falta permissão do Instagram${code} (instagram_basic, instagram_content_publish) ou a conta não está ligada à Página.`;
+    case "rate_limit": return `Limite de publicações/chamadas do Instagram atingido${code}. Tente mais tarde.`;
+    case "temporary": return `Instabilidade temporária da Meta${code} (${phase}).`;
+    case "uncertain": return `A Meta respondeu com erro inesperado ao publicar${code}; a publicação pode ter sido criada. Confira o perfil.`;
+    default: return `O Instagram recusou ${phase}${code}: ${error.message ?? "sem detalhe"}`;
+  }
+}
+
+export interface InstagramPublisherOptions { timeoutMs?: number; statusChecks?: number; statusIntervalMs?: number; sleep?: (ms: number) => Promise<void> }
+
+export function createInstagramPublisher(config: InstagramConfig, fetchImpl: FetchLike = fetch, options: InstagramPublisherOptions = {}) {
+  const base = `https://graph.facebook.com/${config.graphVersion}`;
+  const secrets = [config.accessToken];
+  const timeoutMs = options.timeoutMs ?? 20000;
+  const checks = options.statusChecks ?? 6;
+  const interval = options.statusIntervalMs ?? 3000;
+  const sleep = options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
+
+  async function call(method: "GET" | "POST", path: string, fields: Record<string, string>) {
+    const params = new URLSearchParams({ ...fields, access_token: config.accessToken });
+    try {
+      const response = method === "POST"
+        ? await fetchImpl(`${base}${path}`, { method, headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params.toString(), cache: "no-store", signal: AbortSignal.timeout(timeoutMs) })
+        : await fetchImpl(`${base}${path}?${params.toString()}`, { method, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+      let body: Record<string, unknown> | null = null;
+      try { body = (await response.json()) as Record<string, unknown>; } catch { body = null; }
+      return { response, body };
+    } catch (error) {
+      return { response: null, body: null, networkError: error instanceof Error ? error.name : "falha de rede" };
+    }
+  }
+
+  /** Falha antes de media_publish: nada foi publicado (failed/retry, nunca uncertain). */
+  function prePublishFailure(result: Awaited<ReturnType<typeof call>>, phase: string): SocialPublishOutcome {
+    if (!result.response) return { kind: "failed", errorKind: "temporary", message: `Sem resposta da Meta (${phase}). Nada foi publicado; tente novamente.` };
+    const error = (result.body?.error ?? {}) as GraphError;
+    const verdict = classifyGraphError(error, "scrape"); // fase sem publicação: transitório = nova tentativa, não incerto
+    // Nada foi publicado: sempre "failed" (o operador repete com "Tentar novamente"; sem reenvio automático).
+    return { kind: "failed", errorKind: verdict.kind, message: sanitizeSocialError(friendly(verdict.kind, error, phase), secrets) };
+  }
+
+  async function createContainer(fields: Record<string, string>, phase: string): Promise<{ id: string } | SocialPublishOutcome> {
+    const result = await call("POST", `/${config.igUserId}/media`, fields);
+    const id = result.body?.id;
+    if (result.response?.ok && typeof id === "string" && id) return { id };
+    return prePublishFailure(result, phase);
+  }
+
+  async function waitFinished(containerId: string): Promise<true | SocialPublishOutcome> {
+    for (let i = 0; i < checks; i += 1) {
+      const result = await call("GET", `/${containerId}`, { fields: "status_code" });
+      const status = String(result.body?.status_code ?? "");
+      if (status === "FINISHED") return true;
+      if (status === "ERROR" || status === "EXPIRED") {
+        return { kind: "failed", errorKind: "rejected", message: `O Instagram não aceitou as imagens (situação ${status}). Nada foi publicado.` };
+      }
+      if (i < checks - 1) await sleep(interval);
+    }
+    return { kind: "failed", errorKind: "temporary", message: "A Meta ainda processava as imagens. Nada foi publicado; tente novamente em instantes." };
+  }
+
+  return {
+    network: "instagram" as const,
+    /** Publica 1 imagem (foto única) ou 2–20 (carrossel). As imagens precisam estar em endereços públicos (JPEG). */
+    async publishImages(input: { imageUrls: string[]; caption: string }): Promise<SocialPublishOutcome> {
+      const urls = input.imageUrls;
+      if (!urls.length || urls.length > 20) return { kind: "failed", errorKind: "rejected", message: "O Instagram aceita de 1 a 20 imagens por publicação." };
+      const caption = input.caption.trim();
+      let containerId: string;
+      if (urls.length === 1) {
+        const single = await createContainer({ image_url: urls[0], ...(caption ? { caption } : {}) }, "a imagem");
+        if (!("id" in single)) return single;
+        containerId = single.id;
+      } else {
+        const children: string[] = [];
+        for (const url of urls) {
+          const child = await createContainer({ image_url: url, is_carousel_item: "true" }, `a imagem ${children.length + 1}`);
+          if (!("id" in child)) return child;
+          children.push(child.id);
+        }
+        const carousel = await createContainer({ media_type: "CAROUSEL", children: children.join(","), ...(caption ? { caption } : {}) }, "o carrossel");
+        if (!("id" in carousel)) return carousel;
+        containerId = carousel.id;
+      }
+      const ready = await waitFinished(containerId);
+      if (ready !== true) return ready;
+
+      const published = await call("POST", `/${config.igUserId}/media_publish`, { creation_id: containerId });
+      if (!published.response) {
+        return { kind: "uncertain", errorKind: "uncertain", message: "Sem resposta da Meta ao publicar. Confira o perfil do Instagram antes de tentar de novo." };
+      }
+      const mediaId = published.body?.id;
+      if (published.response.ok && typeof mediaId === "string" && mediaId) {
+        const link = await call("GET", `/${mediaId}`, { fields: "permalink" });
+        const permalink = typeof link.body?.permalink === "string" && /^https:\/\/(www\.)?instagram\.com\//.test(link.body.permalink)
+          ? link.body.permalink : "https://www.instagram.com/";
+        return { kind: "published", externalId: mediaId, externalUrl: permalink };
+      }
+      if (published.body?.error) {
+        const error = published.body.error as GraphError;
+        const verdict = classifyGraphError(error, "publish");
+        const message = sanitizeSocialError(friendly(verdict.kind, error, "a publicação"), secrets);
+        if (verdict.outcome === "uncertain") return { kind: "uncertain", errorKind: verdict.kind, message };
+        return { kind: verdict.outcome === "retry" ? "retry" : "failed", errorKind: verdict.kind, message };
+      }
+      return { kind: "uncertain", errorKind: "uncertain", message: `Resposta inesperada da Meta (HTTP ${published.response.status}). Confira o perfil do Instagram.` };
+    },
+  };
+}
+export type InstagramPublisher = ReturnType<typeof createInstagramPublisher>;

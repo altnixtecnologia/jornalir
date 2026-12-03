@@ -38,7 +38,7 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
   }
   const [historyResult, settingsResult, permission, sourceResult] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
-      .eq("article_id", articleId).order("created_at", { ascending: false }).limit(10),
+      .eq("article_id", articleId).eq("network", "facebook").order("created_at", { ascending: false }).limit(10),
     readSocialSettings(client),
     client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
     client.from("article_external_sources").select("source_url")
@@ -102,4 +102,36 @@ async function previewSocialRows(articleId: string): Promise<SocialPublicationRo
   if (state === "shared") return [{ ...base, status: "published", attempts: 1, external_post_id: "1_2", external_url: "https://www.facebook.com/", shared_at: new Date(now - 600_000).toISOString() }];
   if (state === "failed") return [{ ...base, status: "failed", attempts: 1, error_kind: "auth", last_error: "Token da Página inválido ou expirado (código 190). Gere um novo token de Página." }];
   return [{ ...base, status: "uncertain", attempts: 1, error_kind: "uncertain", last_error: "Sem resposta da Meta ao publicar (TimeoutError). Confira a Página." }];
+}
+
+/**
+ * Instagram (03/12/2026): histórico da matéria nesta rede e situação da integração (somente booleanos). Uma consulta ao
+ * histórico e uma às chaves, só ao abrir o editor — nenhuma imagem é processada aqui (a prévia usa as fotos originais).
+ */
+export async function loadInstagramPanelData(client: SupabaseClient, articleId: string): Promise<{
+  history: HistoryRow[];
+  integration: { installed: boolean; enabled: boolean; credentials: boolean; storage: boolean };
+}> {
+  const { instagramIntegrationConfigStatus } = await import("./instagramRunner.server");
+  const config = instagramIntegrationConfigStatus();
+  if (isLocalPreviewEnabled()) {
+    return { history: [], integration: { installed: true, enabled: true, credentials: false, storage: false } };
+  }
+  const [historyResult, settingsResult] = await Promise.all([
+    client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
+      .eq("article_id", articleId).eq("network", "instagram").order("created_at", { ascending: false }).limit(10),
+    client.from("social_publication_settings").select("instagram_enabled").maybeSingle(),
+  ]);
+  const installed = !historyResult.error && !settingsResult.error;
+  const history = (installed ? historyResult.data ?? [] : []) as unknown as HistoryRow[];
+  const requesterIds = [...new Set(history.map((row) => row.requested_by))];
+  if (requesterIds.length) {
+    const { data } = await client.from("profiles").select("id,name").in("id", requesterIds);
+    const names = new Map((data ?? []).map((profile: { id: string; name: string | null }) => [profile.id, profile.name]));
+    for (const row of history) row.requested_by_name = names.get(row.requested_by) ?? null;
+  }
+  return {
+    history,
+    integration: { installed, enabled: installed && Boolean(settingsResult.data?.instagram_enabled), credentials: config.credentials, storage: config.storage },
+  };
 }
