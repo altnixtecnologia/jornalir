@@ -1,5 +1,29 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (39) — Publicação: senha (36), recuperação (37) e Facebook simplificado (38)
+
+Autorizada pelo proprietário.
+
+- **Migration aplicada** em produção: `20261203100000_social_publications_optional_text_auto_link.sql`, registrada no
+  ledger.
+  - Conferido: restrição do texto só com o limite de 5.000; a RPC usa a origem importada; `anon` sem acesso e
+    `authenticated` executando.
+- **Push sem force:** `22dbea42..8d4118c5` em `solicitacoes-financeiro-contratos-irc-20261031`. Commits `d9d840d3`,
+  `87eda69e` e `8d4118c5`.
+- **Deploy** somente de `jornalir-sistema` (build Linux local + prebuilt, commit `8d4118c5`):
+  - novo: `dpl_Bmw8Nxy3hkzgZZW9fWfAxYKMS8Ba`;
+  - rollback: `dpl_2bSw2ykg3xZ5LvUBCpbxi72RM6A2`.
+  - O portal não foi republicado; DNS, WhatsApp e demais sistemas não foram tocados.
+- **Conferido após a publicação:**
+  - `controle.altnix.com.br/login` devolve 200;
+  - `/auth/confirm` devolve 200 com o cookie `ir_auth_confirm` (`Secure; HttpOnly; SameSite=strict; Path=/auth/confirm`),
+    `no-referrer` e o campo `confirm_nonce`;
+  - o worker do Facebook responde `mode: homologation`, com credenciais carregadas, 0 pedidos e nenhuma postagem;
+  - flags: `facebook_enabled = false`, `facebook_homologation_enabled = true`, job inativo.
+- **Pendente (proprietário):**
+  - testar a recuperação real pelo e-mail;
+  - testar o compartilhamento de homologação com uma matéria importada, só clicando em "Compartilhar agora".
+
 ## 03/12/2026 (38) — Facebook: texto opcional e endereço automático — SOMENTE LOCAL
 
 Branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy ou migration em produção. Detalhes:
