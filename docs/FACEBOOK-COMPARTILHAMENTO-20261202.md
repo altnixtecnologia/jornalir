@@ -8,7 +8,7 @@ Situação (atualizada em 02/12/2026, publicação autorizada pelo proprietário
 - **Modo de homologação LIGADO:** `facebook_homologation_enabled = true`.
   - Continuam desligados: `facebook_enabled = false` e o job `social-publications-worker`.
   - Não há compartilhamento automático nem programado.
-- **Credenciais da Página:** ainda não configuradas. Nenhuma postagem real foi feita.
+- **Credenciais da Página:** configuradas na Vercel (seção 7A). Nenhuma postagem real foi feita.
 
 ## 1. O que a equipe passa a ter
 
@@ -177,7 +177,7 @@ Situação (atualizada em 02/12/2026, publicação autorizada pelo proprietário
   5. **Limites:** chamadas de Página com token de Página ficam em 4.800 × usuários engajados por 24 h. Os códigos de limite
      (4/17/32/613/80001) viram nova tentativa automática.
 
-### Variáveis (projeto `jornalir-sistema`, Production; não configuradas)
+### Variáveis (projeto `jornalir-sistema`, Production; as duas primeiras configuradas em 02/12/2026)
 
 | Variável | Valor | Observação |
 | --- | --- | --- |
@@ -262,6 +262,32 @@ Vercel nunca é aceito.
   - `/api/cron/social-publications` sem autenticação devolve 401;
   - o portal devolve 200 e a matéria publica `og:image:width`/`og:image:height`.
 - Informativo e Platform não foram tocados.
+
+### Credenciais configuradas (02/12/2026)
+
+- **Meta:**
+  - aplicativo **Painel IR** (`2263500877749485`);
+  - Página **Informativo Regional** (`266542863464089`);
+  - token do tipo Página.
+- **Conferido por leitura na Graph API, sem postar:**
+  - o token pertence à Página e ao aplicativo acima;
+  - `can_post = true`;
+  - leitura de `published_posts` funciona (`pages_read_engagement`).
+  - `pages_manage_posts` só se comprova na primeira postagem. O `debug_token` exige token de aplicativo, que não é guardado.
+- **Vercel:** projeto `jornalir-sistema`, Production, equipe `suportealtnix-5004`:
+  - `JORNALIR_FACEBOOK_PAGE_ID`;
+  - `JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN` (sensível).
+  - O valor não aparece em nenhum documento.
+- **Cópia local:** `apps/sistema/.env.local` do checkout principal, ignorado pelo git.
+- **Republicação (só o sistema):** `dpl_2bSw2ykg3xZ5LvUBCpbxi72RM6A2`, mesmo commit `226f322e`.
+  - Rollback: `dpl_GFEPBRrNUW8GwNAAFVvQd7K5q1Ms`.
+  - O portal não foi republicado.
+- **Confirmação:** a rota do worker em produção respondeu `{"status":"ok","mode":"homologation"}`, com 0 pedidos e nenhuma postagem.
+- **Expiração (ACOMPANHAR):** o token não tem expiração definida, mas o depurador da Meta indica que o **acesso aos dados expira em
+  cerca de três meses** (por volta de 02/03/2027).
+  - Antes disso, renovar o consentimento: gerar de novo o token pelo mesmo aplicativo e atualizar a variável na Vercel, com nova
+    republicação do sistema.
+  - Se o acesso expirar, as postagens falham com erro de autorização (`auth`), registrado no histórico, sem reenvio automático.
 
 ### Passos do proprietário para concluir a homologação
 

@@ -1,5 +1,23 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (35) — Credenciais da Página do Facebook configuradas (homologação manual pronta)
+
+Detalhes: `docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`, seção 7A, "Credenciais configuradas".
+
+- **Página e aplicativo:** Informativo Regional (`266542863464089`), aplicativo Painel IR (`2263500877749485`).
+  - Token de Página validado por leitura na Graph API, sem postar.
+- **Vercel** (`jornalir-sistema`, Production): `JORNALIR_FACEBOOK_PAGE_ID` e `JORNALIR_FACEBOOK_PAGE_ACCESS_TOKEN` (sensível).
+  - O token não é registrado em nenhum lugar versionado.
+- **Republicação:** somente o sistema, `dpl_2bSw2ykg3xZ5LvUBCpbxi72RM6A2` (rollback `dpl_GFEPBRrNUW8GwNAAFVvQd7K5q1Ms`).
+  - Portal não republicado.
+  - O worker em produção responde `mode: homologation`, com credenciais carregadas.
+- **Continuam desligados:** `facebook_enabled = false` e o job inativo. Não há compartilhamento automático nem programado. 0
+  pedidos, nenhuma postagem.
+- **ACOMPANHAR:** o token não tem expiração definida, mas a Meta indica que o **acesso aos dados expira em cerca de 3 meses**
+  (por volta de 02/03/2027). Renovar o token antes disso e republicar o sistema.
+- **Próximo passo (proprietário):** o teste manual pela interface ("Conferir endereço" e "Compartilhar agora"), com autorização
+  específica para a postagem real.
+
 ## 02/12/2026 (34) — Publicação dos ajustes (31–33) e modo de homologação do Facebook
 
 Autorizado pelo proprietário. Detalhes: `docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`, seção 7A.
