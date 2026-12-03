@@ -1,5 +1,30 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (46) — Publicação da seção compacta das redes sociais (1f208d8f)
+
+Autorizada pelo proprietário. Somente o `jornalir-sistema`, sem alteração de banco, credenciais, DNS, portal, WhatsApp
+ou alertas, e sem postagem real.
+
+- **Push sem force:** `d0a41602..1f208d8f` em `solicitacoes-financeiro-contratos-irc-20261031` e em
+  `fix/perfil-mostrar-senha-20261202` (fast-forward).
+- **Build e deploy:**
+  - build local em contêiner descartável (`vercel build --prod` com as variáveis de Production) e deploy
+    `--prebuilt --prod --skip-domain`;
+  - smoke test, promoção e remoção do contêiner;
+  - sessão oficial preservada (`suportealtnix-5004`).
+- **Novo deployment:** `dpl_DBxW95ePLeu7JnPezdVrVrVUEJhi`
+  (`jornalir-sistema-p5nj17x01-suportealtnix-5004.vercel.app`, alias `jornalir-sistema-ruby.vercel.app`).
+- **Rollback:** `dpl_6RwT1oSQbnz6gezmYuvUJLBgEAX6` (`jornalir-sistema-grk1v1ru6-…`), com
+  `vercel promote dpl_6RwT1oSQbnz6gezmYuvUJLBgEAX6 --yes --scope suportealtnix-5004`.
+- **Verificações essenciais:**
+  - `/login` respondeu 200, no deployment e no alias;
+  - `/sistema` respondeu 307 (redireciona para o login);
+  - `/api/cron/credential-alerts` respondeu 401 sem segredo (como esperado).
+- **Sem migration:** a mudança é só de interface. Facebook (homologação), Instagram (manual) e o job diário de
+  credenciais estão inalterados.
+- **Pendente do proprietário:** regra de ciclo de vida do R2 (`social-temp/`, 2 dias); demais cenários de homologação
+  do Instagram.
+
 ## 03/12/2026 (45) — Redes sociais compactas (dois botões + modais) — SOMENTE LOCAL
 
 O primeiro compartilhamento real no Instagram (uma fotografia) foi homologado pelo proprietário. Sem push, deploy,
