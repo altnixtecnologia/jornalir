@@ -9324,3 +9324,14 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .materia-photos-icon { display: block; flex: none; }
 .materia-photo-count { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .materia-photo-count .materia-photos-icon { width: 14px; height: 14px; }
+
+/* Instagram (03/12/2026): seleção das fotos no modal — capa travada, limite de 40, ordem da matéria. */
+.ig-pick-actions { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+.ig-pick { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; max-height: 280px; overflow-y: auto; }
+.ig-pick-item label { position: relative; display: block; aspect-ratio: 1 / 1; border: 2px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; background: #fff; }
+.ig-pick-item img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: .45; transition: opacity .15s; }
+.ig-pick-item.is-on label { border-color: #c13584; }
+.ig-pick-item.is-on img { opacity: 1; }
+.ig-pick-item.is-unavailable label { cursor: not-allowed; }
+.ig-pick-item input { position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; margin: 0; accent-color: #c13584; }
+.ig-pick-number { position: absolute; left: 3px; bottom: 3px; font-size: 10px; font-weight: 700; background: rgba(22, 24, 29, .72); color: #fff; border-radius: 3px; padding: 0 4px; line-height: 16px; }

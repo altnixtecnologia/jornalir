@@ -19,9 +19,16 @@ e clica em **Compartilhar agora**. Não precisa baixar imagens, montar colagens,
   - nada é inventado.
 - **Prévia dos quadros:** usa as próprias fotos, com o mesmo encaixe da geração. Mostra a numeração, as colagens e o
   resumo (por exemplo, "30 fotos · 10 individuais + 10 colagens duplas").
-- **40 ou mais fotos:**
-  - um aviso informa quantas ficarão de fora;
-  - o envio só é liberado marcando "Publicar só as 39 primeiras";
+- **Seleção de fotografias** (atualizado em 03/12/2026, substitui a confirmação do excedente):
+  - todas as fotos da matéria aparecem com marcação; a **capa é obrigatória** (marcada e travada);
+  - inicialmente ficam marcadas as **40 primeiras** (todas, se houver até 40). Acima de 40, o operador troca
+    desmarcando e marcando outras. Ao atingir 40, as demais ficam indisponíveis até que se desmarque alguma;
+  - a seleção manual também vale para matérias com poucas fotos; há atalhos para "Selecionar as 40 primeiras" (ou
+    "Selecionar todas") e "Só a capa";
+  - a prévia e a quantidade de quadros acompanham a seleção, sempre na ordem da matéria (não na ordem do clique);
+  - o servidor valida a seleção: só fotos da matéria, sem repetição, de 1 a 40 e com a capa. A seleção fica gravada no
+    pedido (`preview.selectedMediaIds`), e o worker usa exatamente essas fotos em todas as etapas, nas retomadas após
+    interrupção e em "Tentar novamente";
   - nada é descartado em silêncio e não se cria segunda publicação.
 - **Controle:**
   - histórico próprio do Instagram;
@@ -31,8 +38,9 @@ e clica em **Compartilhar agora**. Não precisa baixar imagens, montar colagens,
 
 ## 2. Fotografias
 
-- **Origem:** só as fotos da matéria. A **capa** é sempre o primeiro quadro, individual; a galeria vem na ordem
-  cadastrada; a capa repetida na galeria não é duplicada.
+- **Origem:** só as fotos da matéria (as selecionadas). A **capa** vem sempre primeiro: quadro individual até 39 fotos;
+  com 40, fica na parte superior da primeira colagem. A galeria vem na ordem cadastrada; a capa repetida na galeria
+  não é duplicada.
 - **Formato:** 1080 × 1350 (4:5), JPEG sRGB, qualidade 88.
 - **Sem cortes:** cada foto é encaixada inteira sobre fundo branco liso, o que evita cortar pessoas.
 - **Sem alterações de conteúdo:** nenhum texto, logotipo, filtro ou recurso de IA. Os arquivos originais do portal não
@@ -47,7 +55,8 @@ e clica em **Compartilhar agora**. Não precisa baixar imagens, montar colagens,
   | 25 | 15 + 5 |
   | 30 | 10 + 10 |
   | 39 | capa + 19 colagens |
-  | 40 ou mais | capa + 19 colagens e aviso do excedente |
+  | 40 | 20 colagens duplas; a capa fica na parte superior da primeira |
+  | mais de 40 | seleção de até 40 (inicialmente as 40 primeiras), com o mesmo plano |
 
 - **Colagem dupla:** uma foto acima da outra, com 1080 × 675 cada, inteiras.
 
@@ -149,7 +158,8 @@ Para ativar:
 | Várias fotos (6) | 6 quadros individuais; proporções 16:9, 3:4, 1:1, 4:3, 3:1 sem corte | pendente |
 | 20 fotos | 20 quadros individuais (limite do carrossel); cerca de 3 s | pendente |
 | 30 fotos | 10 individuais + 10 colagens duplas; ordem preservada; sem corte | pendente |
-| 40 fotos | capa + 19 colagens; aviso de 1 excedente; envio só com confirmação | pendente |
+| 40 fotos | 20 colagens duplas, capa em cima na primeira (simulação em etapas) | pendente |
+| Mais de 40 (seleção) | 45 fotos com seleção trocada: exatamente as escolhidas, na ordem da matéria, inclusive após queda e nova tentativa | pendente |
 | Texto acima do limite | legenda reduzida a 2.131–2.187 caracteres, parágrafos e frases inteiros e continuação | pendente |
 
 - **Verificação local:** a conferência automática de corte mede, em cada quadro, a área ocupada por cada foto e compara

@@ -1,5 +1,41 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (48) — Instagram: seleção de fotografias no modal — SOMENTE LOCAL
+
+Complementa o 47 (commit `626df214`, preservado). Sem push, deploy ou alteração em produção. O processamento em etapas
+não mudou; apenas passa a usar a seleção gravada no pedido.
+
+- **Regras** (`instagramSlides.ts`, limite agora 40 = 20 colagens duplas):
+
+  | Fotos | Regra |
+  | --- | --- |
+  | até 20 | individuais |
+  | 21 a 39 | o mínimo de colagens duplas, com a capa individual |
+  | 40 | 20 colagens duplas, com a capa do portal na parte superior da primeira |
+  | mais de 40 | inicialmente as 40 primeiras; o operador troca ou desmarca |
+
+- **Modal:**
+  - grade de todas as fotos com marcação; a capa vem marcada e travada;
+  - ao atingir 40, as demais ficam indisponíveis até desmarcar alguma;
+  - atalhos: "Selecionar as 40 primeiras/todas" e "Só a capa";
+  - a prévia e a quantidade de quadros acompanham a seleção, sempre na ordem da matéria.
+  - Substitui a antiga confirmação "Publicar só as 39 primeiras".
+- **Servidor:**
+  - `requestInstagramShare` valida a seleção com `applyInstagramSelection` (só fotos da matéria, sem repetição, de 1 a
+    40, capa obrigatória) e grava `preview.selectedMediaIds` no pedido;
+  - o worker aplica a mesma validação em cada etapa e usa exatamente essas fotos;
+  - a seleção se mantém nas retomadas e em "Tentar novamente", porque a nova tentativa não altera `preview`;
+  - pedidos antigos, sem seleção, usam todas as fotos (regra anterior).
+- **Preservados:** a ordem, o formato 4:5 (1080 × 1350, encaixe inteiro sobre fundo branco) e os arquivos originais.
+- **Testes complementares** (37/37, `tsc` limpo):
+  - `instagram-selection.test.ts`;
+  - novos cenários em `instagram-durable.test.ts`: 40 fotos com a capa em cima; 45 fotos com seleção trocada após queda e
+    após falha com nova tentativa; seleção manual em matéria com 10 fotos; seleção inválida;
+  - plano atualizado em `instagram-share.test.ts`.
+- **Migrations:** nenhuma nova. A seleção usa a coluna `preview` já existente. Ordem para produção:
+  1. `20261204100000` (já aplicada);
+  2. `20261205100000_instagram_durable_steps_photo_count.sql` (pendente; aplicar antes de publicar o sistema).
+
 ## 03/12/2026 (47) — Instagram em etapas duráveis (correção do 504) + coluna "Quantidade de fotos" — SOMENTE LOCAL
 
 Sem push, deploy, alteração no banco de produção ou postagem real. Só houve consultas de leitura no banco de produção

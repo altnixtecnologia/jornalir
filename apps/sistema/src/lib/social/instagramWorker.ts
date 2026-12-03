@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FinishInput } from "./socialPublicationWorker";
 import type { SocialErrorKind, SocialPublicationRow, SocialPublishOutcome } from "./socialTypes";
-import { planInstagramSlides, type InstagramPhoto, type InstagramSlide } from "./instagramSlides";
+import { applyInstagramSelection, planInstagramSlides, type InstagramPhoto, type InstagramSlide } from "./instagramSlides";
 import type { InstagramTempStorage } from "./instagramRender.server";
 import { mapLimited } from "./mapLimited";
 
@@ -157,7 +157,15 @@ export async function processInstagramPublications(deps: InstagramWorkerDeps, li
 
       const article = await deps.loadArticle(row.article_id);
       if (!article || article.status !== "published" || !article.published_at) { await fail("A matéria precisa estar publicada."); continue; }
-      const plan = planInstagramSlides(article.photos);
+      // Seleção do operador gravada no pedido (vale em todas as etapas e na nova tentativa); pedidos sem seleção usam
+      // todas as fotos (regra anterior).
+      let chosen = article.photos;
+      if (row.preview && Array.isArray(row.preview.selectedMediaIds)) {
+        const selection = applyInstagramSelection(article.photos, row.preview.selectedMediaIds);
+        if ("error" in selection) { await fail(selection.error); continue; }
+        chosen = selection.photos;
+      }
+      const plan = planInstagramSlides(chosen);
       if (!plan.total) { await fail("A matéria não tem fotografias: o Instagram exige ao menos uma imagem."); continue; }
       if (plan.excess.length && row.preview?.excessConfirmed !== true) {
         await fail(`A matéria tem ${plan.total} fotos; cabem ${plan.used}. Confirme a publicação sem as ${plan.excess.length} excedentes.`);

@@ -6,7 +6,7 @@ import { createSupabaseAdminClient, hasServiceRoleKey } from "../../../../lib/su
 import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
 import { instagramIntegrationConfigStatus, loadInstagramPhotos } from "../../../../lib/social/instagramRunner.server";
 import { INSTAGRAM_CAPTION_MAX } from "../../../../lib/social/instagramCaption";
-import { planInstagramSlides } from "../../../../lib/social/instagramSlides";
+import { applyInstagramSelection, defaultInstagramSelection, planInstagramSlides } from "../../../../lib/social/instagramSlides";
 import type { SocialActionResult } from "./socialActions";
 
 const LIST_PATH = "/sistema/editorial/materias";
@@ -47,7 +47,9 @@ function ready(): string | null {
  * plano de quadros são SEMPRE recalculados no servidor a partir da matéria. Permissão: a mesma de publicar matérias.
  */
 export async function requestInstagramShare(input: {
-  articleId: string; caption: string; requestKey: string; confirmRepublish?: boolean; excessConfirmed?: boolean;
+  articleId: string; caption: string; requestKey: string; confirmRepublish?: boolean;
+  /** Fotos escolhidas no modal (mediaIds). Ausente: seleção inicial (as 40 primeiras). */
+  selectedMediaIds?: string[];
 }): Promise<SocialActionResult> {
   const permission = await checkModuleAction("editorial", "materias_publicar");
   if (permission) return { ok: false, error: permission };
@@ -57,17 +59,22 @@ export async function requestInstagramShare(input: {
   const notReady = ready();
   if (notReady) return { ok: false, error: notReady };
 
-  const plan = planInstagramSlides(await loadInstagramPhotos(createSupabaseAdminClient(), input.articleId));
-  if (!plan.total) return { ok: false, error: "A matéria não tem fotografias: o Instagram exige ao menos uma imagem." };
-  if (plan.excess.length && !input.excessConfirmed) {
-    return { ok: false, error: `A matéria tem ${plan.total} fotos e cabem ${plan.used}. Confirme a publicação sem as ${plan.excess.length} excedentes.` };
-  }
+  const photos = await loadInstagramPhotos(createSupabaseAdminClient(), input.articleId);
+  if (!photos.length) return { ok: false, error: "A matéria não tem fotografias: o Instagram exige ao menos uma imagem." };
+  const selectedMediaIds = input.selectedMediaIds ?? defaultInstagramSelection(photos);
+  const selection = applyInstagramSelection(photos, selectedMediaIds);
+  if ("error" in selection) return { ok: false, error: selection.error };
+  const plan = planInstagramSlides(selection.photos);
   const client = createSupabaseServerClient();
   const { data, error } = await client.rpc("request_instagram_publication", {
     p_article_id: input.articleId,
     p_caption: caption,
     p_request_key: input.requestKey,
-    p_preview: { photoCount: plan.total, slideCount: plan.slides.length, singles: plan.singles, doubles: plan.doubles, excess: plan.excess.length, excessConfirmed: Boolean(input.excessConfirmed && plan.excess.length) },
+    // Seleção gravada no pedido, na ordem da matéria: o worker usa exatamente estas fotos em todas as etapas.
+    p_preview: {
+      photoCount: plan.total, articlePhotoCount: photos.length, slideCount: plan.slides.length, singles: plan.singles, doubles: plan.doubles,
+      excess: photos.length - plan.total, selectedMediaIds: selection.photos.map((photo) => photo.mediaId),
+    },
     p_confirm_republish: Boolean(input.confirmRepublish),
   });
   if (error) return failure(error);

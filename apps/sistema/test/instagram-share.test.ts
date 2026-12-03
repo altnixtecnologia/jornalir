@@ -29,15 +29,15 @@ test("plano de quadros: exemplos pedidos e limite do carrossel (20)", () => {
   assert.deepEqual(shape(25), [15, 5, 20, 0]);
   assert.deepEqual(shape(30), [10, 10, 20, 0]);
   assert.deepEqual(shape(39), [1, 19, 20, 0]);
-  assert.deepEqual(shape(40), [1, 19, 20, 1], "40: capa + 19 duplas e 1 excedente informado");
-  assert.deepEqual(shape(45), [1, 19, 20, 6]);
+  assert.deepEqual(shape(40), [0, 20, 20, 0], "40: 20 colagens duplas (capa em cima na primeira)");
+  assert.deepEqual(shape(45), [0, 20, 20, 5], "sem seleção explícita, só as 40 primeiras cabem");
   const p30 = planInstagramSlides(photos(30));
   assert.equal(p30.slides[0].kind, "single");
   assert.deepEqual(p30.slides[0].photos.map((p) => p.mediaId), ["m1"], "capa individual");
   assert.deepEqual(p30.slides[10].photos.map((p) => p.mediaId), ["m11", "m12"], "as últimas são agrupadas, em ordem");
   assert.deepEqual(p30.slides[19].photos.map((p) => p.mediaId), ["m29", "m30"]);
   for (const n of [1, 20, 21, 30, 39, 40, 60]) assert.ok(planInstagramSlides(photos(n)).slides.length <= 20);
-  assert.match(describeInstagramPlan(planInstagramSlides(photos(40))), /1 excedente/);
+  assert.match(describeInstagramPlan(planInstagramSlides(photos(41))), /1 excedente/);
 });
 
 // ---------- Legenda ----------

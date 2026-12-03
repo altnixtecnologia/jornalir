@@ -8,7 +8,7 @@ import { requestInstagramShare, retryInstagramShare } from "../../app/sistema/ed
 import type { SocialActionResult } from "../../app/sistema/editorial/materias/socialActions";
 import { formatSocialDateTime } from "../../lib/social/socialPublicationState";
 import { INSTAGRAM_CAPTION_MAX } from "../../lib/social/instagramCaption";
-import { describeInstagramPlan, INSTAGRAM_MAX_PHOTOS, planInstagramSlides, type InstagramPhoto } from "../../lib/social/instagramSlides";
+import { applyInstagramSelection, defaultInstagramSelection, describeInstagramPlan, INSTAGRAM_MAX_PHOTOS, planInstagramSlides, type InstagramPhoto } from "../../lib/social/instagramSlides";
 import type { SocialPublicationRow } from "../../lib/social/socialTypes";
 import { describeInstagramProgress } from "../../lib/social/instagramProgressText";
 import { useInstagramShareWatch, type InstagramWatchResult } from "./useInstagramShareWatch";
@@ -45,8 +45,20 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
   const [pending, startTransition] = useTransition();
   const [caption, setCaption] = useState(data.autoCaption.caption);
   const [requestKey, setRequestKey] = useState(newKey);
-  const [excessConfirmed, setExcessConfirmed] = useState(false);
-  const plan = useMemo(() => planInstagramSlides(data.photos), [data.photos]);
+  // Seleção das fotos (capa obrigatória; inicialmente as 40 primeiras). A prévia e os quadros seguem a seleção; a ordem
+  // é sempre a da matéria.
+  const [selected, setSelected] = useState<string[]>(() => defaultInstagramSelection(data.photos));
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const chosen = useMemo(() => data.photos.filter((photo) => selectedSet.has(photo.mediaId)), [data.photos, selectedSet]);
+  const plan = useMemo(() => planInstagramSlides(chosen), [chosen]);
+  const selectionError = data.photos.length ? (() => { const r = applyInstagramSelection(data.photos, selected); return "error" in r ? r.error : null; })() : null;
+  const full = selected.length >= INSTAGRAM_MAX_PHOTOS;
+  function toggle(photo: InstagramPhoto): void {
+    if (photo.cover) return;
+    setSelected((current) => current.includes(photo.mediaId)
+      ? current.filter((id) => id !== photo.mediaId)
+      : current.length >= INSTAGRAM_MAX_PHOTOS ? current : [...current, photo.mediaId]);
+  }
   const latest = data.history[0] ?? null;
   const active = data.history.find((row) => row.status === "scheduled" || row.status === "processing" || row.status === "uncertain") ?? null;
   const lastShared = data.history.find((row) => row.status === "published") ?? null;
@@ -70,10 +82,9 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     : !integration.credentials ? "Conta do Instagram ainda não configurada no servidor."
     : !integration.storage ? "Armazenamento temporário das imagens não configurado no servidor."
     : !published ? "Só é possível compartilhar no Instagram depois que a matéria estiver publicada."
-    : !plan.total ? "A matéria não tem fotografias: o Instagram exige ao menos uma imagem."
+    : !data.photos.length ? "A matéria não tem fotografias: o Instagram exige ao menos uma imagem."
     : null;
   const blocked = Boolean(notReady) || !canShare || running || active?.status === "processing" || active?.status === "uncertain";
-  const needsExcess = plan.excess.length > 0;
 
   function handle(result: SocialActionResult): void {
     if (result.ok) {
@@ -92,7 +103,7 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
   }
 
   async function share(confirmRepublish = false): Promise<void> {
-    if (needsExcess && !excessConfirmed) { notify.error(`Confirme a publicação sem as ${plan.excess.length} fotos excedentes.`); return; }
+    if (selectionError) { notify.error("Instagram: seleção de fotos", selectionError); return; }
     if (!confirmRepublish) {
       const ok = await confirmDialog({
         title: "Compartilhar agora no Instagram?",
@@ -104,7 +115,7 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     startTransition(async () => {
       let result: SocialActionResult;
       try {
-        result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, excessConfirmed });
+        result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, selectedMediaIds: chosen.map((photo) => photo.mediaId) });
       } catch {
         unreachable();
         return;
@@ -181,11 +192,54 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
       </div>
 
       <div className="form-field">
-        <span className="field-label">Fotos ({describeInstagramPlan(plan)})</span>
+        <div className="social-share-label-row">
+          <span className="field-label" id="ig-pick-label">Seleção de fotos ({selected.length} de {data.photos.length})</span>
+          {data.photos.length ? (
+            <span className="ig-pick-actions">
+              <button type="button" className="social-link-button" disabled={blocked || pending} onClick={() => setSelected(defaultInstagramSelection(data.photos))}>
+                {data.photos.length > INSTAGRAM_MAX_PHOTOS ? `Selecionar as ${INSTAGRAM_MAX_PHOTOS} primeiras` : "Selecionar todas"}
+              </button>
+              <button type="button" className="social-link-button" disabled={blocked || pending} onClick={() => setSelected(data.photos.filter((photo) => photo.cover).map((photo) => photo.mediaId))}>
+                Só a capa
+              </button>
+            </span>
+          ) : null}
+        </div>
+        {data.photos.length ? (
+          <ul className="ig-pick" aria-labelledby="ig-pick-label">
+            {data.photos.map((photo, index) => {
+              const on = selectedSet.has(photo.mediaId);
+              const locked = Boolean(photo.cover);
+              const unavailable = !on && full;
+              return (
+                <li key={photo.mediaId} className={`ig-pick-item${on ? " is-on" : ""}${unavailable ? " is-unavailable" : ""}`}>
+                  <label title={locked ? "Capa do portal: sempre incluída" : unavailable ? `Limite de ${INSTAGRAM_MAX_PHOTOS} fotos: desmarque outra para trocar` : on ? "Incluída — clique para tirar" : "Fora — clique para incluir"}>
+                    <input type="checkbox" checked={on} disabled={locked || unavailable || blocked || pending} onChange={() => toggle(photo)}
+                      aria-label={`Foto ${index + 1}${locked ? " (capa, obrigatória)" : ""}`} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.url} alt={photo.alt ?? ""} loading="lazy" />
+                    <span className="ig-pick-number">{locked ? "Capa" : index + 1}</span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+        {data.photos.length > INSTAGRAM_MAX_PHOTOS ? (
+          <p className="social-share-warning" role="status">
+            A matéria tem {data.photos.length} fotos; o Instagram comporta até {INSTAGRAM_MAX_PHOTOS} nesta publicação (20 colagens duplas).
+            Estão marcadas as {INSTAGRAM_MAX_PHOTOS} primeiras: desmarque e marque outras para trocar. As demais ficam de fora; nenhuma segunda publicação é criada.
+          </p>
+        ) : null}
+        {selectionError && data.photos.length ? <p className="social-history-error" role="alert">{selectionError}</p> : null}
+      </div>
+
+      <div className="form-field">
+        <span className="field-label">Prévia ({describeInstagramPlan(plan)} · {plan.slides.length} quadro(s))</span>
         {plan.slides.length ? (
           <ol className="ig-slides" aria-label="Prévia dos quadros do Instagram">
             {plan.slides.map((slide, index) => (
-              <li key={index} className={`ig-slide ig-slide--${slide.kind}`} title={slide.kind === "double" ? "Colagem dupla" : index === 0 ? "Capa" : "Foto individual"}>
+              <li key={slide.photos.map((p) => p.mediaId).join("+")} className={`ig-slide ig-slide--${slide.kind}`} title={slide.kind === "double" ? (slide.photos[0].cover ? "Colagem dupla (capa em cima)" : "Colagem dupla") : slide.photos[0].cover ? "Capa" : "Foto individual"}>
                 {slide.photos.map((photo) => (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img key={photo.mediaId} src={photo.url} alt={photo.alt ?? ""} loading="lazy" />
@@ -195,23 +249,11 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
             ))}
           </ol>
         ) : null}
-        {needsExcess ? (
-          <div className="social-share-warning" role="alert">
-            <p>
-              A matéria tem {plan.total} fotos; o Instagram comporta até {INSTAGRAM_MAX_PHOTOS} nesta publicação (capa + 19 colagens duplas).
-              As {plan.excess.length} últimas ficarão de fora. Nenhuma segunda publicação é criada automaticamente.
-            </p>
-            <label className="ig-excess-confirm">
-              <input type="checkbox" checked={excessConfirmed} disabled={blocked || pending} onChange={(event) => setExcessConfirmed(event.target.checked)} />
-              Publicar só as {plan.used} primeiras
-            </label>
-          </div>
-        ) : null}
         <p className="helper-text">Quadros 1080 × 1350 (4:5), JPEG, gerados só ao compartilhar. Fotos inteiras sobre fundo branco, sem cortes, textos ou filtros; os arquivos do portal não mudam.</p>
       </div>
 
       <div className="social-share-actions">
-        <button type="button" className="cadastros-btn-primary" disabled={blocked || pending || (needsExcess && !excessConfirmed)} onClick={() => void share()}>
+        <button type="button" className="cadastros-btn-primary" disabled={blocked || pending || Boolean(selectionError)} onClick={() => void share()}>
           {pending ? "Enviando…" : lastShared ? "Compartilhar novamente" : "Compartilhar agora"}
         </button>
       </div>

@@ -24,7 +24,8 @@ const s = (seconds: number) => Math.round(seconds * SCALE);
 const delay = (msValue: number) => new Promise<void>((resolve) => setTimeout(resolve, msValue));
 const never = <T>() => new Promise<T>(() => undefined);
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const photos = (n: number): InstagramPhoto[] => Array.from({ length: n }, (_, i) => ({ mediaId: "m" + (i + 1), url: `https://cdn.test/${i + 1}.webp` }));
+// m1 é a capa do portal (como em orderInstagramPhotos).
+const photos = (n: number): InstagramPhoto[] => Array.from({ length: n }, (_, i) => ({ mediaId: "m" + (i + 1), url: `https://cdn.test/${i + 1}.webp`, ...(i === 0 ? { cover: true } : {}) }));
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const keyOf = (id: string, slide: InstagramSlide) => `social-temp/instagram/${id}/${slide.photos.map((p) => p.mediaId).join("-")}.jpg`;
 
@@ -41,6 +42,8 @@ interface SimOptions {
   hangAfterPublish?: boolean;
   /** Situação final do contêiner: ERROR. */
   containerError?: boolean;
+  /** Seleção do operador gravada no pedido (preview.selectedMediaIds). */
+  selected?: string[];
 }
 
 class Sim {
@@ -66,11 +69,12 @@ class Sim {
       id: ID, article_id: "a1", network: "instagram", mode: "manual", status: "scheduled", message: "LEGENDA",
       scheduled_for: null, link_url: null, link_override: null, homologation: false, republish_of: null, requested_by: "u",
       attempts: 0, next_attempt_at: null, external_post_id: null, external_url: null, shared_at: null, error_kind: null,
-      last_error: null, created_at: "", updated_at: "", preview: { excessConfirmed: Boolean(opt.excessConfirmed) }, progress: {},
+      last_error: null, created_at: "", updated_at: "", preview: { excessConfirmed: Boolean(opt.excessConfirmed), ...(opt.selected ? { selectedMediaIds: opt.selected } : {}) }, progress: {},
     };
   }
 
-  get plan() { return planInstagramSlides(photos(this.opt.n)); }
+  get chosen() { const all = photos(this.opt.n); return this.opt.selected ? all.filter((p) => this.opt.selected!.includes(p.mediaId)) : all; }
+  get plan() { return planInstagramSlides(this.chosen); }
 
   private lat(seconds: number) { return delay(s(seconds)); }
 
@@ -215,7 +219,7 @@ class Sim {
     return c.kind === "single" ? [c.url!] : c.children.map((id) => this.items.get(id)!.url);
   }
   expectedUrls(): string[] {
-    const plan = planInstagramSlides(photos(this.opt.n));
+    const plan = this.plan;
     return plan.slides.map((slide) => "https://r2.test/" + keyOf(ID, slide));
   }
 }
@@ -421,4 +425,61 @@ test("estrutura: editor só registra o pedido; rota própria; acionamento por ev
   const mark = worker.indexOf("progress.publishAttemptedAt = iso();");
   assert.ok(mark > 0 && mark < worker.indexOf("deps.publisher.publishContainer(containerId)"), "marca gravada antes de media_publish");
   assert.ok(worker.indexOf("await save();", mark) < worker.indexOf("deps.publisher.publishContainer(containerId)"));
+});
+
+// ---------- Seleção de fotos (03/12/2026) ----------
+test("40 fotos: 20 colagens duplas, capa na parte superior da primeira; publica uma vez", async () => {
+  const sim = new Sim({ n: 40 });
+  await sim.drive();
+  assert.equal(sim.row.status, "published");
+  assert.equal(sim.plan.slides.length, 20);
+  assert.ok(sim.plan.slides.every((slide) => slide.kind === "double"));
+  assert.deepEqual(sim.plan.slides[0].photos.map((p) => p.mediaId), ["m1", "m2"], "capa em cima na primeira colagem");
+  assert.deepEqual(sim.publishedUrls(), sim.expectedUrls());
+});
+
+test("mais de 40 fotos com seleção trocada: usa exatamente a seleção, na ordem da matéria, mesmo após queda e nova tentativa", async () => {
+  // 45 fotos: tira m5 e m9, inclui m41 e m45 (clicadas fora de ordem).
+  const selected = ["m1", "m45", ...Array.from({ length: 40 }, (_, i) => "m" + (i + 1)).filter((id) => !["m1", "m5", "m9"].includes(id)), "m41"];
+  assert.equal(selected.length, 40);
+  const expected = photos(45).map((p) => p.mediaId).filter((id) => selected.includes(id));
+  const used = (sim: Sim) => sim.plan.slides.flatMap((slide) => slide.photos.map((p) => p.mediaId));
+  // a) queda no meio (timeout) retomada pelo vigia
+  const crash = new Sim({ n: 45, selected, hangItemAt: 3 });
+  await crash.drive();
+  assert.equal(crash.row.status, "published");
+  assert.equal(crash.row.progress.autoResumes, 1, "a queda foi retomada pelo vigia");
+  assert.equal(crash.publishes.length, 1);
+  assert.deepEqual(crash.publishedUrls(), crash.expectedUrls());
+  assert.deepEqual(used(crash), expected, "ordem da matéria, não a do clique");
+  assert.ok(!used(crash).includes("m5") && used(crash).includes("m45"));
+  // b) falha da Meta e nova tentativa
+  const sim = new Sim({ n: 45, selected, failItemAt: 15 });
+  await sim.drive();
+  assert.equal(sim.row.status, "failed");
+  sim.retry();
+  assert.deepEqual(sim.row.preview?.selectedMediaIds, selected, "a nova tentativa preserva a seleção gravada");
+  await sim.drive();
+  assert.equal(sim.row.status, "published");
+  assert.equal(sim.publishes.length, 1);
+  assert.deepEqual(used(sim), expected);
+  assert.deepEqual(sim.publishedUrls(), sim.expectedUrls());
+});
+
+test("seleção manual em matéria pequena: 10 fotos, escolhidas 4 => 4 quadros individuais", async () => {
+  const sim = new Sim({ n: 10, selected: ["m1", "m3", "m7", "m10"] });
+  await sim.drive();
+  assert.equal(sim.row.status, "published");
+  assert.equal(sim.items.size, 4);
+  assert.deepEqual(sim.publishedUrls(), sim.expectedUrls());
+});
+
+test("seleção inválida no pedido (sem capa / foto de outra matéria): falha clara, nada gerado nem publicado", async () => {
+  for (const [selected, message] of [[["m2", "m3"], /capa do portal/], [["m1", "x99"], /não pertence mais à matéria/]] as const) {
+    const sim = new Sim({ n: 6, selected: [...selected] });
+    await sim.drive();
+    assert.equal(sim.row.status, "failed");
+    assert.match(sim.row.last_error ?? "", message);
+    assert.equal(sim.rendered + sim.publishes.length, 0);
+  }
 });
