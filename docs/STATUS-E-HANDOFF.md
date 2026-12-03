@@ -1,5 +1,61 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (41) — Aviso de vencimento de credenciais pelo Telegram — SOMENTE LOCAL
+
+Sem push, deploy, migration em produção ou envio real pelo Telegram. O compartilhamento homologado do Facebook não mudou:
+o worker é o mesmo, e o runner só ganhou o aviso de recusa depois de registrar o resultado.
+
+- **Validade:** `public.integration_credentials`, sem nenhum token ou segredo.
+  - Registra: expiração do token (nulo = sem expiração definida), expiração do acesso aos dados com precisão
+    (`exact`/`approximate`), última renovação, antecedência do aviso (padrão 7) e recusa detectada.
+  - O provider já admite `instagram`, sem implementação.
+  - **Facebook (semeado):** Página Informativo Regional (`266542863464089`); token sem expiração; acesso aos dados em
+    **02/03/2027, APROXIMADO** (não há data exata registrada; conferir no depurador da Meta e marcar como exata);
+    última renovação em 02/12/2026.
+- **Administração:** Configurações › "Validade das credenciais", só owner/admin.
+  - "Salvar validade" e "Registrar renovação". A renovação limpa a recusa e prepara o próximo aviso para a nova data.
+  - RPC `update_integration_credential` auditada, sem código nem deploy.
+- **Aviso:** sete dias antes do vencimento efetivo, que é a menor data entre token e acesso aos dados.
+  - Mensagem no formato pedido; datas aproximadas são ditas como aproximadas.
+  - **Canal:** o bot e o grupo já existentes no sistema (`AGENDA_TELEGRAM_BOT_TOKEN`/`AGENDA_TELEGRAM_GROUP_CHAT_ID`, grupo
+    "Jornal IR | Agenda e Pauta", o mesmo das solicitações do portal). É o único bot com grupo configurado no
+    `jornalir-sistema`; os de contratos e financeiro não existem em produção.
+  - Desligado por padrão: `CREDENTIAL_ALERTS_TELEGRAM_ENABLED=true` para ligar. Nenhum bot ou destinatário novo.
+- **Recusa antecipada:** quando um compartilhamento recebe da Meta erro de autenticação ou permissão, a credencial é marcada
+  uma vez (até a renovação) e o aviso sai na mesma execução. Se o envio falhar, a rotina diária recupera.
+- **Consumo:** job diário `integration-credential-alerts-daily` (11:15 UTC), só SQL.
+  - Chama a Vercel (`/api/cron/credential-alerts`, com `CRON_SECRET`) **somente** com aviso pendente.
+  - Nenhuma consulta à Meta, nenhum polling; nenhuma consulta de vencimento ao abrir páginas, exceto a própria tela
+    de credenciais.
+  - Criado **desativado**.
+  - Não reaproveitei o job financeiro diário: uma falha na chamada financeira abortaria o mesmo comando, e misturaria
+    módulos. Reaproveitei o padrão pg_cron + pg_net + Vault, com invocação só quando há trabalho.
+- **Segurança e controle:**
+  - reserva única por credencial, tipo e período;
+  - `failed` é retomado nos dias seguintes (até 3 tentativas);
+  - `uncertain` e envio interrompido nunca são reenviados sozinhos;
+  - tokens são removidos de mensagens e erros;
+  - a estrutura não tem colunas de token.
+- **Migration:** `supabase/migrations/20261203200000_integration_credentials_expiry_alerts.sql` (reaplicável).
+- **Testes:**
+  - `test/credential-alerts.test.ts` (10/10);
+  - `tests/security/integration-credentials-assertions.sql` (28/28, banco descartável): ausência de trabalho, 7º dia,
+    falha e recuperação, duplicidade, incerto, 3 falhas, menor data, permissões, recusa antecipada, renovação e próximo aviso;
+  - suítes do Facebook (25/25); `tsc` limpo.
+- **Para ativar (com autorização):**
+  1. aplicar a migration;
+  2. publicar o sistema;
+  3. criar `CREDENTIAL_ALERTS_TELEGRAM_ENABLED=true` em Production;
+  4. ativar o job.
+
+## 03/12/2026 (40) — Facebook: compartilhamento manual HOMOLOGADO pelo proprietário
+
+O proprietário fez com sucesso o compartilhamento de homologação pela interface, em modo manual, na Página Informativo
+Regional, com credenciais de produção. O funcionamento deve ser preservado integralmente:
+- `facebook_homologation_enabled = true` e `facebook_enabled = false`;
+- job `social-publications-worker` inativo;
+- compartilhamento automático e programado desligados até a troca do domínio.
+
 ## 03/12/2026 (39) — Publicação: senha (36), recuperação (37) e Facebook simplificado (38)
 
 Autorizada pelo proprietário.

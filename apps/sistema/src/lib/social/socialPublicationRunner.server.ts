@@ -5,6 +5,8 @@ import { createFacebookPublisher, facebookConfigFromEnv } from "./facebookGraph"
 import { resolvePublicSiteBaseUrl } from "./publicSiteUrl";
 import { createPublicPageChecker, processSocialPublications, type SocialWorkerReport } from "./socialPublicationWorker";
 import type { SocialIntegrationMode, SocialPublicationRow } from "./socialTypes";
+import { isCredentialRejection } from "../credentials/credentialAlerts";
+import { reportCredentialRejected } from "../credentials/credentialAlertsRuntime.server";
 
 export type SocialRunResult =
   | { status: "ok"; mode: SocialIntegrationMode; report: SocialWorkerReport }
@@ -61,6 +63,8 @@ export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunRes
   const domain = resolvePublicSiteBaseUrl(process.env.JORNALIR_SOCIAL_PUBLIC_SITE_URL);
   if (mode === "production" && !domain.ok) return { status: "not_configured", reason: domain.reason };
 
+  // Recusa de autorização/permissão da Meta numa operação normal: aviso de credencial (depois de registrar o resultado).
+  let rejection: string | null = null;
   const report = await processSocialPublications({
     async claim(max) {
       const { data, error } = await db.rpc("claim_social_publications", { p_limit: max });
@@ -84,11 +88,15 @@ export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunRes
         p_retry_at: input.retryAt ?? null,
       });
       if (error) throw new Error("Falha ao registrar o resultado do compartilhamento.");
+      if (input.outcome === "failed" && isCredentialRejection(input.errorKind)) rejection = input.error ?? "Autorização recusada pela Meta.";
     },
     checkPublicPage: createPublicPageChecker(),
     publisher: createFacebookPublisher(config),
     baseUrl: mode === "production" && domain.ok ? domain.baseUrl : null,
     homologationHosts: settings.homologation_hosts,
   }, limit);
+  if (rejection) {
+    await reportCredentialRejected({ provider: "facebook", accountRef: config.pageId, reason: rejection, secrets: [config.pageAccessToken] });
+  }
   return { status: "ok", mode, report };
 }
