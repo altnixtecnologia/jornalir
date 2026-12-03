@@ -4,40 +4,9 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { useAuth } from "../../lib/auth/AuthProvider";
 import { ROLE_LABELS, getInitials } from "../../lib/auth/accountDisplay";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
+import { PasswordInput } from "../../components/PasswordInput";
 
-function EyeIcon({ open }: { open: boolean }): JSX.Element {
-  return open ? (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path
-        d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.6 5.6A10.4 10.4 0 0112 5.5c5 0 9 4 10.5 6.5a12.5 12.5 0 01-2.9 3.4M6.4 6.4A13 13 0 001.5 12c1.1 1.9 3 4.3 5.9 5.7a10.4 10.4 0 004.6 1.3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-      <path
-        d="M1.5 12C3 9.5 7 5.5 12 5.5S21 9.5 22.5 12C21 14.5 17 18.5 12 18.5S3 14.5 1.5 12z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-    </svg>
-  );
-}
-
-/**
- * Mesmo padrão visual e estrutural de mostrar/ocultar senha já usado no login (02/12/2026): o `label` contém só o texto e
- * aponta para o input; o botão fica FORA dele. Antes o botão estava dentro do `label`, estrutura inválida (um label não pode
- * conter outro controle interativo) que navegadores de celular tratam desviando o toque para o campo (abre o teclado e o
- * toque se perde), exigindo vários toques. O botão não rouba o foco do campo (o cursor e o teclado permanecem) e continua
- * acessível pelo Tab, Enter e Espaço; `type="button"` impede o envio do formulário.
- */
+/** Rótulo fora do campo; o campo com mostrar/ocultar é o componente compartilhado `PasswordInput` (o mesmo do login). */
 function PasswordField({
   id,
   label,
@@ -49,32 +18,12 @@ function PasswordField({
   label: string;
   value: string;
   onChange: (value: string) => void;
-  autoComplete: string;
+  autoComplete: "current-password" | "new-password";
 }): JSX.Element {
-  const [show, setShow] = useState(false);
   return (
     <div className="form-field">
       <label className="field-label" htmlFor={id}>{label}</label>
-      <div className="login-password-wrap">
-        <input
-          id={id}
-          type={show ? "text" : "password"}
-          autoComplete={autoComplete}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
-        <button
-          type="button"
-          className="login-password-toggle"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => setShow((value) => !value)}
-          aria-label={show ? "Ocultar senha" : "Mostrar senha"}
-          aria-pressed={show}
-          aria-controls={id}
-        >
-          <EyeIcon open={show} />
-        </button>
-      </div>
+      <PasswordInput id={id} value={value} onChange={onChange} autoComplete={autoComplete} />
     </div>
   );
 }

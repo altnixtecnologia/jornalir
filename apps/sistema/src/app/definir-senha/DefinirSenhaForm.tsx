@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { notify } from "../../lib/feedback/notify";
+import { PasswordInput } from "../../components/PasswordInput";
 
 /**
  * Formulário de definição/redefinição de senha (Fase 20 — correção de
@@ -88,25 +89,11 @@ export default function DefinirSenhaForm({
         <form onSubmit={handleSubmit}>
           <div className="login-field">
             <label htmlFor="new-password">Nova senha</label>
-            <input
-              id="new-password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-            />
+            <PasswordInput id="new-password" autoComplete="new-password" value={password} onChange={setPassword} placeholder="••••••••" />
           </div>
           <div className="login-field">
             <label htmlFor="confirm-password">Confirmar senha</label>
-            <input
-              id="confirm-password"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="••••••••"
-            />
+            <PasswordInput id="confirm-password" autoComplete="new-password" value={confirmPassword} onChange={setConfirmPassword} placeholder="••••••••" />
           </div>
 
           {error ? (

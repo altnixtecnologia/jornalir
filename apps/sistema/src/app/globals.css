@@ -684,11 +684,15 @@ textarea:focus {
   flex: 1 1 auto;
   padding-right: 42px;
 }
+/* Centralizado sem `transform`: a regra global `button:not(:disabled):active { transform: translateY(1px) }` é mais
+   específica e trocava o antigo translateY(-50%) no instante do clique — o botão descia 19 px, saía de baixo do cursor e
+   o clique se perdia. Com top/bottom/margin, o :active só desloca 1 px (mesmo retorno visual dos demais botões). */
 .login-password-toggle {
   position: absolute;
   right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 0;
+  bottom: 0;
+  margin: auto 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;

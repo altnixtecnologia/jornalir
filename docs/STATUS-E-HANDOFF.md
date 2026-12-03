@@ -1,5 +1,38 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 02/12/2026 (36) — Mostrar/ocultar senha: causa real corrigida (login, definir/redefinir senha e perfil) — SOMENTE LOCAL
+
+Commit local na branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy, migration ou alteração em produção. A
+integração do Facebook (em homologação) não foi tocada.
+
+- **Causa real (vale para o login e para o perfil):**
+  - `.login-password-toggle` era centralizado com `transform: translateY(-50%)`.
+  - A regra global `button:not(:disabled):active { transform: translateY(1px) }` é mais específica e trocava esse transform
+    no instante do clique. O botão descia 19 px e saía de baixo do cursor.
+  - Soltar o mouse fora do botão não gera clique, então só a parte de baixo do botão respondia. Medido no navegador: em
+    repouso, topo a 405,5 px; pressionado, 424,5 px.
+  - A correção `fc0775b2` (label) era válida, mas não atacava essa causa.
+- **Correção:**
+  - O botão passa a ser centralizado com `top: 0; bottom: 0; margin: auto 0`, sem transform. No `:active` ele só desloca
+    1 px, como os demais botões.
+  - A regra global não foi alterada.
+  - Layout idêntico: mesma posição em repouso (405,5 a 441,5 px) e mesma área de 36×36.
+- **Componente único `src/components/PasswordInput.tsx`**, usado em:
+  - login;
+  - Meu perfil: senha atual, nova senha e confirmação;
+  - definir/redefinir senha (convite e recuperação): nova senha e confirmação, que **ganharam** o botão com o mesmo visual.
+  - Comportamento: botão fora do label, `type="button"`, foco mantido no campo (`preventDefault` no mousedown),
+    `aria-pressed`/`aria-controls`, `autoComplete` preservado.
+- **Validação no navegador, com senhas fictícias e sem credenciais reais:**
+  - navegadores: Chromium, Firefox, WebKit e Edge;
+  - cliques do mouse em 5 pontos do botão (centro e cantos), toque em 3 pontos, e Enter e Espaço;
+  - resultado: 1 ação alterna, o valor é preservado e o formulário nunca é enviado;
+  - o login foi testado de verdade, sem o modo preview (sem redirecionamento);
+  - a redefinição foi testada por uma rota temporária local, já removida;
+  - o perfil foi testado no preview local.
+  - Antes da correção, o mesmo teste falhava no centro e no topo do botão nos 4 navegadores.
+- **Testes:** `apps/sistema/test/perfil-password-toggle.test.ts` (3/3) e `tsc` limpo.
+
 ## 02/12/2026 (35) — Credenciais da Página do Facebook configuradas (homologação manual pronta)
 
 Detalhes: `docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`, seção 7A, "Credenciais configuradas".
