@@ -18,6 +18,8 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
   integration: {
     installed: boolean; mode: SocialIntegrationMode; enabled: boolean; credentials: boolean; domainOk: boolean; domainReason?: string;
     displayHost: string; homologationHosts: string[];
+    /** Homologação: endereço original da importação que será compartilhado (null se a matéria não tiver). */
+    homologationLink: string | null;
   };
   canShare: boolean;
 }> {
@@ -29,15 +31,18 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
       integration: {
         installed: true, mode: "homologation", enabled: false, credentials: false, domainOk: false, domainReason: config.domain.reason,
         displayHost: publicSiteDisplayHost(null), homologationHosts: ["www.informativoregional.net", "informativoregional.net"],
+        homologationLink: "https://www.informativoregional.net/geral/exemplo-de-materia.15490948",
       },
       canShare: true,
     };
   }
-  const [historyResult, settingsResult, permission] = await Promise.all([
+  const [historyResult, settingsResult, permission, sourceResult] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
       .eq("article_id", articleId).order("created_at", { ascending: false }).limit(10),
     readSocialSettings(client),
     client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
+    client.from("article_external_sources").select("source_url")
+      .eq("article_id", articleId).eq("provider", "informativo_regional_legacy").not("source_url", "is", null).limit(1).maybeSingle(),
   ]);
   const installed = !historyResult.error && settingsResult !== null;
   const mode = socialModeFromSettings(settingsResult);
@@ -59,6 +64,7 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
       domainOk: config.domain.ok,
       domainReason: config.domain.reason,
       displayHost: publicSiteDisplayHost(config.domain.baseUrl ?? null),
+      homologationLink: (sourceResult.data as { source_url?: string } | null)?.source_url ?? null,
     },
     canShare: !permission.error && permission.data === true,
   };

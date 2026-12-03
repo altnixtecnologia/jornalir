@@ -62,7 +62,7 @@ export function normalizeSocialMessage(message: string): string {
 
 export function validateSocialMessage(message: string): string | null {
   const normalized = normalizeSocialMessage(message);
-  if (!normalized) return "Escreva o texto da publicação.";
+  // Opcional: vazio publica só o link com o cartão nativo.
   if (normalized.length > SOCIAL_MESSAGE_MAX) return `O texto passou de ${SOCIAL_MESSAGE_MAX.toLocaleString("pt-BR")} caracteres.`;
   return null;
 }

@@ -4,6 +4,8 @@
 --   psql -v ON_ERROR_STOP=1 -f tests/security/social-publications-harness.sql
 --   psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261202200000_social_publications_facebook.sql
 --   psql -v ON_ERROR_STOP=1 -f tests/security/social-publications-assertions.sql
+-- Texto opcional e endereço automático (03/12/2026), em outro banco descartável: harness, as duas migrations e
+--   psql -v ON_ERROR_STOP=1 -f tests/security/social-publications-v2-assertions.sql
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
@@ -53,6 +55,12 @@ create or replace view public.public_article_media as
    from public.article_media am
      join public.articles a on a.id = am.article_id and a.status = 'published'::text
      join public.media_assets ma on ma.id = am.media_id;
+
+-- Origem das matérias importadas (estrutura de produção reduzida; usada pela migration 20261203100000).
+create table if not exists public.article_external_sources (
+  id uuid primary key default gen_random_uuid(), article_id uuid not null, provider text not null, source_url text,
+  unique (article_id, provider)
+);
 
 create table if not exists public.test_perms (uid uuid, action text);
 create or replace function public.staff_can_module_action(p_module text, p_action text) returns boolean

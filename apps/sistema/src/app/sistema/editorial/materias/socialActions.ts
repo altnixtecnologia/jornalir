@@ -5,8 +5,7 @@ import { getArticleService } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
 import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
-import { readSocialSettings, runSocialPublicationsOnce, socialIntegrationConfigStatus, socialModeFromSettings } from "../../../../lib/social/socialPublicationRunner.server";
-import { inspectPublicPage, validateHomologationLink, verifyHomologationPage } from "../../../../lib/social/socialLinkProof";
+import { runSocialPublicationsOnce, socialIntegrationConfigStatus } from "../../../../lib/social/socialPublicationRunner.server";
 import { normalizeSocialMessage, socialCardDescription, validateSocialMessage } from "../../../../lib/social/socialText";
 import type { SocialShareMode } from "../../../../lib/social/socialTypes";
 
@@ -52,7 +51,9 @@ async function runNowAndDescribe(client: ReturnType<typeof createSupabaseServerC
 /**
  * Pede (ou atualiza, se ainda programado) o compartilhamento da matéria no Facebook. A permissão é a existente de
  * publicar matérias (verificada aqui e de novo dentro da RPC). `requestKey` vem do navegador e torna o pedido idempotente.
- * Em homologação, só "agora", com `linkOverride` (endereço público comprovado num host autorizado).
+ * O texto é opcional (vazio = só o link com o cartão). O endereço nunca vem do navegador: em homologação a RPC usa o
+ * endereço original da importação (host autorizado) e o worker comprova a correspondência antes de postar; depois da
+ * troca do domínio, o worker usa o endereço oficial do portal.
  */
 export async function requestSocialShare(input: {
   articleId: string;
@@ -61,7 +62,6 @@ export async function requestSocialShare(input: {
   scheduledFor?: string;
   requestKey: string;
   confirmRepublish?: boolean;
-  linkOverride?: string;
 }): Promise<SocialActionResult> {
   const permission = await checkModuleAction("editorial", "materias_publicar");
   if (permission) return { ok: false, error: permission };
@@ -94,7 +94,6 @@ export async function requestSocialShare(input: {
     return { ok: false, error: "Matéria não encontrada." };
   }
 
-  const linkOverride = input.linkOverride?.trim() || null;
   const { data, error } = await client.rpc("request_social_publication", {
     p_article_id: input.articleId,
     p_network: "facebook",
@@ -104,7 +103,7 @@ export async function requestSocialShare(input: {
     p_request_key: input.requestKey,
     p_preview: preview,
     p_confirm_republish: Boolean(input.confirmRepublish),
-    p_link_override: linkOverride,
+    p_link_override: null,
   });
   if (error) return rpcFailure(error);
 
@@ -116,42 +115,6 @@ export async function requestSocialShare(input: {
     return { ok: true, message: "Compartilhamento enviado para processamento." };
   }
   return { ok: true, message: input.mode === "on_publish" ? "Será compartilhada quando a matéria entrar no ar." : "Compartilhamento programado." };
-}
-
-export type HomologationLinkCheck =
-  | { ok: true; card: { title: string; description: string; image: string | null; host: string } }
-  | { ok: false; error: string };
-
-/**
- * Homologação: confere, antes de compartilhar, se o endereço informado é público e corresponde a esta matéria
- * (mesmas regras do worker). Só busca endereços em hosts autorizados no banco — nunca um endereço qualquer.
- */
-export async function checkSocialHomologationLink(articleId: string, link: string): Promise<HomologationLinkCheck> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
-  if (permission) return { ok: false, error: permission };
-  if (!UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
-  const client = createSupabaseServerClient();
-  const settings = await readSocialSettings(client);
-  if (!settings) return { ok: false, error: "O compartilhamento em redes sociais ainda não foi instalado no banco." };
-  if (socialModeFromSettings(settings) !== "homologation") return { ok: false, error: "A homologação não está ativa." };
-  const invalid = validateHomologationLink(link, settings.homologation_hosts);
-  if (invalid) return { ok: false, error: invalid };
-  const { data: article, error } = await client.from("articles").select("title,slug,origin,status").eq("id", articleId).maybeSingle();
-  if (error || !article) return { ok: false, error: "Matéria não encontrada." };
-  if (article.status !== "published") return { ok: false, error: "A matéria precisa estar publicada." };
-  const page = await inspectPublicPage(link.trim());
-  if ("error" in page) return { ok: false, error: page.error };
-  const proof = verifyHomologationPage(page, link.trim(), { title: article.title, slug: article.slug, origin: article.origin });
-  if (!proof.ok) return { ok: false, error: proof.message };
-  return {
-    ok: true,
-    card: {
-      title: page.ogTitle ?? article.title,
-      description: page.ogDescription ?? "",
-      image: page.ogImage && page.imageOk ? page.ogImage : null,
-      host: new URL(link.trim()).hostname.replace(/^www\./, "").toUpperCase(),
-    },
-  };
 }
 
 export async function cancelSocialShare(id: string, articleId: string): Promise<SocialActionResult> {

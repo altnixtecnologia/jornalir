@@ -305,6 +305,28 @@ Vercel nunca é aceito.
    - o ID e o link no histórico;
    - que um segundo envio pede confirmação de republicação.
 
+## 7B. Texto opcional e endereço automático (03/12/2026 — SOMENTE LOCAL)
+
+- **Texto:**
+  - opcional e vazio por padrão;
+  - vazio publica só o link com o cartão nativo (a Graph API recebe só `link`);
+  - "Usar título e resumo" continua disponível;
+  - limite de 5.000 caracteres.
+- **Endereço:** nunca é digitado nem vem do navegador.
+  - **Homologação:** a RPC usa `article_external_sources.source_url` (provider `informativo_regional_legacy`, gravado na
+    importação), exige `https` e host em `homologation_hosts`. O painel mostra o endereço só para conferência visual.
+    Antes de postar, o worker comprova a correspondência: 200 sem redirecionamento, `og:url` idêntico, título igual e
+    número igual ao do slug.
+  - **Após a troca do domínio:** o worker usa o endereço oficial do portal novo (`JORNALIR_SOCIAL_PUBLIC_SITE_URL` +
+    slug).
+  - **Matéria sem origem importada:** não pode ser compartilhada na homologação; o painel avisa.
+  - **Título alterado no sistema novo:** se ficar diferente do título no site atual, a comprovação falha e o histórico
+    mostra o motivo, sem postar.
+- **Migration:** `20261203100000_social_publications_optional_text_auto_link.sql`.
+  - Reaplicável; mesma assinatura e permissões da RPC; `p_link_override` ignorado.
+  - **Aplicar ANTES do deploy do sistema** que contém este ajuste.
+- **Testes:** `tests/security/social-publications-v2-assertions.sql` (15/15) e suítes de código (25/25).
+
 ## 8. Instagram (preparado, não implementado)
 
 - **Estrutura pronta para outras redes:**

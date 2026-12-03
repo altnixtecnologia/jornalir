@@ -43,6 +43,17 @@ test("Graph: publicação de link com mensagem; token só no corpo; URL da publi
   for (const field of ["name", "description", "picture", "thumbnail", "caption"]) assert.equal(body.get(field), null);
 });
 
+test("Graph: sem texto, envia só o link (cartão nativo), sem o campo message", async () => {
+  for (const message of ["", "   \n "]) {
+    const meta = fakeFetch([{ status: 200, body: { id: "1234567890_556" } }]);
+    const result = await createFacebookPublisher(CONFIG, meta.fetch).publishLink({ message, link: BASE + "/noticias/a" });
+    assert.equal(result.kind, "published");
+    const body = new URLSearchParams(meta.calls[0].body);
+    assert.equal(body.has("message"), false);
+    assert.equal(body.get("link"), BASE + "/noticias/a");
+  }
+});
+
 test("Graph: atualização do cache (scrape=true) antes de publicar", async () => {
   const meta = fakeFetch([{ status: 200, body: { success: true } }]);
   assert.deepEqual(await createFacebookPublisher(CONFIG, meta.fetch).refreshLinkPreview(BASE + "/noticias/a"), { kind: "ok" });
@@ -223,7 +234,8 @@ test("texto: sugestão a partir do título e resumo, sem Markdown; marcações d
   assert.equal(hasMarkdownMarks("Veja **isto** agora"), true);
   assert.equal(hasMarkdownMarks("Preço 2 * 3 = 6"), false);
   assert.equal(removeMarkdownMarks("**Negrito** e # não\n# Título\n[link](https://x)"), "Negrito e # não\nTítulo\nlink https://x");
-  assert.equal(validateSocialMessage("   "), "Escreva o texto da publicação.");
+  assert.equal(validateSocialMessage("   "), null, "texto opcional (03/12/2026): vazio publica só o link");
+  assert.equal(validateSocialMessage(""), null);
   assert.ok(validateSocialMessage("x".repeat(5001)));
 });
 
@@ -254,7 +266,7 @@ test("evento: só a transição para publicada aciona; salvar matéria publicada
 
 test("permissões e segredos: ações exigem materias_publicar; nada da Meta no navegador", () => {
   const social = read("../src/app/sistema/editorial/materias/socialActions.ts");
-  assert.equal((social.match(/checkModuleAction\("editorial", "materias_publicar"\)/g) ?? []).length, 4); // pedir, conferir endereço, cancelar, tentar de novo
+  assert.equal((social.match(/checkModuleAction\("editorial", "materias_publicar"\)/g) ?? []).length, 3); // pedir, cancelar, tentar de novo
   for (const file of ["../src/features/editorial/SocialSharePanel.tsx", "../src/features/editorial/SocialShareBadge.tsx"]) {
     const source = read(file);
     assert.doesNotMatch(source, /process\.env|ACCESS_TOKEN|graph\.facebook\.com|socialPublicationRunner|facebookGraph/);

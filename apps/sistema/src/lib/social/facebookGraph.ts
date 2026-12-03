@@ -2,7 +2,7 @@ import type { SocialErrorKind, SocialPublisher, SocialPublishOutcome } from "./s
 
 /**
  * Página oficial do Facebook pela Graph API (documentação oficial conferida em 02/12/2026, versão vigente v27.0):
- *   - publicar: POST /{page-id}/feed com `message` + `link`, token de Página com pages_manage_posts (+ pages_read_engagement);
+ *   - publicar: POST /{page-id}/feed com `link` (+ `message` só quando houver texto; vazio = só o cartão), token de Página com pages_manage_posts (+ pages_read_engagement);
  *     a resposta traz `id` = "{page-id}_{post-id}" e a URL da publicação é https://www.facebook.com/{id};
  *   - cartão (imagem, título, descrição): vem das tags Open Graph da página da matéria. Os parâmetros name/description/
  *     picture/thumbnail só valem para links do domínio verificado como da Página (ownership_permissions.can_customize_link_posts)
@@ -118,7 +118,8 @@ export function createFacebookPublisher(config: FacebookConfig, fetchImpl: Fetch
     },
 
     async publishLink({ message, link }) {
-      const { response, body, networkError } = await post(`/${config.pageId}/feed`, { message, link });
+      const text = message.trim();
+      const { response, body, networkError } = await post(`/${config.pageId}/feed`, text ? { message: text, link } : { link });
       if (networkError || !response) {
         // Tempo esgotado/conexão caída depois do envio: a Meta pode ter criado o post.
         return { kind: "uncertain", errorKind: "uncertain", message: sanitizeSocialError("Sem resposta da Meta ao publicar (" + networkError + "). Confira a Página.", secrets) };

@@ -1,5 +1,65 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (38) — Facebook: texto opcional e endereço automático — SOMENTE LOCAL
+
+Branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy ou migration em produção. Detalhes:
+`docs/FACEBOOK-COMPARTILHAMENTO-20261202.md`, seção 7B.
+
+- **Texto opcional** (interface, servidor, banco e envio à Meta):
+  - campo vazio por padrão; "Usar título e resumo" preservado;
+  - vazio publica só o link com o cartão nativo, sem o campo `message` na Graph API;
+  - limite de 5.000 caracteres mantido.
+- **Endereço automático:**
+  - o operador só clica em "Compartilhar agora": não há mais campo de endereço nem botão "Conferir endereço";
+  - em homologação, a RPC usa o endereço original da importação (`article_external_sources.source_url`, provider
+    `informativo_regional_legacy`, 23.847 matérias, todas no domínio oficial) e confere o host contra `homologation_hosts`;
+  - o worker comprova a correspondência antes de postar: página 200, `og:url`, título e número;
+  - o endereço enviado pelo navegador é ignorado;
+  - após a troca do domínio (`facebook_enabled`), o worker usa o endereço oficial do portal novo, como antes;
+  - matérias sem origem importada ficam bloqueadas na homologação, com aviso.
+- **Migration nova:** `supabase/migrations/20261203100000_social_publications_optional_text_auto_link.sql`.
+  - Reaplicável; mesma assinatura e mesmas permissões da RPC.
+  - **Ordem obrigatória na publicação: aplicar a migration ANTES do deploy do sistema.** O código novo não envia
+    endereço nem exige texto, e a RPC antiga recusaria esses pedidos. Já a migration com o código antigo é compatível.
+- **Testes:**
+  - código: `social-publications` e `social-homologation` (25/25);
+  - SQL: `tests/security/social-publications-v2-assertions.sql` (15/15, banco descartável) e a suíte anterior (51 OK);
+  - `tsc` limpo.
+
+## 03/12/2026 (37) — PRIORITÁRIO: recuperação de senha e convite voltavam ao login — corrigido (SOMENTE LOCAL)
+
+Commit local `87eda69e`. Sem push, deploy, alteração de credenciais, templates de e-mail ou configuração de produção.
+
+- **Sintoma em produção:**
+  - o pedido de recuperação e o e-mail chegavam;
+  - "Continuar para nova senha" devolvia ao login;
+  - não havia nenhuma chamada ao `verifyOtp` nos logs do Supabase.
+- **Causa, comprovada no navegador:** a tela de `/auth/confirm` usa `Referrer-Policy: no-referrer`. Com isso, o POST
+  legítimo chega com `Origin: null` (e `Sec-Fetch-Site: same-origin`) em Chromium, Firefox, WebKit e Edge.
+  - A regra `origin && origin !== request.nextUrl.origin` recusava o pedido antes do `verifyOtp`.
+  - O destino era `/login?erro=link-invalido`, e o login não exibia mensagem para esse código.
+  - O convite usava a mesma rota e tinha a mesma falha.
+- **Correção, sem remover proteções:**
+  - token aleatório num cookie `HttpOnly`, `SameSite=Strict`, `path=/auth/confirm`, válido por 1 h, repetido num campo
+    oculto (double submit);
+  - o POST só chama `verifyOtp` com os dois iguais;
+  - origem explícita de outro site e `Sec-Fetch-Site` diferente de `same-origin` continuam recusados;
+  - `no-referrer` mantido, então o token nunca vai no Referer;
+  - sem o cookie, a tela pede nova confirmação sem consumir o token;
+  - o cookie é apagado após o POST;
+  - o login passa a explicar `erro=link-invalido`.
+- **Validação completa** num Supabase Auth local isolado (`supabase start` no scratchpad, Mailpit, usuários fictícios):
+  - recuperação de ponta a ponta nos 4 navegadores: solicitar, receber o e-mail, abrir o link, confirmar,
+    `/definir-senha?recovery=1` com sessão gravada, definir a nova senha, entrar com a nova em `/sistema` e a antiga
+    recusada;
+  - convite completo;
+  - link usado ou adulterado leva a "Link de recuperação inválido";
+  - link malformado leva ao login com mensagem;
+  - CSRF de outro site é recusado sem consumir o token;
+  - cookie ausente pede nova confirmação, e o segundo clique funciona.
+- **Testes:** `auth-confirm-flow` e `staff-auth-redirect`; `tsc` limpo.
+- **Integrada** com a correção do botão de senha (36), na mesma branch.
+
 ## 02/12/2026 (36) — Mostrar/ocultar senha: causa real corrigida (login, definir/redefinir senha e perfil) — SOMENTE LOCAL
 
 Commit local na branch `fix/perfil-mostrar-senha-20261202`. Sem push, deploy, migration ou alteração em produção. A

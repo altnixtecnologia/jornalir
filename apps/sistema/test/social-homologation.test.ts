@@ -129,14 +129,27 @@ test("worker: endereço avulso fora dos hosts ou fora da homologação é recusa
   assert.equal(production.finished[0].errorKind, "domain_not_allowed");
 });
 
-test("interface e servidor: homologação só oferece 'agora' com endereço conferido; credenciais exigidas antes de gravar", () => {
+test("interface e servidor: homologação só 'agora', endereço automático (nunca do navegador), texto opcional", () => {
   const panel = read("../src/features/editorial/SocialSharePanel.tsx");
   assert.match(panel, /homologation\s*\?\s*\[\{ value: "manual", label: "Agora \(homologação\)" \}\]/);
-  assert.match(panel, /disabled=\{blocked \|\| pending \|\| \(homologation && !linkChecked\)\}/);
+  // 03/12/2026: sem campo de endereço nem botão "Conferir endereço"; o operador só clica em "Compartilhar agora".
+  assert.doesNotMatch(panel, /id="social-link"|Conferir endereço|checkSocialHomologationLink/);
+  assert.match(panel, /const homologationLink = homologation \? integration\.homologationLink : null;/);
+  assert.match(panel, /\(homologation && \(!published \|\| !integration\.credentials \|\| !homologationLink\)\)/);
+  assert.match(panel, /useState\(active\?\.message \?\? ""\)/, "texto vazio por padrão");
+  assert.match(panel, /Usar título e resumo/);
   const actions = read("../src/app/sistema/editorial/materias/socialActions.ts");
   assert.match(actions, /input\.mode === "manual" && !socialIntegrationConfigStatus\(\)\.credentials/);
-  assert.match(actions, /socialModeFromSettings\(settings\) !== "homologation"/);
-  assert.match(actions, /validateHomologationLink\(link, settings\.homologation_hosts\)/);
+  assert.match(actions, /p_link_override: null,/);
+  assert.doesNotMatch(actions, /linkOverride/);
+  const data = read("../src/lib/social/socialPanelData.server.ts");
+  assert.match(data, /from\("article_external_sources"\)\.select\("source_url"\)/);
+  const mig = read("../../../supabase/migrations/20261203100000_social_publications_optional_text_auto_link.sql");
+  assert.match(mig, /check \(char_length\(message\) <= 5000\)/);
+  assert.match(mig, /v_link text := null;/, "o parâmetro do navegador é ignorado");
+  assert.match(mig, /from public\.article_external_sources s\n\s+where s\.article_id = p_article_id and s\.provider = 'informativo_regional_legacy'/);
+  assert.match(mig, /v_host = any \(coalesce\(v_settings\.homologation_hosts, array\[\]::text\[\]\)\)/);
+  assert.match(mig, /'Em homologação só é permitido "Compartilhar agora"/);
   const runner = read("../src/lib/social/socialPublicationRunner.server.ts");
   assert.match(runner, /if \(mode === "production" && !domain\.ok\) return/);
   const sql = read("../../../supabase/migrations/20261202200000_social_publications_facebook.sql");
