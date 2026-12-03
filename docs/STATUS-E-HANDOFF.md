@@ -1,5 +1,47 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
+
+Autorizada pelo proprietário. Sem postagem real nem envio pelo Telegram. Portal, DNS, WhatsApp, credenciais e fotografias
+originais não foram alterados.
+
+1. **Migration `20261205100000_instagram_durable_steps_photo_count`** aplicada no Supabase oficial antes do código, numa
+   única transação com o registro em `schema_migrations`. Conferências:
+   - pedido `2b51a2d7` (20 fotos): `uncertain`/`interrupted`, 1 tentativa, sem `external_post_id`, com a mensagem
+     "Interrompido pelo limite de 60 s da versão anterior…" e auditoria `migration:20261205100000`;
+   - nenhum reenvio automático: aguarda "Conferir e tentar novamente";
+   - acionamento sob demanda: gatilho `social_publications_kick_instagram` ativo;
+     `invoke_instagram_publications()` com fila vazia = `false`;
+   - 0 chamadas na fila do pg_net; nenhum vigia agendado sem pedido ativo;
+   - `articles_admin_photo_sort` com `security_invoker` (23.856 matérias);
+   - etapas sem execução por `authenticated`;
+   - chaves inalteradas: Facebook em homologação, `instagram_enabled=true`, `social-publications-worker` inativo,
+     `integration-credential-alerts-daily` ativo.
+2. **Push sem force:** `99af3d74..ac000bc9` em `solicitacoes-financeiro-contratos-irc-20261031` e em
+   `fix/perfil-mostrar-senha-20261202`.
+3. **Deploy:** só o `jornalir-sistema`, com build local em contêiner descartável e deploy `--prebuilt`. Deployment
+   **`dpl_9UF3YxwHFz4cFPHmHEs7bGcRXTsc`** (`jornalir-sistema-4larnwcl0-…`), promovido.
+4. **Verificações em `controle.altnix.com.br`:**
+   - `/login` 200;
+   - `/sistema/editorial/materias` 307 (login);
+   - `/api/cron/instagram-publications` 401 sem segredo (rota nova servida pelo domínio);
+   - `/api/cron/credential-alerts` 401.
+
+**Rollback:**
+- **Código:** `vercel promote dpl_DBxW95ePLeu7JnPezdVrVrVUEJhi --yes --scope suportealtnix-5004`.
+- **Compatibilidade da migration:** ela é aditiva (coluna `progress`, funções novas, gatilho e view), e a versão anterior
+  do código a ignora.
+  - **Mas:** com o código anterior, o gatilho chamaria `/api/cron/instagram-publications` (inexistente lá), e o vigia
+    retomaria pedidos que o código antigo processa dentro da própria ação.
+  - Por isso, ao voltar o código, desligar também o Instagram: `update public.social_publication_settings set
+    instagram_enabled = false;`. Assim, o acionador e a reserva não fazem nada, e o vigia se remove quando não houver
+    pedido ativo.
+- **Não reverter a migration:** isso preserva o histórico e o progresso dos pedidos. A coluna de fotos depende da view;
+  o código anterior não a usa.
+
+**Próximo passo do proprietário:** abrir o pedido incerto de 20 fotos, conferir o perfil e usar "Conferir e tentar
+novamente". Os quadros já gerados no R2 são reaproveitados.
+
 ## 03/12/2026 (48) — Instagram: seleção de fotografias no modal — SOMENTE LOCAL
 
 Complementa o 47 (commit `626df214`, preservado). Sem push, deploy ou alteração em produção. O processamento em etapas
