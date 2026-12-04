@@ -8,7 +8,8 @@ create table if not exists net.posts (id bigserial primary key, url text, body j
 create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
 returns bigint language sql as $$ insert into net.posts(url, body, headers) values (url, body, headers) returning id $$;
 do $$ begin if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
-  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if; end $$;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticator') then create role authenticator; end if; end $$;
 create table if not exists public.articles (id uuid primary key default gen_random_uuid(), slug text, title text, status text not null default 'draft',
   scheduled_at timestamptz, published_at timestamptz);
 create or replace function public.publish_due_scheduled_articles() returns void language plpgsql security definer set search_path = public as $$
@@ -48,8 +49,18 @@ select pg_temp.expect('P5 título e rascunho->ajuste não avisam', (select count
 update vault.decrypted_secrets set decrypted_secret = 'http://inseguro/api/revalidar' where name = 'portal_revalidate_url';
 update public.articles set status = 'draft' where slug = 'prog';
 select pg_temp.expect('P6 URL sem HTTPS: nenhuma chamada', (select count(*)::text from net.posts), '2');
--- Falha do pg_net não desfaz a publicação
+-- Sem duplicidade: várias matérias publicadas na MESMA execução do pg_cron = um aviso só
 update vault.decrypted_secrets set decrypted_secret = 'https://portal.exemplo/api/revalidar' where name = 'portal_revalidate_url';
+insert into public.articles (slug, title, status, scheduled_at) values ('p2', 'P2', 'scheduled', now() - interval '1 minute'), ('p3', 'P3', 'scheduled', now() - interval '1 minute'), ('p4', 'P4', 'scheduled', now() - interval '1 minute');
+select public.publish_due_scheduled_articles();
+select pg_temp.expect('P9 três publicadas pelo pg_cron, um aviso', (select count(*)::text from net.posts), '3');
+-- Escrita pela API (PostgREST conecta como authenticator): o sistema já avisa; o gatilho não duplica
+grant usage on schema public to authenticator; grant select, update on public.articles to authenticator;
+set session authorization authenticator;
+update public.articles set status = 'draft' where slug = 'p2';
+reset session authorization;
+select pg_temp.expect('P10 despublicação pela API não duplica o aviso do sistema', (select count(*)::text from net.posts), '3');
+-- Falha do pg_net não desfaz a publicação
 create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
 returns bigint language plpgsql as $$ begin raise exception 'pg_net fora'; end $$;
 update public.articles set status = 'published' where slug = 'prog';

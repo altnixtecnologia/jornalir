@@ -5,6 +5,10 @@ const nextConfig = {
   // Módulo 1: limita o "stale-while-revalidate" do HTML em cache (padrão do Next: 1 ano) a 1 hora — página pouco
   // visitada nunca mostra conteúdo muito antigo; a invalidação por evento continua imediata.
   expireTime: 3600,
+  // Ajuste após a revisão: a cópia de uma página JÁ ABERTA na sessão (Router Cache do Next) é reaproveitada por no
+  // máximo 30 s (mínimo permitido pelo Next; o padrão para páginas ISR é 300 s). F5 e acesso direto sempre buscam a
+  // versão atual; voltar/avançar pelo histórico restaura a página como foi vista (comportamento padrão do navegador).
+  experimental: { staleTimes: { dynamic: 0, static: 30 } },
   // Keep local dev cache custom dir, but use default production output on Vercel.
   distDir: isVercel ? ".next" : ".next-devcache",
   transpilePackages: ["@ir/ui", "@ir/types", "@ir/mocks", "@ir/config"],

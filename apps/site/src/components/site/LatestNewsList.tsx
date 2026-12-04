@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalLink";
 import { useState } from "react";
 import { formatDateBR } from "./date";
 import { hasPhoto, type SiteArticle } from "./siteArticleTypes";

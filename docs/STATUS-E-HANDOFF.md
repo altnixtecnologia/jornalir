@@ -1,5 +1,31 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (53) — Portal, Módulo 1: ajustes após a revisão preliminar do ChatGPT — SOMENTE LOCAL
+
+A entrada continua a (52), na mesma branch; a numeração pula 50 e 51, que estão na branch do Instagram. Detalhes na
+seção 12 de `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Branch:** upstream indevido removido (`git branch --unset-upstream`).
+- **Prefetch:**
+  - desligado com `PortalLink` (`prefetch=false` por padrão) nos 27 arquivos que usavam `next/link`;
+  - nenhum `router.prefetch`;
+  - medido: 0 requisições e 0 consultas sem clique, frio e aquecido;
+  - abrir uma matéria: 5 consultas com cache frio, 0 com cache aquecido.
+- **Cópia da sessão:** `staleTimes.static = 30` (o padrão era 300 s). F5 e acesso direto sempre atuais. Na Vercel o
+  navegador recebe `max-age=0, must-revalidate`.
+- **SW:** limites de 25 MB, 2 MB por arquivo e 30 dias, além das 160 entradas. Ícones e logo usam
+  stale-while-revalidate (troca na mesma URL). Não guarda PDF, HTML nem RSC.
+- **Invalidação:** a matéria só avisa se estava ou fica no ar. O gatilho ignora escritas pela API (sem duplicidade) e
+  manda um aviso por transação; SQL 11 de 11. A migration continua **não aplicada**.
+- **Medido:**
+  - slug e `og:title` atualizados;
+  - programada sem gatilho: 65 s;
+  - banco fora: mantém a versão anterior e atualiza 5 s após a volta.
+- **Risco condicional:** fora da Vercel, o cache do próprio navegador manteria HTML antigo; é preciso rever antes de
+  qualquer mudança de hospedagem.
+- **Preexistente, para correção posterior:** `usuarios-modal-cadastro-compacto.test.ts` usa caminho relativo ao
+  diretório de execução.
+
 ## 03/12/2026 (52) — Portal: Módulo 1, cache inteligente e armazenamento local — SOMENTE LOCAL
 
 Branch `feat/portal-cache-inteligente-20261203` (a partir de `a69bfe93`). Sem push, deploy ou banco de produção.

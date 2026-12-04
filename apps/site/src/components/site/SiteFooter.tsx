@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PortalLink";
 import { socialLinks, contactInfo } from "./siteSettings";
 import { getCachedSections } from "../../lib/public/cachedPublicContent";
 

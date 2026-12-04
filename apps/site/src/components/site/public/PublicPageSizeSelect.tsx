@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../PortalLink";
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from "../../../lib/public/pagination";
 
 /**

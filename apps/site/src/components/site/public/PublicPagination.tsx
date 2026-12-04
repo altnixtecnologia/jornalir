@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../PortalLink";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { DEFAULT_PAGE_SIZE, clampJumpPage, getPageBlock } from "../../../lib/public/pagination";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../components/site/PortalLink";
 import { SiteHeader } from "../components/site/SiteHeader";
 
 /**

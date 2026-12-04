@@ -12,8 +12,14 @@
 --   portal_revalidate_secret = mesmo valor de PORTAL_REVALIDATE_SECRET do projeto do portal (>= 32 caracteres)
 -- Sem qualquer um dos dois, o gatilho não faz nada (nenhuma chamada).
 --
--- Não altera publish_due_scheduled_articles, permissões, RLS nem dados. Uma chamada por linha que muda de status
--- de/para 'published' (o pg_cron publica uma matéria por UPDATE). Falha do pg_net nunca desfaz a publicação.
+-- Sem avisos duplicados nem desnecessários (ajuste após a revisão preliminar):
+--   * Alterações feitas pela API (PostgREST: session_user = 'authenticator') NÃO avisam: o sistema administrativo já
+--     avisa o portal depois de gravar. O gatilho cobre só o que acontece DENTRO do banco: o pg_cron
+--     (publish_due_scheduled_articles, que faz UPDATE real de status 'scheduled' -> 'published') e SQL manual.
+--   * No máximo UM aviso por transação (uma execução do pg_cron que publica várias matérias gera um único aviso).
+--   * Só entrada/saída do ar dispara; mudanças de título, texto ou rascunho -> ajuste não disparam.
+-- O pg_net só envia depois do COMMIT (fila transacional): se a transação for desfeita, nada é enviado.
+-- Não altera publish_due_scheduled_articles, permissões, RLS nem dados. Falha do pg_net nunca desfaz a publicação.
 
 create or replace function public.notify_portal_article_visibility()
 returns trigger
@@ -22,6 +28,14 @@ declare
   v_url text;
   v_secret text;
 begin
+  -- Escrita pela API: o sistema já avisou o portal (evita aviso duplicado da mesma publicação).
+  if session_user = 'authenticator' then
+    return null;
+  end if;
+  -- Um aviso por transação basta (invalidação por tag cobre todas as matérias).
+  if coalesce(current_setting('ir.portal_revalidate_sent', true), '') = '1' then
+    return null;
+  end if;
   select decrypted_secret into v_url from vault.decrypted_secrets where name = 'portal_revalidate_url' limit 1;
   select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'portal_revalidate_secret' limit 1;
   if v_url is null or v_secret is null or char_length(v_secret) < 32 or v_url !~ '^https://[^/[:space:]]+/api/revalidar$' then
@@ -34,6 +48,7 @@ begin
       headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || v_secret),
       timeout_milliseconds := 3000
     );
+    perform set_config('ir.portal_revalidate_sent', '1', true);
   exception when others then
     -- Nunca desfaz a publicação; o portal se atualiza pela expiração de segurança.
     raise warning 'notify_portal_article_visibility: aviso não enfileirado (%)', sqlstate;
@@ -51,4 +66,4 @@ create trigger articles_notify_portal_visibility
   execute function public.notify_portal_article_visibility();
 
 comment on function public.notify_portal_article_visibility() is
-  'Avisa o portal (POST /api/revalidar, evento article) quando uma matéria entra ou sai do ar, inclusive pela publicação programada do pg_cron. Lê URL e segredo do Vault; sem eles, não faz nada. Falha nunca desfaz a publicação.';
+  'Avisa o portal (POST /api/revalidar, evento article) quando uma matéria entra ou sai do ar por dentro do banco (pg_cron da publicação programada, SQL manual). Escritas pela API (authenticator) são avisadas pelo sistema. Um aviso por transação. Lê URL e segredo do Vault; sem eles, não faz nada. Falha nunca desfaz a publicação.';

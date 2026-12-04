@@ -51,3 +51,17 @@ test("R2: Cache-Control imutável só nos objetos com chave única (mídia e pat
   assert.match(r2, /IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable"/);
   assert.equal((r2.match(/CacheControl: IMMUTABLE_CACHE_CONTROL/g) ?? []).length, 2);
 });
+
+test("matérias: sem aviso para rascunho/programada que nunca estiveram no ar", () => {
+  const materias = read("../src/app/sistema/editorial/materias/actions.ts");
+  assert.match(materias, /if \(wasPublished \|\| intent === "publish"\) notifyPortalAfterResponse\("article"\)/);
+  assert.match(materias, /if \(wasPublished\) notifyPortalAfterResponse\("article"\); \/\/ arquivada/);
+});
+
+test("migration: sem aviso duplicado (API já avisada pelo sistema) e no máximo um aviso por transação", () => {
+  const sql = read("../../../supabase/migrations/20261207100000_portal_revalidate_on_article_status.sql");
+  assert.match(sql, /if session_user = 'authenticator' then\s+return null;/);
+  assert.match(sql, /current_setting\('ir\.portal_revalidate_sent', true\)/);
+  assert.match(sql, /set_config\('ir\.portal_revalidate_sent', '1', true\)/);
+  assert.match(sql, /revoke all on function public\.notify_portal_article_visibility\(\) from public, anon, authenticated/);
+});

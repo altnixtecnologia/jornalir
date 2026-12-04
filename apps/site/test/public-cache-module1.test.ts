@@ -135,3 +135,41 @@ test("navegação no dispositivo: versão desconhecida descartada; sem armazenam
   assert.equal((await loadPublicNav()).sections[0].name, "M");
   assert.equal(readCachedPublicNav()?.sections[0].name, "M");
 });
+
+// ---------- Ajustes após a revisão preliminar ----------
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? sourceFiles(full) : /\.(tsx|ts)$/.test(name) ? [full] : [];
+  });
+}
+
+test("sem prefetch automático: todo o portal usa PortalLink (prefetch desligado por padrão); nenhum router.prefetch", () => {
+  const src = fileURLToPath(new URL("../src/", import.meta.url));
+  const offenders = sourceFiles(src)
+    .filter((f) => !/legacy|PortalLink\.tsx$/.test(f))
+    .filter((f) => /from "next\/link"/.test(readFileSync(f, "utf8")) || /router\.prefetch\(|prefetch=\{true\}/.test(readFileSync(f, "utf8")));
+  assert.deepEqual(offenders, []);
+  assert.match(read("../src/components/site/PortalLink.tsx"), /prefetch = false/);
+});
+
+test("cópia de página já aberta na sessão: no máximo 30 s (Router Cache); HTML desatualizado no CDN: no máximo 1 h", () => {
+  const config = read("../next.config.mjs");
+  assert.match(config, /staleTimes: \{ dynamic: 0, static: 30 \}/);
+  assert.match(config, /expireTime: 3600/);
+});
+
+test("service worker: limite de volume (25 MB) e validade (30 dias); arquivos de URL fixa conferidos em segundo plano", () => {
+  const sw = read("../public/sw.js");
+  assert.match(sw, /MAX_STATIC_BYTES = 25 \* 1024 \* 1024/);
+  assert.match(sw, /MAX_ENTRY_BYTES = 2 \* 1024 \* 1024/);
+  assert.match(sw, /MAX_ENTRY_AGE_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(sw, /no-store\|private/);
+  const known = sw.slice(sw.indexOf("if (isKnownStaticAsset(url))"), sw.indexOf("// Qualquer outro GET"));
+  assert.match(known, /event\.waitUntil\(network/);
+  assert.ok(!/\.pdf|application\/pdf/.test(sw), "PDF nunca guardado pelo SW");
+});

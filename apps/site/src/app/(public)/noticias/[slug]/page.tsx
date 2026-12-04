@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "../../../../components/site/PortalLink";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { formatDateBR, formatEditorialDateTimeBR, isEditoriallyEdited } from "../../../../components/site/date";

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../PortalLink";
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from "react";
 import { formatDateBR } from "../date";
 import type { PublicArticle } from "../../../lib/public/types";

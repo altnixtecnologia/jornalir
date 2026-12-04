@@ -193,9 +193,11 @@ export async function updateArticle(
 
   const client = createSupabaseServerClient();
   const articleService = getArticleService(client);
+  let wasPublished = false;
   try {
     const AUDIT = await getAuditContext(client);
     const current = await articleService.getById(id);
+    wasPublished = current.status === "published";
     const placement = buildPlacement(payload);
     const editionPageNumber = parseEditionPageNumber(payload.editionPageNumber);
     const baseChanges = {
@@ -269,9 +271,9 @@ export async function updateArticle(
     return { error: toErrorMessage(error) };
   }
 
-  // Portal público: editar/publicar/programar/voltar a rascunho podem mudar o que o leitor vê (texto, fotos, capa,
-  // destaque, entrada ou saída do portal). Aviso depois da resposta; falha não desfaz nada (expiração de 60 s).
-  notifyPortalAfterResponse("article");
+  // Portal público: só avisa se a matéria ESTAVA ou FICOU no ar (texto, fotos, capa, destaque, slug, saída do portal).
+  // Rascunho/programada editados não mudam nada para o leitor. Aviso depois da resposta; falha não desfaz nada (60 s).
+  if (wasPublished || intent === "publish") notifyPortalAfterResponse("article");
   revalidateAndRedirect(id, returnTab);
 }
 
@@ -337,11 +339,13 @@ export async function unpublishArticle(id: string): Promise<ActionResult> {
 export async function archiveArticle(id: string): Promise<ActionResult> {
   const permissionError = await checkModuleAction("editorial", "materias_arquivar");
   if (permissionError) return { error: permissionError };
+  let wasPublished = false;
   try {
     const client = createSupabaseServerClient();
     const AUDIT = await getAuditContext(client);
     const articleService = getArticleService(client);
     const current = await articleService.getById(id);
+    wasPublished = current.status === "published";
     await articleService.archive(id, AUDIT);
     // "Arquivar" é a única forma de remoção de matéria no sistema hoje —
     // não existe exclusão definitiva (nunca apagar o rastro).
@@ -349,7 +353,7 @@ export async function archiveArticle(id: string): Promise<ActionResult> {
   } catch (error) {
     return { error: toErrorMessage(error) };
   }
-  notifyPortalAfterResponse("article"); // arquivada (remoção): sai do portal na hora
+  if (wasPublished) notifyPortalAfterResponse("article"); // arquivada publicada (remoção): sai do portal na hora
 
   revalidateAndRedirect(id);
 }
