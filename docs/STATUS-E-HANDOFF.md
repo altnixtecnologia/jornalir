@@ -1,5 +1,15 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (58) — Jornal Online e PDFs: diagnóstico com medições — SOMENTE LOCAL, sem código
+
+- Envio de edição já gera SHA, páginas e capa WebP no navegador; worker de matérias baixa o PDF uma vez e não reextrai;
+  imagens dos PDFs não são extraídas (só contadas). Sem processamento duplicado nessas etapas.
+- Desperdícios medidos em `jornalir.vercel.app` (leituras públicas): lista com as 498 edições a cada visita (`no-store`,
+  MISS, 0,75–1,22 s, 24 KB br) inclusive na leitura de uma só edição; PDF inteiro (5,58/6,16 MB) por visita; cache de
+  borda de só 1 h e Range/HEAD nunca cacheados; prefetch `_rsc` na rota do PDF (já corrigido no módulo 1).
+- Propostas P1–P6 (lista cacheável e por id, s-maxage com URL versionada, 304, leitura sob demanda só com Range direto
+  do R2 na entrada definitiva). Doc: `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
+
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 
 Autorizada pelo proprietário. Sem postagem real nem envio pelo Telegram. Portal, DNS, WhatsApp, credenciais e fotografias
