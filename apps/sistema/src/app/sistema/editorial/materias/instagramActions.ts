@@ -51,7 +51,7 @@ export async function requestInstagramShare(input: {
   /** Fotos escolhidas no modal (mediaIds). Ausente: seleção inicial (as 40 primeiras). */
   selectedMediaIds?: string[];
 }): Promise<SocialActionResult> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
+  const permission = await checkModuleAction("editorial", "instagram_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(input.articleId) || !UUID.test(input.requestKey)) return { ok: false, error: "Requisição inválida." };
   const caption = input.caption.replace(/\r\n?/g, "\n").trim();
@@ -84,7 +84,7 @@ export async function requestInstagramShare(input: {
 }
 
 export async function retryInstagramShare(id: string, articleId: string, confirmNotPublished = false): Promise<SocialActionResult> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
+  const permission = await checkModuleAction("editorial", "instagram_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(id) || !UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
   const notReady = ready();

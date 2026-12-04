@@ -62,7 +62,10 @@ export type StaffFinanceActionKey = (typeof STAFF_FINANCE_ACTIONS)[number]["key"
 export const STAFF_MODULE_ACTIONS = [
   { module: "editorial", key: "materias_criar", label: "Criar matérias", isDefault: true },
   { module: "editorial", key: "materias_editar", label: "Editar matérias", isDefault: true },
-  { module: "editorial", key: "materias_publicar", label: "Publicar e agendar matérias", isDefault: true },
+  { module: "editorial", key: "materias_publicar", label: "Publicar e agendar matérias no portal", isDefault: true },
+  // Redes sociais (04/12/2026): permissões por rede, nunca presumidas por quem publica no portal. Não são padrão.
+  { module: "editorial", key: "facebook_publicar", label: "Publicar no Facebook" },
+  { module: "editorial", key: "instagram_publicar", label: "Publicar no Instagram" },
   { module: "editorial", key: "materias_arquivar", label: "Arquivar matérias" },
   { module: "editorial", key: "midias_gerenciar", label: "Gerenciar mídias", isDefault: true },
   { module: "editorial", key: "edicoes_gerenciar", label: "Gerenciar edições, editorias e destaques" },

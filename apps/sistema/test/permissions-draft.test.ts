@@ -177,10 +177,10 @@ test("diff só retorna o que mudou de fato, agrupado por tabela, e nunca persist
 
 test("contagens por módulo refletem o rascunho ao vivo, antes de salvar", () => {
   let draft = buildPermissionDraft(emptySnapshot());
-  assert.deepEqual(countAllowedModuleActions(draft, "editorial"), { allowed: 0, total: 6 });
+  assert.deepEqual(countAllowedModuleActions(draft, "editorial"), { allowed: 0, total: 8 }); // 6 + Facebook e Instagram (04/12/2026)
   draft = applyModuleActivation(draft, "editorial", { hasExistingConfig: false });
   const { allowed, total } = countAllowedModuleActions(draft, "editorial");
-  assert.equal(total, 6);
+  assert.equal(total, 8);
   assert.ok(allowed > 0 && allowed < total, "deve ter padrões ligados sem ligar tudo");
 });
 

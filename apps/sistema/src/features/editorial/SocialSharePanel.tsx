@@ -220,7 +220,7 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
       </div>
       <p className="helper-text social-share-detail">{socialStateDetail(latest, state, article)}</p>
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
-      {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar e agendar matérias”, necessária para compartilhar.</p> : null}
+      {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar no Facebook”. Peça a um administrador para liberá-la em Usuários.</p> : null}
 
       {latest && (latest.status === "failed" || latest.status === "uncertain" || latest.status === "published") ? (
         <div className="social-share-outcome">
@@ -408,7 +408,7 @@ export function SocialSharePanel(props: SocialSharePanelProps): JSX.Element {
       </SocialNetworkModal>
       {instagram ? (
         <SocialNetworkModal open={open === "instagram"} onClose={() => setOpen(null)} network="instagram" title="Postar no Instagram">
-          <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={props.canShare} inModal />
+          <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={instagram.canShare} inModal />
         </SocialNetworkModal>
       ) : null}
     </section>

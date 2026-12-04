@@ -63,7 +63,7 @@ export async function requestSocialShare(input: {
   requestKey: string;
   confirmRepublish?: boolean;
 }): Promise<SocialActionResult> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
+  const permission = await checkModuleAction("editorial", "facebook_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(input.articleId) || !UUID.test(input.requestKey)) return { ok: false, error: "Requisição inválida." };
   if (!["on_publish", "scheduled", "manual"].includes(input.mode)) return { ok: false, error: "Modalidade inválida." };
@@ -118,7 +118,7 @@ export async function requestSocialShare(input: {
 }
 
 export async function cancelSocialShare(id: string, articleId: string): Promise<SocialActionResult> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
+  const permission = await checkModuleAction("editorial", "facebook_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(id) || !UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
   const { error } = await createSupabaseServerClient().rpc("cancel_social_publication", { p_id: id });
@@ -128,7 +128,7 @@ export async function cancelSocialShare(id: string, articleId: string): Promise<
 }
 
 export async function retrySocialShare(id: string, articleId: string, confirmNotPublished = false): Promise<SocialActionResult> {
-  const permission = await checkModuleAction("editorial", "materias_publicar");
+  const permission = await checkModuleAction("editorial", "facebook_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(id) || !UUID.test(articleId)) return { ok: false, error: "Requisição inválida." };
   if (!socialIntegrationConfigStatus().credentials) {

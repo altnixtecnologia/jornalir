@@ -40,7 +40,7 @@ export async function loadSocialPanelData(client: SupabaseClient, articleId: str
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
       .eq("article_id", articleId).eq("network", "facebook").order("created_at", { ascending: false }).limit(50),
     readSocialSettings(client),
-    client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "materias_publicar" }),
+    client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "facebook_publicar" }),
     client.from("article_external_sources").select("source_url")
       .eq("article_id", articleId).eq("provider", "informativo_regional_legacy").not("source_url", "is", null).limit(1).maybeSingle(),
   ]);
@@ -111,16 +111,18 @@ async function previewSocialRows(articleId: string): Promise<SocialPublicationRo
 export async function loadInstagramPanelData(client: SupabaseClient, articleId: string): Promise<{
   history: HistoryRow[];
   integration: { installed: boolean; enabled: boolean; credentials: boolean; storage: boolean };
+  canShare: boolean;
 }> {
   const { instagramIntegrationConfigStatus } = await import("./instagramRunner.server");
   const config = instagramIntegrationConfigStatus();
   if (isLocalPreviewEnabled()) {
-    return { history: [], integration: { installed: true, enabled: true, credentials: false, storage: false } };
+    return { history: [], integration: { installed: true, enabled: true, credentials: false, storage: false }, canShare: true };
   }
-  const [historyResult, settingsResult] = await Promise.all([
+  const [historyResult, settingsResult, permission] = await Promise.all([
     client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
       .eq("article_id", articleId).eq("network", "instagram").order("created_at", { ascending: false }).limit(50),
     client.from("social_publication_settings").select("instagram_enabled").maybeSingle(),
+    client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "instagram_publicar" }),
   ]);
   const installed = !historyResult.error && !settingsResult.error;
   const history = (installed ? historyResult.data ?? [] : []) as unknown as HistoryRow[];
@@ -133,5 +135,6 @@ export async function loadInstagramPanelData(client: SupabaseClient, articleId: 
   return {
     history,
     integration: { installed, enabled: installed && Boolean(settingsResult.data?.instagram_enabled), credentials: config.credentials, storage: config.storage },
+    canShare: !permission.error && permission.data === true,
   };
 }

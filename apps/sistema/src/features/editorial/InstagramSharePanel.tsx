@@ -18,6 +18,8 @@ export interface InstagramPanelData {
   autoCaption: { caption: string; truncated: boolean };
   history: (SocialPublicationRow & { requested_by_name?: string | null })[];
   integration: { installed: boolean; enabled: boolean; credentials: boolean; storage: boolean };
+  /** Permissão “Publicar no Instagram” (editorial/instagram_publicar), conferida no servidor. */
+  canShare: boolean;
 }
 
 export const INSTAGRAM_STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
@@ -164,7 +166,7 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
       ) : null}
       {expired ? <p className="social-share-notice" role="status">O compartilhamento continua em processamento. Atualize a página mais tarde para ver o resultado.</p> : null}
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
-      {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar e agendar matérias”, necessária para compartilhar.</p> : null}
+      {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar no Instagram”. Peça a um administrador para liberá-la em Usuários.</p> : null}
       {latest?.status === "published" && latest.external_url ? (
         <a className="secondary-link" href={latest.external_url} target="_blank" rel="noopener noreferrer">Abrir publicação no Instagram ↗</a>
       ) : null}

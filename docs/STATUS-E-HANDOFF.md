@@ -1,5 +1,18 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (56) — Permissões das redes sociais por rede (Silas não publicava) — SOMENTE LOCAL
+
+- Causa: as políticas RLS de `social_publication_settings`/`social_publications` liam a tabela antiga
+  `staff_module_permissions` (`has_staff_module_access`); operadores com `materias_publicar` recebiam 0 linhas e o painel
+  aparecia "não instalado". Owner/admin passavam pelo papel.
+- Correção na branch `fix/permissoes-redes-sociais-20261204`: migration `20261208100000` (NÃO aplicada), novas
+  permissões "Publicar no Facebook" e "Publicar no Instagram" (não padrão), rótulo "Publicar e agendar matérias no
+  portal", Server Actions e painel por rede. Preenchimento preserva só quem já tem `materias_publicar`.
+- Testes: SQL 41/41 (funções reais, banco descartável; inclui cancelar, nova tentativa, republicar e a reversão
+  `supabase/rollback/20261208100000_…rollback.sql`), sistema 102/102, `tsc` 0 erros com o Next 15.5.29 do sistema. Detalhes: `docs/PERMISSOES-REDES-SOCIAIS-20261204.md`.
+- Publicação exige autorização: migration ANTES do deploy isolado do IR Controle (`jornalir-sistema`); roteiro e
+  rollback na seção 5 do doc. Independe do DNS e dos módulos de otimização.
+
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 
 Autorizada pelo proprietário. Sem postagem real nem envio pelo Telegram. Portal, DNS, WhatsApp, credenciais e fotografias

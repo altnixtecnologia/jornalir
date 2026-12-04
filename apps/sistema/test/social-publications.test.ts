@@ -264,9 +264,9 @@ test("evento: só a transição para publicada aciona; salvar matéria publicada
   assert.match(publishBranch, /if \(current\.status !== "published"\) \{[\s\S]*kickSocialPublicationsAfterResponse\(\);[\s\S]*\} else \{/);
 });
 
-test("permissões e segredos: ações exigem materias_publicar; nada da Meta no navegador", () => {
+test("permissões e segredos: ações exigem facebook_publicar (04/12/2026); nada da Meta no navegador", () => {
   const social = read("../src/app/sistema/editorial/materias/socialActions.ts");
-  assert.equal((social.match(/checkModuleAction\("editorial", "materias_publicar"\)/g) ?? []).length, 3); // pedir, cancelar, tentar de novo
+  assert.equal((social.match(/checkModuleAction\("editorial", "facebook_publicar"\)/g) ?? []).length, 3); // pedir, cancelar, tentar de novo
   for (const file of ["../src/features/editorial/SocialSharePanel.tsx", "../src/features/editorial/SocialShareBadge.tsx"]) {
     const source = read(file);
     assert.doesNotMatch(source, /process\.env|ACCESS_TOKEN|graph\.facebook\.com|socialPublicationRunner|facebookGraph/);
