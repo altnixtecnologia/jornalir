@@ -356,3 +356,33 @@ Se o portal sair da Vercel, é preciso rever os cabeçalhos do HTML (por exemplo
 por um caminho relativo ao diretório de execução. Rodando de dentro de `apps/sistema`, procura
 `apps/sistema/apps/sistema/...` e falha. A correção é usar `new URL(..., import.meta.url)`. **Não foi corrigido aqui**
 porque não tem relação com o módulo.
+
+## 13. Finalização (04/12/2026): pontos que ainda estavam em aberto
+
+Não repeti os testes das seções 7 e 12. Investiguei só o que ainda não estava comprovado.
+
+1. **Cobertura das gravações.** Todas as gravações do sistema que mudam o portal avisam o portal:
+   - matéria: publicar, editar quando já está publicada (inclusive fotos e capa, gravadas junto em `updateArticle`),
+     despublicar e arquivar;
+   - destaques, mídias, editorias, localidades, patrocinadores, "Assine" e edições.
+
+   Os caminhos sem aviso não afetam o portal:
+   - o cron `edition-materias` e a conversão do PDF criam **rascunho** (`convertToDraft`);
+   - as ações de contrato usam "placement" no sentido de posição da assinatura;
+   - as ações de redes sociais não mudam o conteúdo público.
+
+   O importador do legado passou a enviar **um** aviso consolidado por execução (`b194f460`).
+2. **Destaques e listagens.** Os eventos `placement`, `article` e `media` renovam a mesma tag (`pub:articles`), que
+   cobre home, listagens, destaques e a página da matéria. A view `public_article_placements` já filtra
+   `status = 'published'`: uma matéria despublicada sai do destaque junto com o aviso dela. As janelas de destaque que
+   vencem sozinhas dependem da expiração de 60 s (já documentado).
+3. **Programadas.** Coberta pela migration `20261207100000` (não aplicada) ou, sem ela, pelos 60 s. Medido na seção 12.
+4. **CDN, navegador, service worker, banco fora do ar e comunicação sistema→portal.** Já medidos na seção 12; nada novo.
+5. **Novo: imagens sem `Cache-Control`.** As fotos importadas do legado são servidas pelo `r2.dev` sem esse cabeçalho e
+   geram uma consulta ao R2 por imagem a cada visita. Tratado no Módulo 2 (`docs/PORTAL-MODULO2-IMAGENS-PUBLICIDADE.md`):
+   corrigido nas próximas importações; o acervo depende de um domínio próprio no bucket (decisão pendente).
+
+**Conclusão:** o Módulo 1 não tem pendência de código. Para publicar, falta só a decisão do proprietário:
+- aplicar a migration `20261207100000` no Supabase;
+- configurar `PORTAL_REVALIDATE_URL` e `PORTAL_REVALIDATE_SECRET` no sistema, no portal e no ambiente do importador;
+- fazer o deploy do portal antes do sistema (seção 10).

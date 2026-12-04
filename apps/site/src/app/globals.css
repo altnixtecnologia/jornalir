@@ -1027,6 +1027,19 @@ body {
 
 /* --- Galeria de matéria (grade no desktop, scroll-snap no mobile) --- */
 
+/* Módulo 2: miniaturas em lotes; o botão acrescenta o próximo lote (todas as fotos seguem na ampliação). */
+.gallery-show-more {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--site-border, rgba(0, 0, 0, 0.15));
+  border-radius: 6px;
+  background: var(--site-bg);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .article-gallery-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
