@@ -1,5 +1,21 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (66) — P0: pushes independentes da Agenda/Telegram (condição + campainha) — PRONTO, SEM COMMIT
+
+- Branch isolada `fix/push-cron-condicao-20261204` a partir de `311f3d74`; worktree
+  `C:/JornalIR-worktrees/push-cron-p0-20261204`.
+- O defeito de `20261128100000` foi reproduzido. A migration `20261209100000`, só banco e sem deploy, faz três coisas:
+  - cria `push_work_pending()`, que espelha a rota com deduplicação;
+  - faz o job existente usar essa condição como recuperação;
+  - acrescenta a campainha em `notification_events` e `agenda_event_invitees` (1 por transação, intervalo de 20 s com
+    `SKIP LOCKED`, sem laço com `service_role`, falha não desfaz a gravação).
+- Testes em banco descartável: 41/41, concorrência (3 transações → 1 chamada), custo ≈ 20 ms com 50 mil eventos,
+  rollback testado e reaplicação idempotente. Teste de espelhamento rota↔SQL 16/16. Esquema de produção compatível (só
+  leitura; função atual idêntica à base).
+- **Aguardando autorização** para commit, aplicação da migration e push. Roteiro em
+  `docs/P0-PUSH-CONDICAO-CRON-20261204.md`. Nenhum push real enviado.
+- Preservados sem alteração: D1/D2/D3/D6 (worktree `desperdicios-20261204`), demais branches, worktrees e stashes.
+
 ## 04/12/2026 (60) — PUBLICADO: permissões por rede (Facebook/Instagram) e leitura do painel
 
 - Migration `20261208100000` aplicada sozinha. Só o IR Controle foi publicado: `dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`,
