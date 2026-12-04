@@ -15,6 +15,7 @@ import { isDefaultTextStyle } from "../../../../features/editorial/textStyle";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { recordAuditEventSupabase } from "../../../../providers/supabase/auditEvents.supabase";
 import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/materias";
 
@@ -170,6 +171,8 @@ export async function createArticle(
     return { error: toErrorMessage(error) };
   }
 
+  // Portal público: só publicar agora muda o que o leitor vê (rascunho/programada nunca são públicos).
+  if (intent === "publish") notifyPortalAfterResponse("article");
   revalidateAndRedirect(articleId, returnTab, pautaLinkFailed);
 }
 
@@ -266,6 +269,9 @@ export async function updateArticle(
     return { error: toErrorMessage(error) };
   }
 
+  // Portal público: editar/publicar/programar/voltar a rascunho podem mudar o que o leitor vê (texto, fotos, capa,
+  // destaque, entrada ou saída do portal). Aviso depois da resposta; falha não desfaz nada (expiração de 60 s).
+  notifyPortalAfterResponse("article");
   revalidateAndRedirect(id, returnTab);
 }
 
@@ -324,6 +330,7 @@ export async function unpublishArticle(id: string): Promise<ActionResult> {
   } catch (error) {
     return { error: toErrorMessage(error) };
   }
+  notifyPortalAfterResponse("article"); // despublicada: sai do portal na hora
   revalidateAndRedirect(id, "publicacao");
 }
 
@@ -342,6 +349,7 @@ export async function archiveArticle(id: string): Promise<ActionResult> {
   } catch (error) {
     return { error: toErrorMessage(error) };
   }
+  notifyPortalAfterResponse("article"); // arquivada (remoção): sai do portal na hora
 
   revalidateAndRedirect(id);
 }

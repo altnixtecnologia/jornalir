@@ -1,5 +1,42 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 03/12/2026 (52) — Portal: Módulo 1, cache inteligente e armazenamento local — SOMENTE LOCAL
+
+Branch `feat/portal-cache-inteligente-20261203` (a partir de `a69bfe93`). Sem push, deploy ou banco de produção.
+A numeração pula a 50 e a 51, que estão na branch do Instagram. Relatório completo: `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Portal:**
+  - páginas públicas com ISR (60 s) e dados em `unstable_cache` com tags;
+  - HTML desatualizado limitado a 1 h (`expireTime`);
+  - rota autenticada `POST /api/revalidar` com lista fechada de eventos;
+  - cabeçalho sem consultas ao Supabase pelo navegador: usa `/api/public/navegacao` (CDN) e uma cópia de menos de
+    1 KB no `localStorage`;
+  - SW v3 com limite de 160 entradas.
+- **Sistema:**
+  - aviso ao portal depois de gravar (`after()`, 3 s, nunca lança) em matérias, destaques, editorias, localidades,
+    mídias, patrocinadores, Assine e edições;
+  - R2 com `Cache-Control` imutável só para chaves únicas.
+- **Migration preparada, NÃO aplicada:** `20261207100000_portal_revalidate_on_article_status.sql`, um gatilho por pg_net
+  com URL e segredo no Vault, para a publicação programada.
+- **Medição real em ambiente simulado** (consultas ao Supabase):
+
+  | Passo | Antes | Depois |
+  | --- | --- | --- |
+  | Home por acesso | 16 | 0 |
+  | Matéria repetida | 8 | 0 |
+  | Aba parada por 45 s | 12 | 0 |
+  | Clique em link interno | 18 | 0 |
+
+  Nenhuma economia financeira foi projetada.
+- **Testes:**
+  - freshness: 18 de 18;
+  - unitários: 10 + 4;
+  - suítes: portal 70 de 70; sistema 1.200 aprovados e 1 falha preexistente sem relação com o módulo;
+  - SQL: 9 de 9 em banco descartável;
+  - tsc limpo.
+- **Para implantar:** `PORTAL_REVALIDATE_SECRET` nos dois projetos e `PORTAL_REVALIDATE_URL` no sistema. Aguarda a
+  auditoria e a autorização.
+
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 
 Autorizada pelo proprietário. Sem postagem real nem envio pelo Telegram. Portal, DNS, WhatsApp, credenciais e fotografias

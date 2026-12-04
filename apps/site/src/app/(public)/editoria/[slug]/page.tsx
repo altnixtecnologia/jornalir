@@ -3,11 +3,10 @@ import { SiteHeader } from "../../../../components/site/SiteHeader";
 import { PublicReadAlsoCard } from "../../../../components/site/public/PublicReadAlsoCard";
 import { PublicPagination } from "../../../../components/site/public/PublicPagination";
 import { PublicPageSizeSelect } from "../../../../components/site/public/PublicPageSizeSelect";
-import { listPublicArticlesPage, listPublicSections } from "../../../../lib/public/publicContentService";
+import { getCachedArticlesPage, getCachedSections } from "../../../../lib/public/cachedPublicContent";
 import { parsePage, parsePageSize } from "../../../../lib/public/pagination";
 
-// Sempre no request — lista muda conforme novas matérias são publicadas.
-export const dynamic = "force-dynamic";
+// Renderizada no request (página/tamanho vêm da URL), mas os dados vêm do cache público (tags + expiração de 60 s).
 
 /**
  * Editoria real (Fase 30, item 4/7) — lista todas as matérias publicadas
@@ -27,13 +26,13 @@ export default async function EditoriaPage({
   searchParams: Promise<{ page?: string; pageSize?: string }>;
 }): Promise<JSX.Element> {
   const [{ slug }, { page: pageParam, pageSize: sizeParam }] = await Promise.all([params, searchParams]);
-  const sections = await listPublicSections();
+  const sections = await getCachedSections();
   const section = sections.find((item) => item.slug === slug);
   if (!section) notFound();
 
   const requestedPage = parsePage(pageParam);
   const pageSize = parsePageSize(sizeParam);
-  const { items: articles, total, page, totalPages } = await listPublicArticlesPage({
+  const { items: articles, total, page, totalPages } = await getCachedArticlesPage({
     sectionId: section.id,
     page: requestedPage,
     pageSize,

@@ -7,6 +7,7 @@ import { isSiteAdFitMode, type SiteAdFitMode, type SiteAdSlotTransitionEffect } 
 import { getSiteAdSlotService } from "../../../../composition/siteAds";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { registerUploadedMediaAsset } from "../../../../providers/supabase/mediaAssetRepository.supabase";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 import {
   InvalidImageUploadError,
   uploadSiteAdImageToR2,
@@ -37,6 +38,7 @@ export async function updateSiteAdSlotSettingsAction(
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }
 
 export async function toggleSiteAdSlotActiveAction(slotId: string, active: boolean): Promise<{ error: string } | void> {
@@ -49,6 +51,7 @@ export async function toggleSiteAdSlotActiveAction(slotId: string, active: boole
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }
 
 export async function uploadSiteAdImagesAction(
@@ -89,6 +92,7 @@ export async function uploadSiteAdImagesAction(
 
   if (count === 0) return { error: warnings.join(" ") || "Não foi possível enviar as imagens." };
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
   return { ok: true, count, warnings };
 }
 
@@ -113,6 +117,7 @@ export async function updateSiteAdMediaFitModeAction(
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
   return { ok: true, fitMode };
 }
 
@@ -129,6 +134,7 @@ export async function updateSiteAdMediaSettingsAction(
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }
 
 export async function removeSiteAdMediaAction(id: string): Promise<{ error: string } | void> {
@@ -141,6 +147,7 @@ export async function removeSiteAdMediaAction(id: string): Promise<{ error: stri
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }
 
 export async function reorderSiteAdMediaAction(slotId: string, orderedMediaIds: string[]): Promise<{ error: string } | void> {
@@ -153,6 +160,7 @@ export async function reorderSiteAdMediaAction(slotId: string, orderedMediaIds: 
     return { error: toErrorMessage(error) };
   }
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }
 
 // Patrocinadores do portal são bônus gratuitos e SEM vínculo de cliente,
@@ -171,4 +179,5 @@ export async function updateSiteAdMediaPublicationAction(
     await getSiteAdSlotService(client).updateMedia(id,{active:normalized.active});
   }catch(error){return {error:toErrorMessage(error)};}
   revalidatePath(LIST_PATH);
+  notifyPortalAfterResponse("ads");
 }

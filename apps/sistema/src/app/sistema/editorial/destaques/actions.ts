@@ -6,6 +6,7 @@ import { getArticleService } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { recordAuditEventSupabase } from "../../../../providers/supabase/auditEvents.supabase";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/destaques";
 
@@ -41,6 +42,7 @@ export async function setPlacementPinnedAction(articleId: string, pinned: boolea
       placementChange: pinned ? "fixado em destaque" : "desafixado do destaque",
     });
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("placement");
     return { ok: true, article };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -61,6 +63,7 @@ export async function removeFromPlacementAction(articleId: string): Promise<Acti
       placementChange: "removido do destaque",
     });
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("placement");
     return { ok: true, article };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -83,6 +86,7 @@ export async function reorderPinnedPlacementAction(
       orderedArticleIds,
     });
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("placement");
     return { ok: true };
   } catch (error) {
     return { error: toErrorMessage(error) };

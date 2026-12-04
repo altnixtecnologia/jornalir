@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "../../../components/site/SiteHeader";
 import { PublicReadAlsoCard } from "../../../components/site/public/PublicReadAlsoCard";
-import { listPublicArticlesPage, listPublicSections } from "../../../lib/public/publicContentService";
+import { listPublicArticlesPage } from "../../../lib/public/publicContentService";
+import { loadPublicNav } from "../../../lib/public/publicNavClient";
 import type { PublicArticle, PublicSection } from "../../../lib/public/types";
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE, parsePage, parsePageSize, clampJumpPage, getPageBlock } from "../../../lib/public/pagination";
 
@@ -45,8 +46,9 @@ function BuscaContent(): JSX.Element {
 
   useEffect(() => {
     let cancelled = false;
-    listPublicSections()
-      .then((data) => {
+    // Mesma navegação em cache do cabeçalho (sem consulta própria ao Supabase).
+    loadPublicNav()
+      .then(({ sections: data }) => {
         if (!cancelled) setSections([...data].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")));
       })
       .catch(() => {

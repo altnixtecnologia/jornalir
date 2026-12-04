@@ -13,15 +13,22 @@ import { ArticleShareActions } from "../../../../components/site/ArticleShareAct
 import { PublicReadAlsoCard } from "../../../../components/site/public/PublicReadAlsoCard";
 import { SiteHeader } from "../../../../components/site/SiteHeader";
 import { estimateReadingMinutes, readingTimeLabel } from "../../../../components/site/readingTime";
-import { getPublicArticleBySlug, getReadAlso } from "../../../../lib/public/publicContentService";
-import { getPublicSiteAds } from "../../../../lib/public/siteAdsService";
+import { getCachedArticle, getCachedReadAlso, getCachedSiteAds } from "../../../../lib/public/cachedPublicContent";
 
-// Sempre no request — matéria pode virar pública automaticamente a
-// qualquer minuto (cron de agendamento, Fase 30).
-export const dynamic = "force-dynamic";
+// Módulo 1 (cache inteligente): ISR por matéria. Publicar/editar/despublicar/arquivar/trocar fotos avisa o portal
+// (tag pub:articles) e renova na hora; a matéria que vira pública pelo pg_cron (agendamento, Fase 30) aparece pelo
+// aviso do banco ou, no máximo, pela expiração de segurança de 60 s. Só lê a view public_articles (status published):
+// rascunho/programada nunca entram no cache.
+export const revalidate = 60;
+// Nenhuma matéria é gerada no build: cada uma entra no cache no primeiro acesso (ISR sob demanda). Sem esta função,
+// o Next trata a rota dinâmica como renderização a cada requisição.
+export const dynamicParams = true;
+export function generateStaticParams(): Array<{ slug: string }> {
+  return [];
+}
 
-// Mesma leitura para a página e suas tags de compartilhamento no request.
-const loadArticle = cache(getPublicArticleBySlug);
+// Mesma leitura para a página e suas tags de compartilhamento.
+const loadArticle = cache(getCachedArticle);
 
 function getArticleDescription(subtitle: string | undefined, body: string): string {
   // Remove marcação HTML antes de usar texto em metadados. Jamais inserir HTML cru.
@@ -67,7 +74,7 @@ export default async function NoticiaDetalhePage({ params }: { params: Promise<{
   const current = await loadArticle(slug);
   if (!current) notFound();
 
-  const [readAlso, siteAds] = await Promise.all([getReadAlso(current, 4), getPublicSiteAds()]);
+  const [readAlso, siteAds] = await Promise.all([getCachedReadAlso(current, 4), getCachedSiteAds()]);
   const readMinutes = estimateReadingMinutes(current.body);
   const hasEditorialEdit = isEditoriallyEdited(current.publishedAt, current.editedAt);
   const galleryImages = current.gallery.map((item) => ({ url: item.url, caption: item.caption, credit: item.credit }));

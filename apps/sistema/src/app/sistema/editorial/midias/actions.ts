@@ -6,6 +6,7 @@ import { getMediaAssetService } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { registerUploadedMediaAsset, searchMediaAssetsSupabase } from "../../../../providers/supabase/mediaAssetRepository.supabase";
 import { InvalidImageUploadError, deleteObjectFromR2, uploadOptimizedImageToR2 } from "../../../../providers/r2/mediaStorage.r2";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/midias";
 
@@ -49,6 +50,7 @@ export async function updateMedia(id: string, payload: MediaAssetPayload): Promi
   try {
     const asset = await getMediaAssetService(createSupabaseServerClient()).update(id, payload);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("media");
     return { ok: true, asset };
   } catch (error) {
     return { error: toErrorMessage(error) };

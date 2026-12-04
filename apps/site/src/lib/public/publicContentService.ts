@@ -99,6 +99,20 @@ export async function listPublicLocalities(): Promise<PublicLocality[]> {
   return (data ?? []) as LocalityRow[];
 }
 
+/**
+ * Fontes da taxonomia (editorias e localidades) usadas na montagem das matérias. Padrão: consulta direta. O servidor do
+ * portal injeta as versões em cache (cachedPublicContent.ts) para que uma página não repita essas consultas a cada
+ * listagem (antes: até 4 vezes por carregamento da home). O navegador continua usando o padrão.
+ */
+export interface PublicTaxonomyDeps {
+  sections?: () => Promise<PublicSection[]>;
+  localities?: () => Promise<PublicLocality[]>;
+}
+
+function taxonomy(deps?: PublicTaxonomyDeps): Promise<[PublicSection[], PublicLocality[]]> {
+  return Promise.all([(deps?.sections ?? listPublicSections)(), (deps?.localities ?? listPublicLocalities)()]);
+}
+
 function buildArticles(
   rows: ArticleRow[],
   sectionById: Map<string, PublicSection>,
@@ -140,7 +154,7 @@ function buildArticles(
  * todo o acervo (mais de 4 mil matérias já migradas do legado); para
  * isso, usar `listPublicArticlesPage`.
  */
-export async function listPublicArticles(options?: { limit?: number; sectionId?: string }): Promise<PublicArticle[]> {
+export async function listPublicArticles(options?: { limit?: number; sectionId?: string }, deps?: PublicTaxonomyDeps): Promise<PublicArticle[]> {
   const client = getPublicSupabaseClient();
   let query = client
     .from("public_articles")
@@ -150,11 +164,7 @@ export async function listPublicArticles(options?: { limit?: number; sectionId?:
   if (options?.sectionId) query = query.eq("section_id", options.sectionId);
   if (options?.limit) query = query.limit(options.limit);
 
-  const [{ data, error }, sections, localities] = await Promise.all([
-    query,
-    listPublicSections(),
-    listPublicLocalities(),
-  ]);
+  const [{ data, error }, [sections, localities]] = await Promise.all([query, taxonomy(deps)]);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as ArticleRow[];
   const sectionById = new Map(sections.map((s) => [s.id, s]));
@@ -201,7 +211,7 @@ export async function listPublicArticlesPage(options: {
   query?: string;
   dateFrom?: string;
   dateTo?: string;
-}): Promise<PagedArticles> {
+}, deps?: PublicTaxonomyDeps): Promise<PagedArticles> {
   const pageSize = Math.min(100, Math.max(1, Math.floor(options.pageSize ?? 24)));
   const requestedPage = Math.max(1, Math.floor(options.page ?? 1));
   const client = getPublicSupabaseClient();
@@ -227,11 +237,7 @@ export async function listPublicArticlesPage(options: {
       return (data ?? []) as SearchArticleRow[];
     };
 
-    const [initialRows, sections, localities] = await Promise.all([
-      runSearch(requestedPage),
-      listPublicSections(),
-      listPublicLocalities(),
-    ]);
+    const [initialRows, [sections, localities]] = await Promise.all([runSearch(requestedPage), taxonomy(deps)]);
 
     let rows = initialRows;
     let total = rows.length > 0 ? Number(rows[0].total_count) : 0;
@@ -280,10 +286,9 @@ export async function listPublicArticlesPage(options: {
     return query;
   };
 
-  const [{ count, error: countError }, sections, localities] = await Promise.all([
+  const [{ count, error: countError }, [sections, localities]] = await Promise.all([
     applyFilters(client.from("public_articles").select("id", { count: "exact", head: true })),
-    listPublicSections(),
-    listPublicLocalities(),
+    taxonomy(deps),
   ]);
   if (countError) throw new Error(countError.message);
   const total = count ?? 0;
@@ -316,17 +321,19 @@ export async function listPublicArticlesPage(options: {
   return { items, total, page, pageSize, totalPages };
 }
 
-/** Página de matéria — capa + galeria completa, na ordem correta. */
-export async function getPublicArticleBySlug(slug: string): Promise<PublicArticle | null> {
+/**
+ * Página de matéria — capa + galeria completa, na ordem correta. `strictMedia` (versão em cache): falha na mídia vira
+ * erro em vez de "sem mídia", para que uma página degradada nunca seja guardada no cache compartilhado.
+ */
+export async function getPublicArticleBySlug(slug: string, deps?: PublicTaxonomyDeps & { strictMedia?: boolean }): Promise<PublicArticle | null> {
   const client = getPublicSupabaseClient();
-  const [{ data, error }, sections, localities] = await Promise.all([
+  const [{ data, error }, [sections, localities]] = await Promise.all([
     client
       .from("public_articles")
       .select("id, slug, title, subtitle, body, source_url, section_id, locality_id, urgent, published_at, editorial_edited_at")
       .eq("slug", slug)
       .maybeSingle(),
-    listPublicSections(),
-    listPublicLocalities(),
+    taxonomy(deps),
   ]);
   if (error) throw new Error(error.message);
   if (!data) return null;
@@ -349,6 +356,7 @@ export async function getPublicArticleBySlug(slug: string): Promise<PublicArticl
   if (mediaError?.code === "42703" || mediaError?.code === "PGRST204") {
     ({ data: mediaData, error: mediaError } = await mediaQuery("article_id, media_id, role, sort_order, url, alt_text, caption, credit"));
   }
+  if (mediaError && deps?.strictMedia) throw new Error(`Mídia indisponível: ${mediaError.message}`);
   if (mediaError) {
     console.error(`[publicContentService] Falha ao buscar mídia do artigo ${row.id} (slug=${slug}): ${mediaError.message}`);
   }
@@ -372,7 +380,7 @@ export async function getPublicArticleBySlug(slug: string): Promise<PublicArticl
  * (packages/core), replicada aqui porque o portal não consome esse
  * pacote (mock/real desde sempre desacoplados — ver diagnóstico da Fase 22).
  */
-export async function listPublicPlacement(type: PublicPlacementType): Promise<PublicArticle[]> {
+export async function listPublicPlacement(type: PublicPlacementType, deps?: PublicTaxonomyDeps): Promise<PublicArticle[]> {
   const client = getPublicSupabaseClient();
   const { data, error } = await client
     .from("public_article_placements")
@@ -385,13 +393,12 @@ export async function listPublicPlacement(type: PublicPlacementType): Promise<Pu
   const placementByArticle = new Map(placements.map((p) => [p.article_id, p]));
   const articleIds = placements.map((p) => p.article_id);
 
-  const [{ data: articleData, error: articleError }, sections, localities] = await Promise.all([
+  const [{ data: articleData, error: articleError }, [sections, localities]] = await Promise.all([
     client
       .from("public_articles")
       .select("id, slug, title, subtitle, body, section_id, locality_id, urgent, published_at")
       .in("id", articleIds),
-    listPublicSections(),
-    listPublicLocalities(),
+    taxonomy(deps),
   ]);
   if (articleError) throw new Error(articleError.message);
   const rows = (articleData ?? []) as ArticleRow[];
@@ -434,13 +441,18 @@ function shuffle<T>(list: T[]): T[] {
  * suficientes) com variedade (resto embaralhado entre as demais) — sem
  * algoritmo complexo. Nunca a matéria atual, nunca repetida.
  */
-export async function getReadAlso(current: PublicArticle, count = 4): Promise<PublicArticle[]> {
+export async function getReadAlso(
+  current: PublicArticle,
+  count = 4,
+  /** Fonte do conjunto de candidatas (padrão: consulta direta das 60 mais recentes; servidor: versão em cache). */
+  loadPool: () => Promise<PublicArticle[]> = () => listPublicArticles({ limit: 60 }),
+): Promise<PublicArticle[]> {
   // Consulta secundária e não-essencial: a matéria principal já carregou
   // com sucesso antes disso ser chamado. Uma falha aqui (timeout etc.)
   // nunca pode derrubar a página — só significa "sem 'Leia também'".
   let pool: PublicArticle[];
   try {
-    pool = (await listPublicArticles({ limit: 60 })).filter((article) => article.id !== current.id);
+    pool = (await loadPool()).filter((article) => article.id !== current.id);
   } catch (error) {
     console.error(`[publicContentService] Falha ao buscar "Leia também" para o artigo ${current.id}: ${(error as Error).message}`);
     return [];

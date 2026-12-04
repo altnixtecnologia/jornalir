@@ -2,11 +2,10 @@ import { SiteHeader } from "../../../components/site/SiteHeader";
 import { PublicReadAlsoCard } from "../../../components/site/public/PublicReadAlsoCard";
 import { PublicPagination } from "../../../components/site/public/PublicPagination";
 import { PublicPageSizeSelect } from "../../../components/site/public/PublicPageSizeSelect";
-import { listPublicArticlesPage } from "../../../lib/public/publicContentService";
+import { getCachedArticlesPage } from "../../../lib/public/cachedPublicContent";
 import { parsePage, parsePageSize } from "../../../lib/public/pagination";
 
-// Sempre no request — lista muda conforme novas matérias são publicadas.
-export const dynamic = "force-dynamic";
+// Renderizada no request (página/tamanho vêm da URL), mas os dados vêm do cache público (tags + expiração de 60 s).
 
 /**
  * "Todas as notícias" real (Fase 32) — diferente de `/editoria/[slug]`
@@ -29,7 +28,7 @@ export default async function NoticiasPage({
   const { page: pageParam, pageSize: sizeParam } = await searchParams;
   const requestedPage = parsePage(pageParam);
   const pageSize = parsePageSize(sizeParam);
-  const { items: articles, total, page, totalPages } = await listPublicArticlesPage({ page: requestedPage, pageSize });
+  const { items: articles, total, page, totalPages } = await getCachedArticlesPage({ page: requestedPage, pageSize });
 
   return (
     <main className="min-h-screen">

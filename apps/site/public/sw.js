@@ -5,8 +5,13 @@
 // que faz o `activate` abaixo apagar o cache velho ("informativo-regional-v1")
 // de quem já tinha o SW anterior instalado — sem isso, o cache antigo nunca
 // seria limpo (o nome nunca mudava entre deploys).
-const CACHE_VERSION = "v2";
+// v3 (Módulo 1 — cache inteligente, 03/12/2026): mesma política da v2 (rede primeiro para navegação/dados; cache só
+// para arquivos estáticos), com LIMITE de armazenamento e remoção dos arquivos mais antigos — antes, cada publicação
+// do portal acrescentava arquivos /_next/static novos e os antigos ficavam guardados para sempre. Trocar a versão
+// apaga, no activate, todo o cache das versões anteriores.
+const CACHE_VERSION = "v3";
 const CACHE_NAME = `informativo-regional-${CACHE_VERSION}`;
+const MAX_STATIC_ENTRIES = 160;
 const OFFLINE_URL = "/offline.html";
 
 // Só o essencial para o fallback offline — nunca uma página de conteúdo
@@ -43,6 +48,15 @@ function isKnownStaticAsset(url) {
   return false;
 }
 
+// Limite de armazenamento: a ordem de keys() é a de inserção; remove os mais antigos acima do teto (nunca o offline).
+async function trimCache(cache) {
+  const keys = await cache.keys();
+  const excess = keys.length - MAX_STATIC_ENTRIES;
+  if (excess <= 0) return;
+  const removable = keys.filter((request) => new URL(request.url).pathname !== OFFLINE_URL).slice(0, excess);
+  await Promise.all(removable.map((request) => cache.delete(request)));
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -69,9 +83,10 @@ self.addEventListener("fetch", (event) => {
       caches.match(request).then((cached) => {
         if (cached) return cached;
         return fetch(request).then((response) => {
-          if (response.ok) {
+          // Só respostas completas do próprio portal (nunca parciais, redirecionadas ou opacas).
+          if (response.ok && response.status === 200 && response.type === "basic") {
             const cloned = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned));
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, cloned).then(() => trimCache(cache))).catch(() => {});
           }
           return response;
         });
@@ -81,7 +96,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Qualquer outro GET (imagens de capa/R2, APIs, dados editoriais em
-  // geral): segue direto para a rede, sem interceptar — nunca cacheado.
+  // geral): segue direto para a rede, sem interceptar — nunca cacheado pelo SW.
+  // O reaproveitamento desses recursos fica com o cache HTTP do navegador
+  // (imagens do R2 com nome único e cabeçalho imutável; /api/public/navegacao
+  // com validade curta), sem duplicar o armazenamento no Cache Storage.
 });
 
 
