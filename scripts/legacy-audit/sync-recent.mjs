@@ -37,6 +37,7 @@ import { parseBrDateTime } from "./lib/dates.mjs";
 import { dedupeByIdentity, filterByBatchRange, candidateKey, collectImageRefs, classifyCandidates } from "./lib/pipeline.mjs";
 import { supabaseAdmin, resolveGeralLocalityId, findExistingArticleId, importCandidate } from "./lib/importer.mjs";
 import { loadManualArticles, partitionEligibleAgainstManual } from "./lib/manual-guard.mjs";
+import { notifyPortalOnce, portalNotifyConfigFromEnv } from "./lib/portal-notify.mjs";
 
 const BASE = "https://www.informativoregional.net";
 const AUDIT_DIR = fileURLToPath(new URL("./", import.meta.url));
@@ -382,6 +383,15 @@ async function main() {
 
   log("\n== RESULTADO DA IMPORTAÇÃO ==");
   log(JSON.stringify(stats, null, 2));
+
+  // Invalidação consolidada (04/12/2026): no máximo UM aviso ao portal por execução, só se algo mudou e só se
+  // PORTAL_REVALIDATE_URL/SECRET estiverem configurados. Nunca um aviso por matéria; falha nunca desfaz a importação.
+  const changed = stats.imported + stats.uploadedImages + stats.reusedImages + stats.correctedImages > 0;
+  if (changed) {
+    const notice = await notifyPortalOnce(["article", "media"], portalNotifyConfigFromEnv());
+    stats.portalNotice = notice;
+    log(`Aviso ao portal: ${notice.sent ? `enviado (HTTP ${notice.status})` : `não enviado (${notice.reason ?? `HTTP ${notice.status}`}) — o portal se atualiza pela expiração`}`);
+  }
 
   await writeFile(
     reportPath,
