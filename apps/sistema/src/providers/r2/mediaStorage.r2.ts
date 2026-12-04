@@ -1,5 +1,8 @@
 import "server-only";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+
+/** Cabeçalho dos objetos com nome único (UUID): conteúdo imutável por URL. */
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 import sharp from "sharp";
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
@@ -167,7 +170,9 @@ export async function uploadOptimizedImageToR2(file: File): Promise<OptimizedUpl
   const publicBase = requiredEnv("R2_PUBLIC_BASE_URL").replace(/\/$/, "");
   const s3 = r2Client();
 
-  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: storagePath, Body: finalBuf, ContentType: finalMime }));
+  // Nome único (UUID) por arquivo: o conteúdo de uma URL nunca muda, então pode ficar em cache por 1 ano no navegador
+  // e no CDN (Módulo 1 — cache inteligente). Trocar a foto gera outra URL. Arquivos antigos não são alterados.
+  await s3.send(new PutObjectCommand({ Bucket: bucket, Key: storagePath, Body: finalBuf, ContentType: finalMime, CacheControl: IMMUTABLE_CACHE_CONTROL }));
 
   const publicUrl = `${publicBase}/${storagePath}`;
   const check = await fetch(publicUrl, { cache: "no-store" }).catch(() => null);
@@ -221,6 +226,7 @@ export async function uploadSiteAdImageToR2(file: File): Promise<OptimizedUpload
     Key: storagePath,
     Body: finalBuf,
     ContentType: "image/webp",
+    CacheControl: IMMUTABLE_CACHE_CONTROL, // site-ads/<uuid>/...: nome único, conteúdo nunca muda
   }));
 
   const publicUrl = publicBase + "/" + storagePath;

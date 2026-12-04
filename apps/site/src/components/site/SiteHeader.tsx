@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalLink";
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -8,8 +8,7 @@ import { socialLinks } from "./siteSettings";
 import { MobileSearchOverlay } from "./MobileSearchOverlay";
 import { HeaderNotificationBell } from "./public/notifications/HeaderNotificationBell";
 import { InstalledAndroidVersion } from "./InstalledAndroidVersion";
-import { listPublicSections } from "../../lib/public/publicContentService";
-import { getSiteAssineEnabled } from "../../lib/public/siteOfferSettingsService";
+import { loadPublicNav, readCachedPublicNav, type PublicNav } from "../../lib/public/publicNavClient";
 import type { PublicSection } from "../../lib/public/types";
 
 interface NavLink {
@@ -66,53 +65,35 @@ function overflowTierClass(index: number): string {
   return sectionTier(index)?.overflow ?? "block";
 }
 
-/** Falha-fechado: começa (e permanece, se a consulta falhar) oculto —
- * nunca mostra o CTA "Assine" sem confirmação explícita de que a página
- * está habilitada (18/10/2026). */
-function useAssineEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
+/**
+ * Editorias do menu e chave do "Assine" (Módulo 1 — cache inteligente): uma só leitura pública em cache
+ * (/api/public/navegacao), reaproveitada por todas as montagens do cabeçalho na aba e guardada no dispositivo.
+ * Antes, cada montagem consultava o Supabase direto do navegador (editorias + "Assine") e cada foco da aba repetia.
+ * "Assine" continua falha-fechado: oculto até confirmação explícita de que está habilitado (18/10/2026). Voltar à aba
+ * ainda reconfere (para refletir a troca do "Assine" no sistema), no máximo uma vez por minuto e pelo CDN.
+ */
+function usePublicNav(): PublicNav | null {
+  const [nav, setNav] = useState<PublicNav | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const refresh = () => {
-      getSiteAssineEnabled()
-        .then((value) => { if (!cancelled) setEnabled(value); })
-        .catch(() => { if (!cancelled) setEnabled(false); });
-    };
+    const apply = (value: PublicNav) => { if (!cancelled) setNav(value); };
+    const cached = readCachedPublicNav();
+    if (cached) apply(cached);
+    const refresh = () => { loadPublicNav().then(apply).catch(() => { if (!cancelled && !cached) setNav({ sections: [], assineEnabled: false }); }); };
     refresh();
-    // Reconsulta ao retornar ao portal, inclusive após trocar o Assine
-    // no sistema, sem exigir que o usuário feche o aplicativo.
-    window.addEventListener("focus", refresh);
+    const onFocus = () => refresh();
     const onVisibility = () => { if (document.visibilityState === "visible") refresh(); };
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelled = true;
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
-  return enabled;
-}
-
-function useHeaderSections(): NavLink[] {
-  const [sections, setSections] = useState<PublicSection[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    listPublicSections()
-      .then((data) => {
-        if (!cancelled) setSections(data);
-      })
-      .catch(() => {
-        if (!cancelled) setSections([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return sections?.map(sectionToLink) ?? [];
+  return nav;
 }
 
 export function SiteHeader({ emphasized = false }: { active?: string; emphasized?: boolean } = {}): JSX.Element {
@@ -122,8 +103,9 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
   const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const sectionLinks = useHeaderSections();
-  const assineEnabled = useAssineEnabled();
+  const publicNav = usePublicNav();
+  const sectionLinks = publicNav?.sections.map(sectionToLink) ?? [];
+  const assineEnabled = publicNav?.assineEnabled === true;
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const mobilePanelRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);

@@ -35,9 +35,26 @@ export function GlobalAdRotation({
         const next = conveyorSnapshot(Date.now(), pool.length);
         return sameSnapshot(previous, next) ? previous : next;
       });
-    update();
-    const timer = window.setInterval(update, 250);
-    return () => window.clearInterval(timer);
+    // Aba oculta (Módulo 2, 04/12/2026): o relógio para e nenhuma arte é trocada/baixada sem ninguém ver. Como a
+    // esteira é calculada pelo horário (Date.now), ao voltar a posição correta é recalculada na hora — a distribuição
+    // entre patrocinadores para quem está vendo continua idêntica.
+    let timer: number | null = null;
+    const start = () => {
+      if (timer !== null || document.hidden) return;
+      update();
+      timer = window.setInterval(update, 250);
+    };
+    const stop = () => {
+      if (timer !== null) window.clearInterval(timer);
+      timer = null;
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+    start(); // aberta em segundo plano: espera ficar visível para preencher as posições
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [pool.length]);
 
   const byPhysicalPosition = useMemo(() => {

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PortalLink";
 import type { CategorySlug, NewsItem } from "@ir/types";
 
 const categoryStyle: Partial<Record<CategorySlug, string>> = {

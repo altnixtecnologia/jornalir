@@ -39,6 +39,16 @@ function clampZoom(value: Zoom, stage: HTMLElement | null, image: HTMLImageEleme
   };
 }
 
+/**
+ * Miniaturas em lotes (Módulo 2, 04/12/2026): as miniaturas são as próprias fotos em tamanho cheio (não há arquivo de
+ * miniatura), e o lazy loading baixava a galeria inteira só de rolar a matéria (120 fotos = 12,6 MB medidos). Nenhuma
+ * foto é escondida: todas continuam na ampliação (setas/deslize) e "Mostrar mais fotos" acrescenta o próximo lote.
+ */
+export const GALLERY_THUMBNAIL_BATCH = 12;
+export function nextThumbnailCount(current: number, total: number): number {
+  return Math.min(total, current + GALLERY_THUMBNAIL_BATCH * 2);
+}
+
 type PointerStart = { x: number; y: number; startedAt: number };
 type PinchStart = {
   distance: number; scale: number; x: number; y: number; center: Point;
@@ -68,7 +78,10 @@ export function ArticleGallery({
   const hadMultiplePointersRef = useRef(false);
   const lastPointerTypeRef = useRef<string>("mouse");
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const thumbnails = images.slice(thumbnailStart);
+  const allThumbnails = images.slice(thumbnailStart);
+  const [visibleThumbnails, setVisibleThumbnails] = useState(GALLERY_THUMBNAIL_BATCH);
+  const thumbnails = allThumbnails.slice(0, visibleThumbnails);
+  const hiddenThumbnails = allThumbnails.length - thumbnails.length;
 
   function updateZoom(next: Zoom): void {
     const limited = clampZoom(next, stageRef.current, imageRef.current);
@@ -320,6 +333,12 @@ export function ArticleGallery({
               </button>;
             })}
           </div>
+          {hiddenThumbnails > 0 ? (
+            <button type="button" className="gallery-show-more"
+              onClick={() => setVisibleThumbnails((n) => nextThumbnailCount(n, allThumbnails.length))}>
+              Mostrar mais fotos ({hiddenThumbnails} restante{hiddenThumbnails > 1 ? "s" : ""})
+            </button>
+          ) : null}
         </>
       ) : null}
 

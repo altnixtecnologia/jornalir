@@ -21,6 +21,7 @@ import {
   saoPauloLocalInputToUtcIso,
 } from "../../../../lib/editorial/editionAvailabilityScheduling";
 import { decideEditionArchiveAction, type EditionArchiveDecision } from "../../../../providers/r2/editionArchiveRecognition";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 import {
   MAX_EDITION_PDF_BYTES,
   createEditionDirectUploadPlan,
@@ -109,6 +110,7 @@ export async function createEdition(payload: NewspaperEditionPayload): Promise<A
       pageCount: payload.pageCount ? Number(payload.pageCount) : undefined,
     });
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("edition");
     revalidatePath("/sistema/editorial/importar-pdf");
     return { ok: true, edition };
   } catch (error) {
@@ -129,6 +131,7 @@ export async function updateEdition(id: string, payload: NewspaperEditionPayload
       pageCount: payload.pageCount ? Number(payload.pageCount) : undefined,
     });
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("edition");
     revalidatePath("/sistema/editorial/importar-pdf");
     return { ok: true, edition };
   } catch (error) {
@@ -142,6 +145,7 @@ export async function setEditionActive(id: string, active: boolean): Promise<Act
   try {
     const edition = await getNewspaperEditionService(createSupabaseServerClient()).setActive(id, active);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("edition");
     revalidatePath("/sistema/editorial/importar-pdf");
     return { ok: true, edition };
   } catch (error) {
@@ -327,6 +331,7 @@ export async function finalizeEditionR2UploadAction(
     revalidatePath(LIST_PATH);
     revalidatePath("/sistema/editorial/importar-pdf");
     revalidatePath("/jornal-online");
+    notifyPortalAfterResponse("edition");
     return { ok: true, edition: updated, extraction };
   } catch (error) {
     if (!attached) {
@@ -493,6 +498,7 @@ export async function attachArchivedEditionPdfAction(
     revalidatePath(LIST_PATH);
     revalidatePath("/sistema/editorial/importar-pdf");
     revalidatePath("/jornal-online");
+    notifyPortalAfterResponse("edition");
     return { ok: true, edition: updated, extraction };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -533,6 +539,7 @@ export async function scheduleEditionAvailabilityAction(
     if (!updated) return { error: "Edição não encontrada após agendar." };
     revalidatePath(LIST_PATH);
     revalidatePath("/jornal-online");
+    notifyPortalAfterResponse("edition");
     return { ok: true, edition: updated };
   } catch (error) {
     return { error: toErrorMessage(error) };

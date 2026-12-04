@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { EditorialSection } from "@ir/types";
 import { getEditorialSectionService } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/editorias";
 
@@ -27,6 +28,7 @@ export async function createSection(payload: EditorialSectionPayload): Promise<A
   try {
     const section = await getEditorialSectionService(createSupabaseServerClient()).create(payload);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("section");
     return { ok: true, section };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -40,6 +42,7 @@ export async function updateSection(id: string, payload: EditorialSectionPayload
   try {
     const section = await getEditorialSectionService(createSupabaseServerClient()).update(id, payload);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("section");
     return { ok: true, section };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -50,6 +53,7 @@ export async function setSectionActive(id: string, active: boolean): Promise<Act
   try {
     const section = await getEditorialSectionService(createSupabaseServerClient()).setActive(id, active);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("section");
     return { ok: true, section };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -60,6 +64,7 @@ export async function reorderSections(orderedIds: string[]): Promise<ReorderResu
   try {
     await getEditorialSectionService(createSupabaseServerClient()).reorder(orderedIds);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("section");
     return { ok: true };
   } catch (error) {
     return { error: toErrorMessage(error) };

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../../../../components/site/PortalLink";
 import { useMemo, useRef, useState } from "react";
 import { useEffect, type MouseEvent } from "react";
 import { useParams } from "next/navigation";

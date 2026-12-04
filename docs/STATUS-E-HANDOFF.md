@@ -9,6 +9,107 @@
   borda de só 1 h e Range/HEAD nunca cacheados; prefetch `_rsc` na rota do PDF (já corrigido no módulo 1).
 - Propostas P1–P6 (lista cacheável e por id, s-maxage com URL versionada, 304, leitura sob demanda só com Range direto
   do R2 na entrada definitiva). Doc: `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
+## 04/12/2026 (59) — Decisões do proprietário registradas em CLAUDE.md/AGENTS.md — SOMENTE LOCAL
+
+- Seção "Contexto definitivo do portal": jornalir.vercel.app em homologação até `informativoregional.net`; até lá,
+  importação do site antigo só quando pedida, `r2.dev` preservado, Facebook em homologação, sem DNS/subdomínio/serviço
+  novo; na entrada definitiva, última sincronização, fontes = PDFs + cadastro da equipe, redes definitivas e avaliação
+  de `midias.informativoregional.net`. Permissões das redes publicadas à parte. WhatsApp de atendimento fora daqui.
+
+## 04/12/2026 (55) — Módulo 1 finalizado (revisão) + Módulo 2: imagens, galerias e publicidades — SOMENTE LOCAL
+
+Numeração: 54 = importação das matérias (`feat/sync-materias-20261204`, `b194f460`). Esta entrada está na branch
+`feat/portal-cache-inteligente-20261203` (sobre `66145a0a`), sem commit. Não houve push, deploy, migration nem escrita em
+produção; as medições fizeram só leituras.
+
+- **Diretriz permanente** "otimização consciente" registrada no fim de `CLAUDE.md` e de `AGENTS.md`.
+- **Módulo 1:** cobertura de todas as gravações que afetam o portal conferida no código. Sem pendência de código; a
+  publicação depende de decisão (`docs/PORTAL-CACHE-MODULO1.md`, seção 13).
+- **Módulo 2** (`docs/PORTAL-MODULO2-IMAGENS-PUBLICIDADE.md`), medido na matéria do PROERD (120 fotos):
+  - galeria em lotes de 12 com "Mostrar mais fotos" (nenhuma foto escondida). Ler a matéria até o fim no celular caiu
+    de **108 imagens / 12,6 MB** (produção) para **6 / 0,6 MB** (build local); segunda visita, de 127 para 19 consultas
+    ao R2;
+  - capa com `fetchPriority="high"`;
+  - rotação de patrocinadores pausada com a aba oculta (relógio preservado; esteira 20/20).
+- **Importador** (branch `feat/sync-materias-20261204`, sem commit): `Cache-Control: immutable` e nome de arquivo
+  sempre único nas próximas importações. As imagens do legado eram servidas sem `Cache-Control`.
+- **Já eficiente:** imagens direto do R2 (sem `next/image` nem processamento na Vercel), WebP gerado uma vez, ampliação
+  com pré-carga só das vizinhas, rotação no navegador, artes `immutable`, PDFs com PDF.js e `pg_cron` em SQL puro.
+- **Testes:** portal 17/17 (Módulos 1 e 2), esteira 20/20, `tsc` e `next build` OK; importador 43/43.
+- **Pendências e decisões:**
+  1. Domínio próprio no bucket R2 em vez de `r2.dev` (limite de taxa, sem cache de CDN; resolve o cabeçalho do acervo
+     sem reprocessar).
+  2. Miniaturas geradas no navegador no upload (exige migration).
+  3. Conversão WebP e limite de resolução no navegador no upload do sistema (hoje JPEG 0,9 no navegador + WebP com
+     `sharp` na Vercel).
+  4. Colagens do Instagram no navegador: avaliar depois de concluído o módulo do Instagram.
+  5. Commits destas mudanças.
+  6. Pendências da (54) mantidas.
+- **WhatsApp:** (A) automático, preservado. (B) atendimento: só identificado o que existe (painel `sistema/whatsapp`,
+  migration `20261120340000` não aplicada); nada implementado.
+
+## 03/12/2026 (53) — Portal, Módulo 1: ajustes após a revisão preliminar do ChatGPT — SOMENTE LOCAL
+
+A entrada continua a (52), na mesma branch; a numeração pula 50 e 51, que estão na branch do Instagram. Detalhes na
+seção 12 de `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Branch:** upstream indevido removido (`git branch --unset-upstream`).
+- **Prefetch:**
+  - desligado com `PortalLink` (`prefetch=false` por padrão) nos 27 arquivos que usavam `next/link`;
+  - nenhum `router.prefetch`;
+  - medido: 0 requisições e 0 consultas sem clique, frio e aquecido;
+  - abrir uma matéria: 5 consultas com cache frio, 0 com cache aquecido.
+- **Cópia da sessão:** `staleTimes.static = 30` (o padrão era 300 s). F5 e acesso direto sempre atuais. Na Vercel o
+  navegador recebe `max-age=0, must-revalidate`.
+- **SW:** limites de 25 MB, 2 MB por arquivo e 30 dias, além das 160 entradas. Ícones e logo usam
+  stale-while-revalidate (troca na mesma URL). Não guarda PDF, HTML nem RSC.
+- **Invalidação:** a matéria só avisa se estava ou fica no ar. O gatilho ignora escritas pela API (sem duplicidade) e
+  manda um aviso por transação; SQL 11 de 11. A migration continua **não aplicada**.
+- **Medido:**
+  - slug e `og:title` atualizados;
+  - programada sem gatilho: 65 s;
+  - banco fora: mantém a versão anterior e atualiza 5 s após a volta.
+- **Risco condicional:** fora da Vercel, o cache do próprio navegador manteria HTML antigo; é preciso rever antes de
+  qualquer mudança de hospedagem.
+- **Preexistente, para correção posterior:** `usuarios-modal-cadastro-compacto.test.ts` usa caminho relativo ao
+  diretório de execução.
+
+## 03/12/2026 (52) — Portal: Módulo 1, cache inteligente e armazenamento local — SOMENTE LOCAL
+
+Branch `feat/portal-cache-inteligente-20261203` (a partir de `a69bfe93`). Sem push, deploy ou banco de produção.
+A numeração pula a 50 e a 51, que estão na branch do Instagram. Relatório completo: `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Portal:**
+  - páginas públicas com ISR (60 s) e dados em `unstable_cache` com tags;
+  - HTML desatualizado limitado a 1 h (`expireTime`);
+  - rota autenticada `POST /api/revalidar` com lista fechada de eventos;
+  - cabeçalho sem consultas ao Supabase pelo navegador: usa `/api/public/navegacao` (CDN) e uma cópia de menos de
+    1 KB no `localStorage`;
+  - SW v3 com limite de 160 entradas.
+- **Sistema:**
+  - aviso ao portal depois de gravar (`after()`, 3 s, nunca lança) em matérias, destaques, editorias, localidades,
+    mídias, patrocinadores, Assine e edições;
+  - R2 com `Cache-Control` imutável só para chaves únicas.
+- **Migration preparada, NÃO aplicada:** `20261207100000_portal_revalidate_on_article_status.sql`, um gatilho por pg_net
+  com URL e segredo no Vault, para a publicação programada.
+- **Medição real em ambiente simulado** (consultas ao Supabase):
+
+  | Passo | Antes | Depois |
+  | --- | --- | --- |
+  | Home por acesso | 16 | 0 |
+  | Matéria repetida | 8 | 0 |
+  | Aba parada por 45 s | 12 | 0 |
+  | Clique em link interno | 18 | 0 |
+
+  Nenhuma economia financeira foi projetada.
+- **Testes:**
+  - freshness: 18 de 18;
+  - unitários: 10 + 4;
+  - suítes: portal 70 de 70; sistema 1.200 aprovados e 1 falha preexistente sem relação com o módulo;
+  - SQL: 9 de 9 em banco descartável;
+  - tsc limpo.
+- **Para implantar:** `PORTAL_REVALIDATE_SECRET` nos dois projetos e `PORTAL_REVALIDATE_URL` no sistema. Aguarda a
+  auditoria e a autorização.
 
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 

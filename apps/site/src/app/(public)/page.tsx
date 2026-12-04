@@ -9,18 +9,19 @@ import { PublicFeaturedHero } from "../../components/site/public/PublicFeaturedH
 import { PublicSecondaryHeadlines } from "../../components/site/public/PublicSecondaryHeadlines";
 import { PublicLatestNewsList } from "../../components/site/public/PublicLatestNewsList";
 import { PublicLocalSpotlight } from "../../components/site/public/PublicLocalSpotlight";
-import { listPublicPlacement } from "../../lib/public/publicContentService";
-import { getPublicSiteAds } from "../../lib/public/siteAdsService";
+import { getCachedPlacement, getCachedSiteAds } from "../../lib/public/cachedPublicContent";
 
-export const dynamic = "force-dynamic";
+// Módulo 1 (cache inteligente): página em ISR — HTML servido pelo CDN, renovado na hora pelos avisos do sistema
+// (tags) e, em qualquer caso, a cada 60 s (publicação programada pelo pg_cron, janelas de destaque).
+export const revalidate = 60;
 
 export default async function HomePage(): Promise<JSX.Element> {
   const [mainCover, highlightStrip, latestNews, localSpotlight, siteAds] = await Promise.all([
-    listPublicPlacement("mainCover"),
-    listPublicPlacement("highlightStrip"),
-    listPublicPlacement("latestNews"),
-    listPublicPlacement("localSpotlight"),
-    getPublicSiteAds(),
+    getCachedPlacement("mainCover"),
+    getCachedPlacement("highlightStrip"),
+    getCachedPlacement("latestNews"),
+    getCachedPlacement("localSpotlight"),
+    getCachedSiteAds(),
   ]);
 
   const hasAnyContent = mainCover.length > 0 || highlightStrip.length > 0 || latestNews.length > 0;

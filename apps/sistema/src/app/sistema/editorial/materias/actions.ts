@@ -15,6 +15,7 @@ import { isDefaultTextStyle } from "../../../../features/editorial/textStyle";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { recordAuditEventSupabase } from "../../../../providers/supabase/auditEvents.supabase";
 import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/materias";
 
@@ -170,6 +171,8 @@ export async function createArticle(
     return { error: toErrorMessage(error) };
   }
 
+  // Portal público: só publicar agora muda o que o leitor vê (rascunho/programada nunca são públicos).
+  if (intent === "publish") notifyPortalAfterResponse("article");
   revalidateAndRedirect(articleId, returnTab, pautaLinkFailed);
 }
 
@@ -190,9 +193,11 @@ export async function updateArticle(
 
   const client = createSupabaseServerClient();
   const articleService = getArticleService(client);
+  let wasPublished = false;
   try {
     const AUDIT = await getAuditContext(client);
     const current = await articleService.getById(id);
+    wasPublished = current.status === "published";
     const placement = buildPlacement(payload);
     const editionPageNumber = parseEditionPageNumber(payload.editionPageNumber);
     const baseChanges = {
@@ -266,6 +271,9 @@ export async function updateArticle(
     return { error: toErrorMessage(error) };
   }
 
+  // Portal público: só avisa se a matéria ESTAVA ou FICOU no ar (texto, fotos, capa, destaque, slug, saída do portal).
+  // Rascunho/programada editados não mudam nada para o leitor. Aviso depois da resposta; falha não desfaz nada (60 s).
+  if (wasPublished || intent === "publish") notifyPortalAfterResponse("article");
   revalidateAndRedirect(id, returnTab);
 }
 
@@ -324,17 +332,20 @@ export async function unpublishArticle(id: string): Promise<ActionResult> {
   } catch (error) {
     return { error: toErrorMessage(error) };
   }
+  notifyPortalAfterResponse("article"); // despublicada: sai do portal na hora
   revalidateAndRedirect(id, "publicacao");
 }
 
 export async function archiveArticle(id: string): Promise<ActionResult> {
   const permissionError = await checkModuleAction("editorial", "materias_arquivar");
   if (permissionError) return { error: permissionError };
+  let wasPublished = false;
   try {
     const client = createSupabaseServerClient();
     const AUDIT = await getAuditContext(client);
     const articleService = getArticleService(client);
     const current = await articleService.getById(id);
+    wasPublished = current.status === "published";
     await articleService.archive(id, AUDIT);
     // "Arquivar" é a única forma de remoção de matéria no sistema hoje —
     // não existe exclusão definitiva (nunca apagar o rastro).
@@ -342,6 +353,7 @@ export async function archiveArticle(id: string): Promise<ActionResult> {
   } catch (error) {
     return { error: toErrorMessage(error) };
   }
+  if (wasPublished) notifyPortalAfterResponse("article"); // arquivada publicada (remoção): sai do portal na hora
 
   revalidateAndRedirect(id);
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalLink";
 import { useEffect, useMemo, useState } from "react";
 import { ADS_SLOT_EFFECTS_STORAGE_KEY, ADS_SLOT_TIMERS_STORAGE_KEY, type AdSlotConfig } from "./siteSettings";
 
