@@ -17,6 +17,11 @@
 export const BROWSER_IMAGE_MAX_SIDE = 2560;
 /** Equivalente à qualidade 78 usada pelo servidor para fotos (libwebp do navegador, escala 0–1). */
 export const BROWSER_WEBP_QUALITY = 0.8;
+/**
+ * PNG costuma ser gráfico, logotipo ou imagem com transparência: o servidor usava qualidade 90–92 nesses casos
+ * (chooseProfile). Mesma faixa aqui para não perder nitidez de traços e textos (medido em 04/12/2026).
+ */
+export const BROWSER_WEBP_QUALITY_GRAPHIC = 0.92;
 /** Recortes saem uma única vez do canvas: qualidade um pouco maior para não somar perdas. */
 export const BROWSER_CROP_WEBP_QUALITY = 0.86;
 /** ~60 MP: acima disso a decodificação no celular pode esgotar memória; vai o original. */
@@ -51,6 +56,11 @@ export function keepConverted(originalBytes: number, convertedBytes: number, sca
 export function webpFileName(name: string, suffix = ""): string {
   const base = name.replace(/\.[^.]+$/, "") || "foto";
   return base + suffix + ".webp";
+}
+
+/** Qualidade do WebP conforme a origem: fotos 0,80 (≈ q78 do servidor); PNG 0,92 (≈ perfil de gráficos do servidor). */
+export function webpQualityFor(type: string): number {
+  return type === "image/png" ? BROWSER_WEBP_QUALITY_GRAPHIC : BROWSER_WEBP_QUALITY;
 }
 
 export interface PreparedImage { file: File; converted: boolean; reason: string }
@@ -100,7 +110,7 @@ export async function prepareImageForUpload(file: File): Promise<PreparedImage> 
     ctx.drawImage(bitmap, 0, 0, size.width, size.height);
     bitmap.close();
     bitmap = null;
-    const blob = await canvasToBlob(canvas, "image/webp", BROWSER_WEBP_QUALITY);
+    const blob = await canvasToBlob(canvas, "image/webp", webpQualityFor(file.type));
     if (!blob || !keepConverted(file.size, blob.size, size.scaled, blob.type)) {
       return { file, converted: false, reason: blob?.type === "image/webp" ? "sem-ganho" : "sem-webp" };
     }

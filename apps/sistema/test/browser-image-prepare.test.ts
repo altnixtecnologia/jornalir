@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  BROWSER_IMAGE_MAX_SIDE, isBrowserConvertible, keepConverted, prepareImageForUpload, targetSize, webpFileName,
+  BROWSER_IMAGE_MAX_SIDE, isBrowserConvertible, keepConverted, prepareImageForUpload, targetSize, webpFileName, webpQualityFor,
 } from "../src/lib/editorial/browserImagePrepare";
 
 /** Conversão das fotos no navegador (04/12/2026): lógica pura, plano B e ligação nos pontos de envio. */
@@ -15,6 +15,12 @@ test("tamanho final: limita o lado maior a 2560, preserva proporção e nunca am
   assert.deepEqual(targetSize(2560, 1440), { width: 2560, height: 1440, scaled: false });
   assert.deepEqual(targetSize(800, 600), { width: 800, height: 600, scaled: false });
   assert.equal(BROWSER_IMAGE_MAX_SIDE, 2560);
+});
+
+test("qualidade: fotos 0,80 e PNG (gráficos/transparência) 0,92, como os perfis do servidor", () => {
+  assert.equal(webpQualityFor("image/jpeg"), 0.8);
+  assert.equal(webpQualityFor("image/png"), 0.92);
+  assert.equal(webpQualityFor("image/avif"), 0.8);
 });
 
 test("tipos: GIF (animação) e desconhecidos não são convertidos", () => {

@@ -1,5 +1,17 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (62) — Fotos: testes reais (desktop + emulação), PNG 0,92 e proxy só para o editor — SOMENTE LOCAL
+
+- Branch `feat/imagens-navegador-20261204`, sem push nem deploy. Testes em Chrome de desktop e em **emulação**
+  Android/Safari. **Nenhum aparelho físico** e nada enviado ao R2 oficial: o servidor foi testado contra um S3 descartável
+  em memória.
+- Fotos de 0,8 a 1,9 MB viram WebP de 80 a 168 KB, de pé e com PSNR de 39 a 42 dB. O PNG mantém a transparência e passou
+  a usar qualidade 0,92. O WebP do navegador não é recomprimido. O plano B do servidor agora desvira a foto com EXIF.
+  HEIC e arquivo disfarçado continuam recusados.
+- `/api/media-proxy` agora exige sessão e ação editorial (401/403) antes de buscar a imagem. Origem exata, sem
+  redirecionamentos, timeout, só imagem, teto de 25 MB. O portal não usa o proxy.
+- Testes 13/13 e `tsc` OK. Detalhes na seção 6 de `docs/IMAGENS-CONVERSAO-NAVEGADOR-20261204.md`.
+
 ## 04/12/2026 (57) — Fotos convertidas no navegador + plano do domínio próprio do R2 — SOMENTE LOCAL
 
 - Branch `feat/imagens-navegador-20261204`: o editor redimensiona (lado maior 2560) e gera WebP no navegador, com
