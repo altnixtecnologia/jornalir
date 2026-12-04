@@ -1,5 +1,19 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (61) — Jornal Online: P1 (lista em cache, leitura por id) e P3 (304) — SOMENTE LOCAL
+
+- Branch `feat/jornal-online-pdf-20261204`, construída sobre o módulo 1 (merge `292864cd`). Não houve push, deploy nem
+  escrita em produção.
+- P1: as edições ficam em `unstable_cache` com a tag `pub:editions`, invalidada pelo aviso `edition` que o sistema já
+  envia, e TTL de 300 s. O filtro de liberação é aplicado por requisição. O leitor pede `?id=` em vez da lista inteira e
+  do `/drive`.
+- P3: ETag e Last-Modified repassados; requisição condicional resolvida com HEAD no R2 e resposta 304. Range e HEAD
+  seguem como antes, compatíveis com o PDF.js. DNS, CORS e bucket não foram alterados.
+- Medido em build local com serviços simulados: leitura por id passou de 222,3 KB e 1 consulta para 0,5 KB e 0
+  consultas; 5 revalidações caíram de 29,36 MB reenviados para 0 (304); proxy de PDF e capa sem consulta ao banco;
+  retirada com aviso sai da lista na hora. Testes 54/54 e `tsc` OK. Detalhes na seção 5 de
+  `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
+
 ## 04/12/2026 (58) — Jornal Online e PDFs: diagnóstico com medições — SOMENTE LOCAL, sem código
 
 - Envio de edição já gera SHA, páginas e capa WebP no navegador; worker de matérias baixa o PDF uma vez e não reextrai;

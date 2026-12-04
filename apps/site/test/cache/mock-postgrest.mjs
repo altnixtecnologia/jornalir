@@ -43,6 +43,8 @@ export async function startMockPostgrest(fixtures = createFixtures(), port = 0) 
     public_site_ad_slots: fixtures.adSlots,
     public_site_ad_media: fixtures.adMedia,
     site_offer_settings: fixtures.offer,
+    // Jornal Online (medição P1/P3, 04/12/2026)
+    newspaper_editions: fixtures.editions ?? [],
   });
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://x");

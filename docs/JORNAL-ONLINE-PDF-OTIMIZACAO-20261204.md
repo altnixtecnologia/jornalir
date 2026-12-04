@@ -78,3 +78,58 @@ prazo de retirada. P4 e P5 só na entrada definitiva.
 - Nenhum PDF histórico é movido, regravado ou apagado.
 - A publicação (envio, vínculo do acervo, liberação por `available_at`) não muda.
 - O proxy continua resolvendo a chave do R2 no servidor, sem nunca expô-la na URL.
+
+## 5. P1 e P3 implementados (04/12/2026, autorizado; SOMENTE LOCAL, sem publicação)
+
+### 5.1 O que mudou
+
+- **P1, lista em cache reaproveitando o módulo 1.** `apps/site/src/lib/public/cachedEditions.ts` lê do Supabase as
+  edições ativas com PDF, sem filtro de horário. Usa `unstable_cache` com a tag `pub:editions` (a mesma que o aviso
+  `edition` do sistema já invalida via `/api/revalidar`) e TTL de 300 s como rede de segurança. O filtro
+  `available_at <= agora` é aplicado **a cada requisição** sobre as linhas em cache, de modo que uma edição agendada
+  aparece na hora certa mesmo com o cache aquecido.
+  - `/api/jornal-online/editions` monta a lista a partir do cache; com `?id=` devolve **só** aquela edição, ou 404.
+  - A página `/jornal-online/[id]` pede `?id=` e só usa o caminho antigo se não for UUID ou se o novo falhar.
+    Deixou de chamar a lista inteira e o `/drive`.
+  - O `/drive` (leitura do Google Drive legado) ficou em cache de 1 h com a mesma tag.
+  - O proxy de PDF e capa resolve a chave do R2 pelas linhas em cache, com consulta direta ao banco como plano B.
+- **P3, requisições condicionais.** O proxy repassa `ETag` e `Last-Modified` do R2. Com `If-None-Match` ou
+  `If-Modified-Since`, faz só um `HEAD` no R2 e responde **304** se nada mudou, sem baixar nem reenviar o arquivo.
+  `Range` (206) e `HEAD` continuam funcionando como antes, e o PDF.js segue lendo pelo mesmo endereço. Nenhuma camada
+  intermediária foi criada. Os arquivos originais não são tocados.
+- **Não alterado:** DNS, CORS, bucket, leitura direta do R2 (fica para o domínio oficial) e `Cache-Control` dos
+  arquivos (P2 continua dependendo de decisão).
+
+### 5.2 Atualização após incluir, alterar ou retirar edição
+
+As 6 gravações de `edicoes/actions.ts` no sistema já disparam `notifyPortalAfterResponse("edition")`, que invalida
+`pub:editions`. Medido: com a edição retirada e antes do aviso, ela ainda aparecia (cache). Depois do aviso (200), saiu
+da lista, `?id=` passou a dar 404 e o PDF também 404. Se o aviso falhar, o atraso máximo é o TTL de 300 s.
+
+### 5.3 Medições antes e depois
+
+**Ambiente:** reais, porém **locais**. `next start` com build de produção, PostgREST e R2 **simulados**, 498 edições e um
+PDF de 6.158.191 bytes. A latência não representa a produção; o que vale aqui são as contagens e os bytes. Script:
+`apps/site/test/cache/measure-jornal-online.mjs`.
+
+| Cenário | Antes | Depois |
+|---|---|---|
+| Lista ×10 | 10 consultas | 0 consultas (cache) |
+| Leitura de uma edição ×10 | 10 consultas, 222,3 KB por resposta (lista inteira; `?id` era ignorado) | 0 consultas, 0,5 KB |
+| PDF, 10 blocos Range de 256 KB | 10 consultas, 10 GET (2,5 MB) | 0 consultas, 10 GET (2,5 MB) |
+| PDF, 10 HEAD | 10 consultas | 0 consultas |
+| PDF, 5 revalidações com arquivo inalterado | 5 consultas, 5 GET, 29,36 MB reenviados, status 200 | 0 consultas, 5 HEAD, 0 MB, status 304 |
+| Página de leitura no Chrome (1ª visita) | 5 chamadas `/api` (lista, `/drive`, PDF…), 6.240,6 KB, 2 consultas | 4 chamadas (`?id=`, sem `/drive`), 6.016,4 KB, 0 consultas |
+
+O PDF continua sendo baixado inteiro na primeira leitura (5,9 MB). Só P4/P5 mudam isso, e ambos dependem do domínio
+oficial.
+
+### 5.4 Testes
+
+`apps/site`: 54/54 (`node --test`, incluindo `test/jornal-online-p1-p3.test.ts`) e `tsc` sem erros.
+
+### 5.5 Riscos
+
+- Uma falha no aviso `edition` deixa a lista desatualizada por até 5 min.
+- Uma edição retirada com o PDF já no cache da borda (`max-age=3600`) pode continuar acessível pelo endereço direto
+  até 1 h. Esse comportamento já existia e não piorou.

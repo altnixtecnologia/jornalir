@@ -48,6 +48,18 @@ export default function JornalOnlineReaderPage(): JSX.Element {
   useEffect(() => {
     void (async () => {
       try {
+        // P1 (04/12/2026): edição do acervo R2 (id UUID) busca só ela mesma — sem a lista inteira e sem a pasta do
+        // Drive. Qualquer falha cai no caminho anterior, completo.
+        if (/^[0-9a-f-]{8,64}$/i.test(id)) {
+          const single = await fetch(`/api/jornal-online/editions?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+            .then((response) => response.json())
+            .catch(() => null);
+          if (single?.ok && Array.isArray(single.items) && single.items.length === 1) {
+            setRemoteEditions(single.items as OnlineEdition[]);
+            setRemoteStatus("ready");
+            return;
+          }
+        }
         const [archiveResult, driveResult] = await Promise.allSettled([
           fetch("/api/jornal-online/editions", { cache: "no-store" }).then((response) => response.json()),
           fetch("/api/jornal-online/drive", { cache: "no-store" }).then((response) => response.json()),
@@ -75,7 +87,7 @@ export default function JornalOnlineReaderPage(): JSX.Element {
         setRemoteStatus("error");
       }
     })();
-  }, []);
+  }, [id]);
 
   useEffect(() => {
     const onResize = (): void => setIsMobile(window.innerWidth < 900);

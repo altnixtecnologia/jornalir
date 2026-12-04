@@ -44,7 +44,7 @@ function baseDeps(overrides: Partial<EditionAssetDeps> = {}): EditionAssetDeps {
   return {
     isR2Configured: () => true,
     lookupEdition: async () => EDITION_776,
-    headObject: async () => ({ contentLength: 1000, contentType: "application/pdf", etag: '"abc"' }),
+    headObject: async () => ({ contentLength: 1000, contentType: "application/pdf", etag: '"abc"', lastModified: null }),
     getObjectRange: async () => ({
       body: fakeBodyStream(new Uint8Array([1, 2, 3, 4])),
       status: 200,
@@ -52,7 +52,7 @@ function baseDeps(overrides: Partial<EditionAssetDeps> = {}): EditionAssetDeps {
       totalSize: 1000,
       contentRange: null,
       contentType: "application/pdf",
-      etag: '"abc"',
+      etag: '"abc"', lastModified: null,
     }),
     ...overrides,
   };
@@ -82,7 +82,7 @@ test("GET com Range: 206 e Content-Range repassados", async () => {
         totalSize: 1000,
         contentRange: "bytes 0-99/1000",
         contentType: "application/pdf",
-        etag: '"abc"',
+        etag: '"abc"', lastModified: null,
       };
     },
   });
@@ -131,6 +131,7 @@ test("capa usa nome amigável e content-type image/webp", async () => {
       contentRange: null,
       contentType: "image/webp",
       etag: null,
+      lastModified: null,
     }),
   });
   const response = await handleEditionAssetRequest(

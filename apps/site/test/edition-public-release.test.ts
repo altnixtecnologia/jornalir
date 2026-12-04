@@ -20,12 +20,15 @@ test("active=true não libera rascunho, preparação ou disponibilidade futura",
   assert.equal(isEditionPubliclyReleased({ active: false, available_at: "2026-11-12T10:00:00.000Z" }, NOW), false);
 });
 
-test("o catálogo público filtra no banco e novamente antes do mapeamento", () => {
-  const source = readFileSync(new URL("../src/app/api/jornal-online/editions/route.ts", import.meta.url), "utf8");
+test("o catálogo público filtra ativas no banco e a liberação antes do mapeamento, a cada requisição", () => {
+  // P1 (04/12/2026): as linhas ficam no Data Cache; a hora de liberação é conferida fora do cache, a cada requisição,
+  // para uma edição programada aparecer na hora certa. Nada não liberado chega ao navegador.
+  const source = readFileSync(new URL("../src/lib/public/cachedEditions.ts", import.meta.url), "utf8");
   assert.match(source, /\.eq\("active", true\)/);
-  assert.match(source, /\.lte\("available_at", new Date\(nowMs\)\.toISOString\(\)\)/);
-  assert.match(source, /\.filter\(\(edition\) => isEditionPubliclyReleased\(edition, nowMs\)\)/);
-  assert.match(source, /\.map\(mapEditionRow\)/);
+  assert.match(source, /rows\.filter\(\(row\) => isEditionPubliclyReleased\(row, nowMs\)\)\.map\(mapEditionRow\)/);
+  assert.match(source, /row && isEditionPubliclyReleased\(row, nowMs\) \? mapEditionRow\(row\) : null/);
+  const route = readFileSync(new URL("../src/app/api/jornal-online/editions/route.ts", import.meta.url), "utf8");
+  assert.match(route, /const nowMs = Date\.now\(\);/);
   // Não há alterações destrutivas de cadastros ou acervo.
-  assert.doesNotMatch(source, /\.delete\(|\.update\(|\.upsert\(/);
+  assert.doesNotMatch(source + route, /\.delete\(|\.update\(|\.upsert\(/);
 });

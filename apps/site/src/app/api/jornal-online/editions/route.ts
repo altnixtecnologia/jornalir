@@ -1,38 +1,31 @@
-import { NextResponse } from "next/server";
-import { getPublicSupabaseClient } from "../../../../lib/public/supabasePublicClient";
-import { mapEditionRow, type NewspaperEditionRow } from "../../../../lib/public/editionListMapping";
-import { isEditionPubliclyReleased } from "../../../../lib/public/editionPublicRelease";
+import { NextResponse, type NextRequest } from "next/server";
+import { getCachedEditionRows, releasedEditionItemById, releasedEditionItems } from "../../../../lib/public/cachedEditions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export async function GET(): Promise<Response> {
+const UUID_LIKE = /^[0-9a-f-]{8,64}$/i;
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/**
+ * Edições públicas do Jornal Online (P1, 04/12/2026).
+ * - Sem parâmetro: lista completa (página do acervo), igual à de antes.
+ * - `?id=<uuid>`: somente a edição pedida (página de leitura), em vez das ~500.
+ * As linhas vêm do Data Cache (tag `pub:editions`); a liberação por data/hora é conferida aqui, a cada requisição.
+ * A resposta continua `no-store` no navegador/CDN, então a renovação após o aviso do sistema é imediata.
+ */
+export async function GET(request: NextRequest): Promise<Response> {
+  const id = request.nextUrl.searchParams.get("id");
   try {
-    const client = getPublicSupabaseClient();
+    const rows = await getCachedEditionRows();
     const nowMs = Date.now();
-    const { data, error } = await client
-      .from("newspaper_editions")
-      .select(
-        "id, edition_number, publication_date, title, pdf_url, cover_url, page_count, archive_provider, pdf_r2_key, cover_r2_key, active, available_at",
-      )
-      .eq("active", true)
-      // Edição ativa pode ainda estar em preparação: não antecipar a liberação.
-      .lte("available_at", new Date(nowMs).toISOString())
-      // Uma edição do acervo R2 pode não ter pdf_url externo preenchido —
-      // nesse caso ela é servida pela rota de proxy (pdf_r2_key) e não pode
-      // desaparecer da listagem só por faltar a URL legada.
-      .or("pdf_url.not.is.null,pdf_r2_key.not.is.null")
-      .order("publication_date", { ascending: false })
-      .order("edition_number", { ascending: false });
-
-    if (error) throw new Error(error.message);
-
-    return NextResponse.json(
-      { ok: true, items: ((data ?? []) as (NewspaperEditionRow & { active: boolean; available_at: string | null })[])
-        .filter((edition) => isEditionPubliclyReleased(edition, nowMs))
-        .map(mapEditionRow) },
-      { headers: { "Cache-Control": "no-store" } },
-    );
+    if (id !== null) {
+      const item = UUID_LIKE.test(id) ? releasedEditionItemById(rows, id, nowMs) : null;
+      return item
+        ? NextResponse.json({ ok: true, items: [item] }, { headers: NO_STORE })
+        : NextResponse.json({ ok: false, error: "Edição não encontrada.", items: [] }, { status: 404, headers: NO_STORE });
+    }
+    return NextResponse.json({ ok: true, items: releasedEditionItems(rows, nowMs) }, { headers: NO_STORE });
   } catch (error) {
     return NextResponse.json(
       {
@@ -40,7 +33,7 @@ export async function GET(): Promise<Response> {
         error: error instanceof Error ? error.message : "Não foi possível carregar o acervo.",
         items: [],
       },
-      { status: 500, headers: { "Cache-Control": "no-store" } },
+      { status: 500, headers: NO_STORE },
     );
   }
 }

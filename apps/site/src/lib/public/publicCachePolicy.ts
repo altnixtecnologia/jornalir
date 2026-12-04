@@ -31,6 +31,13 @@ export const PUBLIC_CACHE_TTL = {
   /** Patrocinadores e "Assine": janelas de validade podem vencer sozinhas. */
   ads: 300,
   offer: 300,
+  /**
+   * Jornal Online (04/12/2026): o sistema avisa ("edition") ao incluir, alterar, liberar ou retirar edições. A liberação
+   * por data/hora (available_at) é conferida a cada requisição, fora do cache; a expiração cobre aviso perdido.
+   */
+  editions: 300,
+  /** Pasta histórica do Google Drive (somente leitura, quase nunca muda). */
+  editionsDrive: 3600,
 } as const;
 
 /** Eventos aceitos do sistema administrativo e as tags que cada um invalida (lista fechada). */

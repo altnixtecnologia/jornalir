@@ -15,6 +15,8 @@ export async function GET(request: Request, { params }: RouteParams): Promise<Re
     kind: "cover",
     method: "GET",
     rangeHeader: request.headers.get("range"),
+    ifNoneMatch: request.headers.get("if-none-match"),
+    ifModifiedSince: request.headers.get("if-modified-since"),
     download: url.searchParams.get("download") === "1",
   });
 }
@@ -26,6 +28,8 @@ export async function HEAD(request: Request, { params }: RouteParams): Promise<R
     kind: "cover",
     method: "HEAD",
     rangeHeader: request.headers.get("range"),
+    ifNoneMatch: request.headers.get("if-none-match"),
+    ifModifiedSince: request.headers.get("if-modified-since"),
     download: false,
   });
 }
