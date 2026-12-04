@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isTrustedR2PublicUrl } from "../../../lib/editorial/r2PublicBases";
 
 /**
  * Proxy same-origin só pra permitir `canvas.drawImage`/`toBlob` no editor
@@ -6,13 +7,13 @@ import { NextRequest, NextResponse } from "next/server";
  * `<img>` carregado direto da URL pública do R2 "mancha" o canvas (erro de
  * segurança ao tentar ler os pixels). Não é um mecanismo de storage novo:
  * só re-serve, no mesmo domínio, um objeto que já é público no R2; por
- * isso a trava abaixo (prefixo exato de `R2_PUBLIC_BASE_URL`) existe pra
+ * isso a trava abaixo (origem exata dos endereços públicos do bucket) existe pra
  * nunca virar um proxy aberto para qualquer URL arbitrária da internet.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const url = request.nextUrl.searchParams.get("url");
-  const base = process.env.R2_PUBLIC_BASE_URL;
-  if (!url || !base || !url.startsWith(base.replace(/\/$/, ""))) {
+  // Origem exata de R2_PUBLIC_BASE_URL (ou de R2_PUBLIC_BASE_URL_ALIASES, para o futuro domínio de mídias).
+  if (!url || !isTrustedR2PublicUrl(url)) {
     return NextResponse.json({ error: "URL de imagem inválida." }, { status: 400 });
   }
 

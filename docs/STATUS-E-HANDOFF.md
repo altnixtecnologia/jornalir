@@ -1,5 +1,19 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (57) — Fotos convertidas no navegador + plano do domínio próprio do R2 — SOMENTE LOCAL
+
+- Branch `feat/imagens-navegador-20261204`: o editor redimensiona (lado maior 2560) e gera WebP no navegador, com
+  orientação EXIF aplicada, alfa preservado e plano B (envia o original). O servidor mantém as validações, não recomprime
+  WebP e no plano B passa a aplicar `autoOrient` (corrige fotos de celular que ficavam deitadas).
+- Medição real (Chrome, imagem sintética 4000×3000): 2,44 MB enviados → 421 KB; servidor deixa de converter. Fotos reais
+  no celular: pendente (exige envio real). Lote de 12 fotos: 28,0 → 4,8 MB, memória estável. Testes 29/29, `tsc` 0.
+  Doc: `docs/IMAGENS-CONVERSAO-NAVEGADOR-20261204.md`.
+- Domínio futuro de mídias preparado sem mudar nada hoje: `R2_PUBLIC_BASE_URL_ALIASES` (opcional) e `media-proxy` com
+  origem exata (corrige `startsWith` que aceitava `pub-….r2.dev.outro-dominio.com`; rota sem login — exigir sessão
+  fica como recomendação). Matérias dos PDFs: imagens não são extraídas do PDF; nada a mudar na captura.
+- Plano R2 (sem alterações): `informativoregional.net` está na eNom, não na Cloudflare; domínio próprio exige zona na
+  Cloudflare. Migração gradual com os dois hosts aceitos e `r2.dev` mantido. Doc: `docs/PLANO-R2-DOMINIO-PROPRIO-20261204.md`.
+
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 
 Autorizada pelo proprietário. Sem postagem real nem envio pelo Telegram. Portal, DNS, WhatsApp, credenciais e fotografias
