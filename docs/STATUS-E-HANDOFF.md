@@ -1,5 +1,14 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (60) — PUBLICADO: permissões por rede (Facebook/Instagram) e leitura do painel
+
+- Migration `20261208100000` aplicada sozinha. Só o IR Controle foi publicado: `dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`,
+  gerado do commit `d8b16254`. Rollback: `dpl_9UF3YxwHFz4cFPHmHEs7bGcRXTsc` + SQL em `supabase/rollback/`.
+- Silas e Elizeu passam a ver o painel e a publicar em cada rede (concessões novas). Facebook continua em homologação,
+  Instagram continua como estava, e não houve postagens reais. Os demais módulos seguem locais.
+- Pendente: push de `d8b16254` (precisa de confirmação) e conferência visual com os dois logados. Detalhes na seção 6 de
+  `docs/PERMISSOES-REDES-SOCIAIS-20261204.md`.
+
 ## 04/12/2026 (56) — Permissões das redes sociais por rede (Silas não publicava) — SOMENTE LOCAL
 
 - Causa: as políticas RLS de `social_publication_settings`/`social_publications` liam a tabela antiga

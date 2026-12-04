@@ -103,3 +103,38 @@ Independe do DNS e dos módulos de otimização. Só esta branch.
   - A CHECK e as linhas concedidas ficam, sem efeito.
   - Nenhum pedido, publicação ou auditoria é alterado.
 - Nunca reverter para `has_staff_module_access` nas políticas.
+
+## 6. Publicação realizada (04/12/2026, autorizada pelo proprietário)
+
+Escopo: só esta correção. Os módulos de otimização (portal, importação, fotos e Jornal Online) continuam locais.
+
+- **Compatibilidade:** antes de aplicar, a produção estava assim:
+  - ledger até `20261205100000`, alvo ausente;
+  - políticas ainda em `has_staff_module_access`;
+  - CHECK com 40 pares (a migration acrescenta só os 2 novos);
+  - 67 linhas de permissão;
+  - Facebook desligado e em homologação, Instagram ligado;
+  - nenhuma publicação em andamento.
+
+  As RPCs da produção eram idênticas às da base `a69bfe93` (diferença só de quebras de linha).
+- **Migration `20261208100000`:** aplicada sozinha, em transação, com registro no ledger (HTTP 201). Depois disso:
+  - políticas em `staff_can_see_module`;
+  - as 5 RPCs usando permissão por rede;
+  - CHECK validado;
+  - linhas antigas inalteradas (mesmo md5);
+  - 6 concessões novas: Silas, Elizeu e Marcelo (admin), cada um com Facebook e Instagram;
+  - configurações das redes inalteradas.
+- **Sessões simuladas** (transação desfeita), para Silas e Elizeu: painel visível, Facebook, Instagram e portal liberados;
+  configuração e histórico legíveis.
+- **Deploy:**
+  - só o IR Controle (`jornalir-sistema`), a partir do commit local `d8b16254` (`git archive` + build pré-gerado na CLI);
+  - `dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`, promovido;
+  - o build contém as opções "Publicar no Facebook/Instagram" da tela de usuários;
+  - `controle.altnix.com.br`: `/login` 200, telas internas 307 sem sessão, crons 401.
+- **Sem postagens reais.** Os modos do Facebook (homologação) e do Instagram foram preservados.
+- **Rollback pronto:**
+  - código: `vercel promote dpl_9UF3YxwHFz4cFPHmHEs7bGcRXTsc`;
+  - banco: `supabase/rollback/20261208100000_social_network_publish_permissions.rollback.sql`, testado (R1–R4).
+- **Pendente:** push do commit `d8b16254` para a linha de produção no GitHub. Foi bloqueado nesta sessão e precisa de
+  confirmação do proprietário; o deploy não depende dele. Falta também a conferência visual pelo proprietário com
+  Silas/Elizeu logados.
