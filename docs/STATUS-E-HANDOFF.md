@@ -1,5 +1,29 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (75) — Encerramento da consolidação local; configuração dos testes; portal obrigatório × opcional; retrato final de B agendado
+
+- **Consolidação concluída:**
+  - `integracao/consolidacao-20261206` preservada; o conteúdo integrado é o de `f1f5ee8c`;
+  - este registro só acrescenta documentação;
+  - sem novos testes, builds, auditorias, importações, push, deploy ou migration;
+  - NFS-e (checkout principal) e campainha (`feat/campainha-eventos-20261204`) intactas e fora da branch.
+- **Configuração dos testes:** em `docs/CONSOLIDACAO-EXECUCAO-20261206.md` §8.
+  - `NODE_OPTIONS=--conditions=react-server` para tudo que importa `server-only` (IR Controle e portal);
+  - `usuarios-modal-cadastro-compacto` roda da raiz;
+  - importador com `node --test` em `scripts/legacy-audit`;
+  - build só com o `next` 15.5.29 de cada app.
+- **Portal, obrigatório × opcional (§9):**
+  - obrigatório: código e variáveis públicas existentes (as views já estão no banco);
+  - `PORTAL_REVALIDATE_SECRET` (`jornalir` e `jornalir-sistema`) e `PORTAL_REVALIDATE_URL`: recomendados para
+    atualização imediata; sem eles, a expiração é de 60 s;
+  - Vault e migration `20261207100000`: opcionais, só para programadas; sem eles, as programadas aparecem em até 60 s.
+  - A migration não tem arquivo em `supabase/rollback/`: o rollback é `drop trigger` e `drop function`.
+- **Medição B:** o retrato final (mesmo SQL do início, `piloto-a.sql`, 1 consulta somente leitura) está agendado
+  localmente para 06/12 03:37:10 UTC. Comparação com o início (05/12 03:37) e a linha de base A depois disso.
+  CPU/memória, mensagens do Realtime e invocações da Vercel dependem dos painéis (não consultados).
+- **Próximo:** apresentar a medição B, depois aguardar a autorização da publicação A (IR Controle) e a definição da
+  campainha.
+
 ## 06/12/2026 (74) — Consolidação local executada: `integracao/consolidacao-20261206` (sem push/deploy)
 
 - **Base e módulos:** base `f88e4a93`; integrados na ordem do plano:

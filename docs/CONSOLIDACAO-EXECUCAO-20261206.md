@@ -134,7 +134,7 @@ Rodadas uma a uma, sem e com `NODE_OPTIONS=--conditions=react-server`:
    - `PORTAL_REVALIDATE_URL=https://<portal>/api/revalidar` em `jornalir-sistema`;
    - no importador, quando usado.
 2. Opcional para programadas: Vault `portal_revalidate_url` e `portal_revalidate_secret`, depois a migration
-   `20261207100000`. Rollback: `supabase/rollback/` correspondente ou `drop trigger`; sem ela, as programadas aparecem
+   `20261207100000`. Rollback: `drop trigger` e `drop function` (ver seção 9); sem ela, as programadas aparecem
    em até 60 s.
 3. Redeploy do IR Controle só para ler as variáveis novas (ou na próxima publicação).
 4. Guarda com `-ProjectId prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`; build (≈19 leituras da home no build), deploy prebuilt,
@@ -159,3 +159,50 @@ Rodadas uma a uma, sem e com `NODE_OPTIONS=--conditions=react-server`:
   versões principais coincidem. O build de produção (contêiner) instala do lockfile da branch.
 - Atenção operacional: usar o `next` de cada app (`apps/*/node_modules/.bin/next`, 15.5.29). O da raiz é 14.2.33 e gera
   erros falsos.
+
+## 8. Configuração correta para executar os testes (registrada em 05/12, sem nova execução)
+
+Executor: `tsx --test` (TypeScript) e `node --test` (importador). Os apps não têm script `test` no `package.json`.
+
+| Conjunto | Diretório de execução | Comando |
+|---|---|---|
+| IR Controle, testes que importam `server-only` (Contratos, Financeiro/Asaas, NFS-e, `edition-pdf-proxy`, `etapa2-pendencias`, `visual-capture-draft`) | `apps/sistema` | `NODE_OPTIONS=--conditions=react-server ../../node_modules/.bin/tsx --test test/<arquivo>.test.ts` |
+| IR Controle, demais testes | `apps/sistema` | `../../node_modules/.bin/tsx --test test/<arquivo>.test.ts` (a condição também não atrapalha os testes direcionados desta consolidação) |
+| `usuarios-modal-cadastro-compacto` (lê `apps/sistema/src/...` relativo à pasta atual) | **raiz do repositório** | `node_modules/.bin/tsx --test apps/sistema/test/usuarios-modal-cadastro-compacto.test.ts` |
+| Portal (`apps/site/test/**`) | `apps/site` | `NODE_OPTIONS=--conditions=react-server ../../node_modules/.bin/tsx --test test/<arquivo>.test.ts` |
+| Importador | `scripts/legacy-audit` | `node --test lib/*.test.mjs` (precisa de `cheerio` em `scripts/legacy-audit/node_modules`) |
+| Tipos | `apps/sistema` ou `apps/site` | `../../node_modules/.bin/tsc --noEmit` |
+| Build local | `apps/sistema` ou `apps/site` | **`node_modules/.bin/next build` do próprio app (15.5.29)**; nunca o `next` da raiz (14.2.33) |
+
+Observações:
+- Sem a condição `react-server`, `import "server-only"` lança erro no Node puro: foi a causa de 23 das 24 falhas
+  "preexistentes". Sem ela, os testes falham sem que haja defeito no código.
+- O build do portal pré-renderiza a home (`revalidate = 60`) e precisa de dados. Localmente, usar o PostgREST simulado
+  (`apps/site/test/cache/mock-postgrest.mjs`). O build do IR Controle só precisa de valores públicos do Supabase,
+  podendo ser fictícios.
+- Depois de um build local, restaurar `apps/*/next-env.d.ts` e `package-lock.json` se o Next os reescrever.
+- Rodar em sequência, só o conjunto do módulo alterado. A suíte completa (973) só com motivo.
+
+## 9. Portal — o que é obrigatório e o que é opcional
+
+| Item | Obrigatório? | Sem ele |
+|---|---|---|
+| Código consolidado (cache inteligente, galerias, publicidades, Jornal Online) e as variáveis públicas já existentes do portal (`NEXT_PUBLIC_SUPABASE_*`, `NEXT_PUBLIC_SITE_URL`, gateways) | **Sim** | — |
+| Views públicas (`public_articles`, `public_article_media`, `public_article_placements`, `public_site_ad_*`, `public_editorial_sections`, `public_localities`, `site_offer_settings`) | **Sim, e já existem no banco publicado** (conferido) | — |
+| `PORTAL_REVALIDATE_SECRET` no projeto `jornalir` (48+ caracteres) | Recomendado (atualização imediata) | `/api/revalidar` responde 503. O conteúdo ainda se atualiza pela expiração: **60 s** para matérias/home, 3600 s para categorias/localidades e para a lista de edições do Drive |
+| `PORTAL_REVALIDATE_SECRET` + `PORTAL_REVALIDATE_URL` no projeto `jornalir-sistema` | Recomendado, junto com o item anterior (mesmo segredo) | O IR Controle não avisa o portal (os 31 pontos ficam inertes); vale a expiração acima |
+| Vault `portal_revalidate_url` / `portal_revalidate_secret` | **Opcional**, só para publicações programadas | O gatilho não faz nenhuma chamada |
+| Migration `20261207100000` (gatilho de entrada/saída do ar) | **Opcional**, só para publicações programadas pelo `pg_cron` e SQL manual | A matéria programada aparece no portal em até **60 s** após o `pg_cron` publicá-la |
+
+Ordem segura, se os opcionais forem aplicados:
+1. Segredo nos dois projetos.
+2. Publicação do portal.
+3. Vault.
+4. Migration.
+
+Aplicar a migration antes do Vault não quebra nada: o gatilho fica inerte.
+
+Rollback de cada item:
+- variáveis: remover e fazer redeploy (volta à expiração);
+- migration (não há arquivo em `supabase/rollback/`): `drop trigger if exists articles_notify_portal_visibility on public.articles; drop function if exists public.notify_portal_article_visibility();`;
+- código: `vercel promote <deployment anterior do portal>`, registrado antes de publicar.
