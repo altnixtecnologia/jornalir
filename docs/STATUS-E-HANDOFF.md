@@ -1,5 +1,49 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (73) — Planejamento da consolidação geral (sem merge/push/deploy)
+
+- **Plano:** `docs/CONSOLIDACAO-GERAL-PLANO-20261205.md` (módulos → branches, ancestralidade, conflitos simulados em
+  memória, dependências, sequência, não publicados, testes físicos, 24 falhas, `VERCEL_TOKEN`).
+- **Código sem conflitos sobre `f88e4a93`.** Único arquivo de código compartilhado: `mediaStorage.r2.ts` (mescla
+  automática). Conflitos só em STATUS (todos os passos) e CLAUDE/AGENTS (Jornal Online; seções complementares).
+- **Integrar o Jornal Online, que já contém os módulos 1/2 do portal; não integrar `feat/portal-cache-inteligente`
+  separadamente.**
+  - Não integrar `docs/desperdicios` nem a campainha.
+  - D1–D6, P0 e permissões das redes já estão na linha.
+- **Antes do portal:** migration `20261207100000` (não aplicada) e `PORTAL_REVALIDATE_SECRET/URL`.
+  - A doc do módulo 1 cita o projeto errado (`altnix-informativo`); o correto é `jornalir`. Corrigir na integração.
+- **IR Controle pode ser publicado antes do portal:** a revalidação fica inerte sem as variáveis.
+- **24 falhas classificadas:** Jornal Online 1 (alta para esta consolidação), Financeiro/Asaas 4, NFS-e 5, Contratos 11,
+  Etapa 2 1, Usuários 1, Captura visual 1. Sem correção.
+- **`VERCEL_TOKEN`:** nenhum script, workflow ou tarefa agendada dos dois repositórios depende dele (só documentos).
+  Outras pastas do OneDrive não verificadas. Mantido; guarda obrigatória.
+- **Sequência:** fechar B → P0 real → integração local → publicar IR Controle → publicar portal (com migration) →
+  importador → campainha após o piloto.
+
+## 05/12/2026 (72) — Local: vínculos Vercel regularizados; `VERCEL_TOKEN` antigo localizado; guarda; dependências entre worktrees
+
+- **Vínculos:** `regularizar-vinculos-vercel.ps1 -Apply` (autorizado) nos 6 vínculos do time antigo.
+  - Raiz do Site-sistema: vínculo removido.
+  - `apps/sistema` (Site-sistema, captura-visual, ir-controle, ir-controle-release): → `prj_feFmo15MHIg709l6QFW27LLnJhpU`.
+  - `apps/site` (Site-sistema): → `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`.
+  - Backups `project.json.time-antigo-20261205.bak` conferidos; vínculos válidos inalterados.
+- **`VERCEL_TOKEN` antigo:** variável de **usuário** do Windows (HKCU\Environment), herdada por toda sessão.
+  - Válido na conta antiga (só `team_ZeE622…`; 403 no projeto oficial).
+  - Mantido sem exclusão/revogação; remover ou revogar depende do proprietário.
+- **Guarda:** `scripts/vercel-guarda-conta.ps1 -ProjectId <id>`, somente leitura, obrigatória antes de qualquer
+  comando `vercel`.
+  - Testada: bloqueia com o token herdado, com projeto não oficial e com a sessão do CLI expirada (05:19 UTC; o CLI
+    renova no próximo uso no contêiner).
+- **Registros:** identificadores oficiais e procedimento seguro em `CLAUDE.md`/`AGENTS.md` (seção 05/12/2026) e
+  `docs/VERCEL-VINCULOS-LOCAIS-20261205.md`.
+- **Dependências:** junções `node_modules` entre worktrees inventariadas em `docs/DEPENDENCIAS-LOCAIS-WORKTREES.md`.
+  Nada removido nem instalado.
+- **Notificações:** branch `feat/preferencias-notificacao-inicial-20261205`, entrada (71) lá. Não publicada.
+  - Consentimento explícito: a sugestão inicial (Agenda e importantes ligados; administrativos comuns desligados; som e
+    vibração ligados) só vale quando a pessoa confirma.
+  - O teste vai direto ao dispositivo solicitado.
+- **Janela B:** preservada até 06/12 03:37 UTC. Sem push, deploy, migration ou escrita em produção.
+
 ## 05/12/2026 (71) — Local: preferências com consentimento explícito e teste direto do dispositivo; janela B preservada
 
 - **Por que ninguém tinha preferências:**
