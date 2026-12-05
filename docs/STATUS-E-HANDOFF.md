@@ -1,5 +1,27 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (70) — PUBLICADO: etapa B (D1/D2/D3/D6 no IR Controle); teste da P0 bloqueado por falta de preferência
+
+- **GitHub:** fast-forward `db091be3..356618c8` na linha de produção. Sem campainha (`aace2a11`/`39a896bc` só na branch
+  experimental).
+- **Vercel:**
+  - IR Controle = `jornalir-sistema` `prj_feFmo15MHIg709l6QFW27LLnJhpU` (domínio `controle.altnix.com.br`);
+  - portal = `jornalir` `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`, **não publicado**;
+  - os vínculos locais `prj_5fwC…`/`prj_517b…` são antigos (404): não usar.
+  - Promovido `dpl_G7E2vbreJfe3ki4zgt25e3HeR6Mf`. Rollback: `vercel promote dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`.
+  - Sem migration.
+- **P0 real NÃO enviado:** o proprietário não tem registro em `notification_preferences` e a rota descarta aparelhos sem
+  preferência. A equipe toda tem 0 preferências e 0 entregas em 30 dias.
+  - Liberar: o proprietário salva `/sistema/preferencias-notificacoes` e o roteiro `p0-04` é refeito.
+- **Janela de 24 h de B iniciada às 03:37 UTC de 05/12.** Linha de base A: WAL 117/min = 77% do banco de madrugada,
+  com 0 consultas do sininho (aba esquecida). Abas abertas só recebem D1/D2 ao recarregar.
+- **Campainha (local):** o desligamento agora também alcança navegador que perdeu o aviso `control`:
+  - o próximo acontecimento real reenvia o desligamento (no máximo 1/min, sem consulta periódica);
+  - o navegador desconectado é recusado ao reentrar e volta ao D1/D2 após 3 recusas;
+  - pior caso sem acontecimentos: até a renovação do token (~1 h), recebendo nada, com a contagem de 5 min correta.
+  - Banco descartável 36/36.
+- **Detalhes:** `docs/PUBLICACAO-ETAPA-B-20261205.md`. F2 e C aguardam autorização específica.
+
 ## 04/12/2026 (67) — PUBLICADO: P0 dos pushes (migration 20261209100000, commit db091be3)
 
 - O GitHub recebeu `311f3d74..db091be3` (fast-forward). Migration aplicada sozinha e registrada no ledger. Sem deploy.
