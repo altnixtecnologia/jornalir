@@ -165,6 +165,8 @@ export async function uploadLegacyImageToR2(articleSlug, sortOrder, orig, keySuf
       Key: storagePath,
       Body: finalBuf,
       ContentType: finalMime,
+      // 04/12/2026 — igual ao upload do sistema (mediaStorage.r2.ts): nome único => o conteúdo dessa URL nunca muda.
+      CacheControl: "public, max-age=31536000, immutable",
     }),
   );
 
@@ -294,7 +296,9 @@ export async function reconcileArticleImages(sb, articleId, expectedRefs, { arti
     } else {
       await throttle();
       const result = await downloadImage(ref.src);
-      if (result.ok && addOnly) result.keySuffix = createHash("sha1").update(normalized).digest("hex").slice(0, 10);
+      // 04/12/2026: nome SEMPRE único por imagem de origem (antes só no addOnly). A correção de capa reutilizava
+      // legacy/<slug>/0.<ext> e sobrescrevia um objeto ainda referenciado; com nome único, cache imutável é seguro.
+      if (result.ok) result.keySuffix = createHash("sha1").update(normalized).digest("hex").slice(0, 10);
       if (!result.ok) {
         if (imageExceptionsFile) {
           await appendFile(

@@ -202,6 +202,98 @@ produção; as medições fizeram só leituras.
 - **WhatsApp:** (A) automático, preservado. (B) atendimento: só identificado o que existe (painel `sistema/whatsapp`,
   migration `20261120340000` não aplicada); nada implementado.
 
+## 04/12/2026 (54) — Sincronização de matérias do site legado: 37 importadas + 2 galerias completadas (PRODUÇÃO, autorizado)
+
+Numeração: 50 e 51 = Instagram (`fix/perfil-mostrar-senha-20261202`); 52 e 53 = Módulo 1 de cache
+(`feat/portal-cache-inteligente-20261203`, `66145a0a`, intocada). Esta entrada está na branch
+`feat/sync-materias-20261204` (worktree `C:/JornalIR-worktrees/sync-materias-20261204`, base `a69bfe93`), commit
+local autorizado; sem push, merge ou deploy; nenhuma migration.
+
+**Importador reaproveitado:** `scripts/legacy-audit/sync-recent.mjs` + `report-sync-recent.mjs` (os mesmos de 18/10,
+28/10 e 29/10). Nenhum importador novo. Dependências: junção para `node_modules` da pasta principal (nada instalado).
+
+**Dry-run de 04/12/2026 ~09:10 (somente leitura: site legado + SELECTs no Supabase; nada no R2):**
+
+| Item | Valor |
+| --- | --- |
+| Última matéria do portal (qualquer origem) | "CIS AMESC AVANÇA NA REESTRUTURAÇÃO…", 01/12/2026 13:41 (legado) |
+| Corte (margem de 1 dia) / período comparado | 30/11/2026 / 30/11 a 04/12/2026 |
+| Período das novas | 01/12/2026 14:18 a 04/12/2026 08:44 |
+| Itens nas listagens / candidatas únicas | 204 / 55 |
+| **Novas elegíveis** | **32** (143 imagens) |
+| Já existentes | 23 (21 idênticas, 2 divergentes) |
+| Duplicata manual / revisão / quarentena / rejeitadas / falhas | 0 / 0 / 0 / 0 / 0 |
+| Categorias (novas) | geral 15, sociais 8, esportes 4, política 2, saúde 2, polícia 1 (agricultura e colunistas: nada no período) |
+
+**Correções no importador (locais):**
+- `lib/parse.mjs`: a galeria era cortada em 20 fotos (limite da auditoria de 26/09). Agora fica completa, na ordem
+  original. No período: 1 nova (42 fotos) e 2 já importadas ("BOM PÚBLICO PRESTIGIA…" faltam 13; "ADMINISTRAÇÃO
+  MUNICIPAL DE MAMPITUBA…" faltam 27). Essas 2 aparecem como "alterada no site" no relatório só por causa do corte —
+  não são edições do site. Completar exige autorização (mexe em matéria existente). Matérias históricas mais antigas
+  com mais de 20 fotos não foram levantadas (evitar varrer o acervo).
+- `report-sync-recent.mjs`: relatório de divergências (`lib/divergence.mjs`), imagens pendentes, galerias
+  truncadas, distribuição por categoria e estimativa de consumo; relatório datado
+  (`docs/LEGADO-DRY-RUN-sync-recent-20261204.md`), sem sobrescrever o de 18/10; cria `output/` se faltar.
+- `sync-recent.mjs`: no máximo UM aviso consolidado ao portal (`article`,`media`) no fim do `--commit`, só com
+  `PORTAL_REVALIDATE_URL`/`SECRET` configurados (`lib/portal-notify.mjs`). Hoje não configurado = não envia; o portal
+  em produção ainda não usa o cache do Módulo 1, então as matérias aparecem sem invalidação.
+- Testes `scripts/legacy-audit`: 43/43 (31 anteriores + 12 novos, inclusive `complete-galleries`).
+
+**Limites do site de origem:** não publica município (as matérias entram com localidade "geral", como antes) nem
+data de edição; autor = rótulo `.post-cat` (ex.: "Assessoria"); legenda só na capa e na galeria; crédito só na galeria.
+
+**Estimativa da importação efetiva:** 143 downloads do site legado; ~528 requisições ao Supabase; 143 PUT + 143 GET de
+conferência no R2; até 25 MB de imagens originais (antes da conversão WebP). A execução repete o crawl (~260
+requisições ao site legado, ~70 s).
+
+**Importação real (autorizada pelo proprietário, 04/12/2026 ~13:21):**
+`sync-recent.mjs --commit --publish-recent`. O crawl foi refeito e trouxe 5 matérias publicadas no site depois do
+dry-run, incluídas pelos mesmos critérios.
+
+| Item | Resultado |
+| --- | --- |
+| Candidatas únicas / já existentes (não tocadas) | 60 / 23 |
+| **Matérias criadas** | **37** (01/12 14:18 a 04/12 11:21), `published`, `origin=legacy_site`, `notification_mode=none` |
+| Imagens enviadas ao R2 e vinculadas | 269 (0 falhas; maior galeria: "FORMATURA DO PROERD…", 120 fotos) |
+| Falhas de matéria | 0 |
+| Aviso ao portal | não enviado (não configurado; o portal em produção lê ao vivo) |
+
+**Galerias completadas** (`scripts/legacy-audit/complete-galleries.mjs`, novo: alvo por `external_id` e
+`reconcileArticleImages` em modo `addOnly`). O script simula antes e aborta se as faltantes não forem o final da galeria:
+- "BOM PÚBLICO PRESTIGIA…" (15490801): +13, agora 33/33;
+- "ADMINISTRAÇÃO MUNICIPAL DE MAMPITUBA…" (15490873): +27, agora 47/47.
+
+Capa, vínculos, ordem, legendas e créditos existentes foram mantidos. Título, subtítulo, corpo, status, slug e data
+ficaram inalterados (conferido). Só o `updated_at` mudou, por gatilho ao vincular imagens.
+
+**Conferências:**
+- **Banco:** `articles` +37; `article_external_sources` +37; `article_media` +309; `media_assets` +309 (269 + 40).
+- **Datas e unicidade:** `published_at` é igual à data original em todas as 37; há 1 capa por matéria, a ordem é contínua
+  e os 37 `external_id` são distintos. Nenhum título repetido no banco.
+- **Notificações:** sem mudança em `notification_events` (30), `notification_outbox` (0), `notification_deliveries` (0),
+  `native_push_deliveries` (23), `site_push_deliveries` (0) e `admin_notifications` (2).
+- **Matérias anteriores:** das 163 publicadas anteriores comparadas (retrato antes e depois), 161 estão idênticas. As
+  outras 2 são as das galerias completadas.
+- **Segunda execução** (sem `--commit`): 0 novas, 20/20 já existentes; galerias com 0 faltando.
+- **Portal `jornalir.vercel.app`:**
+  - as 39 páginas (37 novas + 2 completadas) respondem 200 com o título; as galerias aparecem inteiras;
+  - `/editoria/geral` lista as novas no topo;
+  - a home mostra destaques curados (`public_article_placements`), e a importação não cria destaques (como antes);
+  - no R2, capa e última imagem de cada matéria responderam 74/74.
+- **Testes:** `scripts/legacy-audit` 43/43.
+
+**Pendências registradas para tratamento posterior:**
+1. Identificar matérias históricas com galerias incompletas por causa do antigo limite de 20 imagens. Devem ser
+   completadas com `complete-galleries.mjs` (por `external_id`), após levantamento controlado e sem varrer o acervo de
+   uma vez.
+2. Investigar os títulos repetidos do site antigo ("Santa Rosa do Sul/AMESC", "Zé Milton", lotes de 28 e 29/10):
+   republicações com `external_id` novo.
+3. Corrigir o teste `usuarios-modal-cadastro-compacto`, que monta o caminho a partir do diretório de execução.
+4. Concluir a auditoria e a publicação do Módulo 1 de cache (`66145a0a`). A migration `20261207100000` não está
+   aplicada e `/api/revalidar` não está em produção. Ao publicar, configurar `PORTAL_REVALIDATE_URL`/`SECRET` também
+   no ambiente do importador.
+5. Concluir o módulo de integração com o Instagram (`701248db`, `caf37d47`, commits locais).
+
 ## 03/12/2026 (53) — Portal, Módulo 1: ajustes após a revisão preliminar do ChatGPT — SOMENTE LOCAL
 
 A entrada continua a (52), na mesma branch; a numeração pula 50 e 51, que estão na branch do Instagram. Detalhes na

@@ -182,7 +182,10 @@ export function parseArticlePage(html, url) {
     coverSource,
     coverCaption,
     galleryImageCount: galleryImages.length,
-    galleryImages: galleryImages.slice(0, 20),
+    // 04/12/2026: galeria completa, na ordem original. O limite antigo de 20 (auditoria de 26/09) cortava galerias
+    // reais de 33-47 fotos na importação. Efeito colateral conhecido: o source_hash de matérias antigas com mais de 20
+    // fotos passa a diferir — o relatório de divergências as aponta como "alterada no site" (nunca sobrescreve).
+    galleryImages,
     additionalImageCount: nonCoverGallery.length,
   };
 }
