@@ -147,5 +147,6 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
   - sem builds desnecessários nem testes pesados simultâneos;
   - sem serviços, crons ou conexões criados só para medir;
   - consumo significativo exige aviso prévio.
+- **Exceções justificadas (aprovadas pelo proprietário, mantidas como estão):** Financeiro/Asaas; WhatsApp automático; Instagram/Facebook; publicações programadas e liberação de edições; renovação de tokens; rotação local de anúncios; TV da Pauta a 15 s (60 s com a aba oculta). Funcionam por periodicidade ou integração própria por serem mais simples, confiáveis ou exigidos pelo serviço externo; mudar qualquer uma exige nova aprovação individual. Não aplicar D5 nem unificar os 4 crons sem decisão específica.
 - **Medir antes e depois**, separando medido de estimado, e processamento, transferência, consultas e custo comprovado.
 - Referência: `docs/REVISAO-ARQUITETURAL-EVENTOS-20261204.md`.
