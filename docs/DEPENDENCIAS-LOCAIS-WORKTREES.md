@@ -27,10 +27,17 @@ Para não reinstalar dependências a cada worktree, várias pastas `node_modules
 | portal-cache-20261203 | consolidacao | consolidacao | consolidacao |
 | push-cron-p0-20261204 | consolidacao | Site-sistema | — |
 | preferencias-notificacao-20261205 | campainha-eventos | campainha-eventos | — |
+| consolidacao-20261206 (06/12) | jornalir-integracao (direto) | jornalir-integracao (direto) | jornalir-integracao (direto) |
 
 Resolvendo as cadeias, quase tudo termina em `jornalir-integracao-20261127` (raiz) e em `Site-sistema/apps/sistema`
 ou `apps/site`. Atenção: o checkout principal está em outra branch (NFS-e); trocar dependências ali afeta todas as
 worktrees ligadas a ele.
+
+Extras de 06/12:
+- `consolidacao-20261206/scripts/legacy-audit/node_modules` → `Site-sistema/scripts/legacy-audit/node_modules` (cheerio etc.; mesma origem do `sync-materias-20261204`).
+- **Use o `next` de cada app** (`apps/sistema/node_modules/.bin/next`, `apps/site/node_modules/.bin/next`, 15.5.29). O `node_modules/.bin/next` da raiz é 14.2.33 e produz erros falsos (`createClientModuleProxy`, `canvas`).
+- A raiz do `Site-sistema` não tem `@pdf-lib/fontkit` (checkout em outra branch); a de `jornalir-integracao-20261127` tem.
+- Testes que importam `server-only` exigem `NODE_OPTIONS=--conditions=react-server`; `usuarios-modal-cadastro-compacto` roda da raiz.
 
 ## Regras para agentes
 

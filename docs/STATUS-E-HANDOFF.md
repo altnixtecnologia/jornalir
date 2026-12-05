@@ -1,5 +1,37 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (74) — Consolidação local executada: `integracao/consolidacao-20261206` (sem push/deploy)
+
+- **Base e módulos:** base `f88e4a93`; integrados na ordem do plano:
+  1. Jornal Online com os módulos 1/2 do portal (`f9fa7b29`);
+  2. imagens (`23863bd5`);
+  3. importador (`a094555b`);
+  4. notificações (`fad6b6ee`);
+  5. Vercel/docs (`b48ce851`).
+- **Correções da integração:**
+  - projeto do portal na doc de revalidação (`b0e9aa87`);
+  - constante do R2 após os imports (`cbe75524`);
+  - exceções justificadas nas diretrizes (`959c2597`).
+- **Fora da integração:** campainha, cache isolado, D1–D6, P0, redes e `docs/desperdicios`.
+- **Testes direcionados:**
+  - sistema 48/48;
+  - portal 46/46;
+  - importador 43/43;
+  - `edition-pdf-proxy` 15/15 com `--conditions=react-server`.
+- **Verificação estática e builds:** `tsc` 0 nos dois apps. `next build` OK nos dois:
+  - sistema sem variáveis do portal;
+  - portal contra o PostgREST simulado, 19 leituras no build (home `revalidate = 60`).
+- **24 falhas preexistentes = ambiente de teste, não defeito.** 23 importam `server-only` e passam com
+  `NODE_OPTIONS=--conditions=react-server`; 1 passa executada da raiz. Nenhum código de Financeiro, Asaas, NFS-e ou
+  Contratos alterado.
+- **Banco publicado (1 consulta somente leitura):**
+  - objetos usados existem;
+  - pendentes: `20261207100000` (portal) e 7 de NFS-e já pendentes antes.
+  - IR Controle funciona sem a migration e sem `PORTAL_REVALIDATE_*`.
+- **Publicação proposta:** A) IR Controle sem migration (rollback `dpl_G7E2vbre…`); B) portal com variáveis, migration
+  opcional e deploy. Detalhes em `docs/CONSOLIDACAO-EXECUCAO-20261206.md`.
+- **Medição B:** preservada.
+
 ## 05/12/2026 (73) — Planejamento da consolidação geral (sem merge/push/deploy)
 
 - **Plano:** `docs/CONSOLIDACAO-GERAL-PLANO-20261205.md` (módulos → branches, ancestralidade, conflitos simulados em
