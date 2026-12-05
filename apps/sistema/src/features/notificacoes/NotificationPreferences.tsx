@@ -14,9 +14,9 @@ import {
 } from "../../lib/notifications/notificationPreferenceDefaults";
 
 const OPTIONS: { id: keyof Flags; label: string; description: string }[] = [
-  { id: "ordinary_enabled", label: "Avisos administrativos", description: "Notificações sobre atividades do sistema. O teste do dispositivo usa este tipo." },
+  { id: "agenda_enabled", label: "Convites e lembretes da Agenda", description: "Convites individuais para reuniões e lembretes de tarefas e pautas dirigidos a você." },
   { id: "urgent_enabled", label: "Avisos importantes", description: "Alertas relevantes do jornal, quando esse canal estiver ativo." },
-  { id: "agenda_enabled", label: "Avisos da Agenda", description: "Lembretes de tarefas e convites individuais para reuniões, no dispositivo em que você ativar o Web Push." },
+  { id: "ordinary_enabled", label: "Avisos administrativos comuns", description: "Notificações de rotina sobre atividades do sistema." },
   { id: "sound_enabled", label: "Permitir som", description: "Quando compatível com as permissões do celular." },
   { id: "vibration_enabled", label: "Permitir vibração", description: "Quando o sistema operacional e o dispositivo permitirem." },
 ];
@@ -61,12 +61,24 @@ export function NotificationPreferences(): JSX.Element {
   async function save(): Promise<void> {
     if (!profile || localPreview || saving) return;
     setSaving(true);
-    const { error } = await client.from("notification_preferences").upsert({
-      profile_id: profile.id,
-      app_kind: "sistema",
-      ...flags,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "profile_id,app_kind" });
+    const row = { profile_id: profile.id, app_kind: "sistema", ...flags, updated_at: new Date().toISOString() };
+    if (!saved) {
+      // Primeira confirmação: nunca sobrescreve uma linha criada nesse meio-tempo (outra aba ou aparelho).
+      const { data, error } = await client.from("notification_preferences")
+        .upsert(row, { onConflict: "profile_id,app_kind", ignoreDuplicates: true }).select("profile_id");
+      if (error) notify.error("Preferências não salvas", error.message);
+      else if (!data || data.length === 0) {
+        notify.warning("Preferências já existiam", "Suas preferências já estavam cadastradas e foram mantidas. Confira abaixo.");
+        await load();
+      } else {
+        setSaved(true);
+        window.dispatchEvent(new CustomEvent(NOTIFICATION_PREFERENCES_CHANGED_EVENT, { detail: { source: "preferences", saved: true, flags } }));
+        notify.success("Preferências confirmadas", "Suas preferências de notificação foram registradas.");
+      }
+      setSaving(false);
+      return;
+    }
+    const { error } = await client.from("notification_preferences").upsert(row, { onConflict: "profile_id,app_kind" });
     if (error) notify.error("Preferências não salvas", error.message);
     else {
       setSaved(true);
@@ -83,7 +95,7 @@ export function NotificationPreferences(): JSX.Element {
       <h2>Notificações do aplicativo</h2>
       <p className="helper-text">Escolha quais notificações push deseja receber nos dispositivos em que ativar o push (seção abaixo). Os avisos do sininho do sistema aparecem sempre, independentemente destas escolhas e da permissão do navegador. O Telegram da Agenda permanece independente.</p>
       {localPreview ? <p className="helper-text">Pré-visualização: configurações não são salvas.</p> : null}
-      {notice ? <p className="helper-text" role="status"><strong>{PREFERENCE_NOTICE_TEXT[notice]}</strong>{notice === "not_saved" ? " A sugestão abaixo liga apenas os avisos da Agenda; ajuste e salve." : null}</p> : null}
+      {notice ? <p className="helper-text" role="status"><strong>{PREFERENCE_NOTICE_TEXT[notice]}</strong>{notice === "not_saved" ? " Sugestão abaixo: Agenda e avisos importantes ligados, administrativos comuns desligados. Confira, altere se quiser e confirme." : null}</p> : null}
       {saved === null ? <p>Carregando preferências...</p> : (
         <>
           <div className="notification-preferences-list">
@@ -100,7 +112,7 @@ export function NotificationPreferences(): JSX.Element {
             ))}
           </div>
           <button type="button" className="form-action-primary" disabled={saving || localPreview} onClick={() => void save()}>
-            {saving ? "Salvando..." : "Salvar preferências"}
+            {saving ? "Salvando..." : saved ? "Salvar preferências" : "Confirmar preferências"}
           </button>
         </>
       )}
