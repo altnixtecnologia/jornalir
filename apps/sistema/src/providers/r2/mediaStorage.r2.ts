@@ -1,9 +1,9 @@
 import "server-only";
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import sharp from "sharp";
 
 /** Cabeçalho dos objetos com nome único (UUID): conteúdo imutável por URL. */
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
-import sharp from "sharp";
 
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 export const ALLOWED_IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif", "image/gif"];
