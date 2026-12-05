@@ -105,3 +105,31 @@ Não é preciso deploy na Vercel. Os módulos de otimização continuam locais.
 - Inserções feitas pelo sistema com `service_role` (fora da rota) não despertam na hora; são enviadas pelo job em até
   1 min.
 - Lembretes de horário (Agenda, cobertura, atraso) continuam com precisão de minuto pelo job, como antes.
+
+## 6. Publicação realizada (04/12/2026, autorizada)
+
+- **Antes:**
+  - ledger em `20261208100000`;
+  - função do cron idêntica à base (md5 `1747028a…`);
+  - nenhum objeto novo existente;
+  - filas em 0;
+  - 0 chamadas HTTP e 0 falhas na última hora.
+- **Commit e push:** commit `db091be3`; push fast-forward `311f3d74..db091be3` na linha
+  `solicitacoes-financeiro-contratos-irc-20261031`. O remoto não tinha divergências.
+- **Migration:** aplicada em transação com registro no ledger (HTTP 201). Sem deploy na Vercel.
+- **Depois:**
+  - ledger com `20261209100000`;
+  - 4 funções e 3 gatilhos presentes;
+  - o cron usa `push_work_pending()`;
+  - tabela de controle zerada e sem acesso para `authenticated`;
+  - `push_work_pending()` = falso; filas em 0.
+- **Custo [M]:** a primeira chamada por conexão é ≈ 14 ms (compilação e catálogo em cache, 2.573 blocos); as
+  seguintes ≈ 2 ms (≈ 17 blocos). As tabelas têm 1 a 3 blocos: não há varredura relevante.
+- **Observação de 6 min [M]:**
+  - job 2 bem-sucedido em todas as execuções, com 31–47 ms (221 ms na primeira, com cache frio);
+  - 0 falhas em todos os jobs;
+  - **0 chamadas à Vercel** sem trabalho;
+  - fila HTTP vazia;
+  - nenhum despertar (nenhum evento criado).
+- **Sem notificações reais.** O teste real com aparelho do proprietário continua opcional e depende de autorização.
+- **Rollback pronto:** `supabase/rollback/20261209100000_push_worker_condition_and_event_kick.rollback.sql`.

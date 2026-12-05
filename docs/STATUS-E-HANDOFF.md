@@ -1,5 +1,15 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 04/12/2026 (67) — PUBLICADO: P0 dos pushes (migration 20261209100000, commit db091be3)
+
+- O GitHub recebeu `311f3d74..db091be3` (fast-forward). Migration aplicada sozinha e registrada no ledger. Sem deploy.
+- Conferido em produção:
+  - funções e gatilhos presentes; condição = falso; filas em 0;
+  - 6 min de cron sem falhas (31–47 ms), **0 chamadas à Vercel** sem trabalho, 0 despertares;
+  - custo da condição ≈ 14 ms na primeira chamada da conexão e ≈ 2 ms depois.
+- Nenhuma notificação real enviada. Rollback em `supabase/rollback/`. Seção 6 de `docs/P0-PUSH-CONDICAO-CRON-20261204.md`.
+- Este registro está **sem commit** (o commit autorizado foi só o da correção).
+
 ## 04/12/2026 (66) — P0: pushes independentes da Agenda/Telegram (condição + campainha) — PRONTO, SEM COMMIT
 
 - Branch isolada `fix/push-cron-condicao-20261204` a partir de `311f3d74`; worktree
