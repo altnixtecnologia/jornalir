@@ -1,0 +1,56 @@
+# Jornal IR — relação única de pendências (atualizada em 05/12/2026)
+
+Fonte única para o que falta. O detalhe técnico fica nos documentos citados; o andamento fica em `STATUS-E-HANDOFF.md`.
+Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de publicação · **[L]** trabalho local.
+
+## Medição e consumo
+
+| Item | Situação |
+|---|---|
+| Medição B (janela 05/12 03:37 → 06/12 03:37 UTC) | Retrato final agendado localmente (1 consulta). Descontar a atividade dos testes de 05/12, 17:39–17:49 UTC |
+| CPU, memória, Realtime, invocações e transferências da Vercel | **[P]** painéis do Supabase e da Vercel, na mesma janela |
+| Comparar as requisições do Jornal Online antes e depois | Publicado: rolagem completa = 715 req. (desktop) / 1.259 (celular). A diferença do celular não foi explicada. Medir de novo depois de publicar o portal |
+| Retenção de logs operacionais | **[L]** definir prazo (auditoria, `net._http_response`, `cron.job_run_details`) sem apagar nada antes de auditoria e autorização |
+| Disco local | C: com 11 GB livres (05/12); a pasta temporária desta sessão tem 1,27 GB |
+
+## Publicação (cada uma com autorização própria)
+
+| Item | Situação |
+|---|---|
+| IR Controle (consolidação) | **[A]** pronto (`integracao/consolidacao-20261206`); sequência e rollback em `CONSOLIDACAO-EXECUCAO-20261206.md` §6 |
+| Portal (cache, galerias, publicidades, Jornal Online) | **[A]** depois do IR Controle; obrigatório × opcional em §9 do mesmo documento |
+| Dispositivos de notificação | **[A]** branch `feat/dispositivos-push-20261205` (sem migration) |
+| Agendamento das redes | **[A]** branch `feat/agendamento-redes-20261205` + migration local `20261210100000` (aplicar antes do deploy) |
+| Facebook fora da homologação (programar/ao publicar) | **[P]** decisão de ativar `facebook_enabled` e o job; depende do domínio definitivo |
+
+## Notificações
+
+| Item | Situação |
+|---|---|
+| P0 real | Aprovado no servidor (05/12 17:41 UTC, entrega em 1,9 s). **[P]** confirmar recebimento, som e vibração |
+| Firefox de 10/11 com HTTP 401 | Inscrição de outra chave VAPID, sem nenhuma entrega bem-sucedida. **[P]** desativar ou recadastrar no próprio Firefox (tela nova na branch de dispositivos). Nada foi excluído |
+| Eventos gravados com `service_role` esperam o cron (até 60 s) | Conhecido. O teste direto da branch consolidada resolve o caso do botão |
+
+## Testes físicos (Android e iPhone)
+
+- Envio de fotos (orientação, HEIC, lote, memória), preferências, teste do dispositivo, lista de dispositivos.
+- Portal no celular: atualização após publicar, app instalado/SW, deslizar a galeria, anúncios, PDF.
+- Login, duas abas, sininho e Pauta TV com sessão real.
+- Instagram/Facebook programados: só depois da publicação e com autorização de postagem real.
+
+## Infraestrutura
+
+| Item | Situação |
+|---|---|
+| PDFs retirados e invalidação de cache | **[L]** definir: rota `/api/revalidar` (evento `editions`) e cabeçalhos dos PDFs (`max-age=3600`). Retirada = invalidar a lista e o PDF |
+| Domínio definitivo do portal e R2 | **[P]** DNS/domínio oficial (`NEXT_PUBLIC_SITE_URL`, Open Graph do Facebook, `PORTAL_REVALIDATE_URL`); domínio público do R2. Sem alterações até a decisão |
+| Ciclo de vida do R2 `social-temp/` (2 dias) | **[P]** regra no painel da Cloudflare (recomendação de 03/12) |
+| Token antigo da Vercel (`VERCEL_TOKEN`, variável do usuário) | Mantido, conforme pedido. Nada depende dele. **[P]** decidir se revoga; a guarda bloqueia o uso no projeto oficial |
+| Postgres na porta 5432 (serviço de outra conta) | Não iniciado por esta sessão; apenas registrado |
+
+## Trabalhos independentes (preservados, fora da consolidação)
+
+- NFS-e: alterações não commitadas no checkout principal (`feature/nfse-entrega-email-whatsapp-r2-20261113`, 35 commits atrás da origem) e as worktrees `nfse-*`.
+- Campainha (`feat/campainha-eventos-20261204`): isolada até o piloto; F2 e C só com autorização.
+- Importador de matérias: só dry-run até autorização.
+- D5: não.

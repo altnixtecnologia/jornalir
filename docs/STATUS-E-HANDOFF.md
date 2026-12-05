@@ -1,5 +1,43 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (77) — Dispositivos de notificação, agendamento das redes e relação única de pendências (local)
+
+- **Pendências:** a relação única passa a ser `docs/PENDENCIAS-UNICAS.md`.
+- **Dispositivos de notificação** — branch `feat/dispositivos-push-20261205` (`11e0242f`, sem migration):
+  - **Investigação (somente leitura):** o aparelho de 10/11 é Firefox (Mozilla autopush).
+    - Teve 2 entregas, ambas com HTTP 401 e nenhum sucesso.
+    - Causa provável: inscrição criada com outra chave VAPID.
+    - O Chrome de 05/12 funciona.
+    - Portal e app nativo: nenhuma inscrição ou entrega em 30 dias.
+    - Nada foi excluído ou desativado.
+  - **Novo:**
+    - lista "Meus dispositivos": provedor, datas, último aviso aceito e última falha com o motivo;
+    - "Recadastrar este dispositivo", que desativa a linha antiga (era isso que deixava o Firefox ativo e falhando);
+    - "Desativar" pela sessão do usuário (RLS), com confirmação;
+    - 401/403 identificados como chave diferente, sem desativação automática;
+    - preferências intactas.
+  - **Testes:** 19/19; `tsc` 0.
+- **Agendamento das redes** — branch `feat/agendamento-redes-20261205` (`195b5443`); detalhes em
+  `docs/AGENDAMENTO-REDES-SOCIAIS-20261205.md`:
+  - Instagram passa a ter "Em data e horário", edição do mesmo pedido (legenda e fotos guardadas), "Publicar agora" e
+    "Cancelar agendamento".
+  - Facebook ganha só o botão "Compartilhar agora" no programado: homologação, chaves, job e funções intactos.
+  - Migration local `20261210100000` (não aplicada) e rollback exato. Na consulta somente leitura das configurações:
+    Facebook em homologação com o job inativo; Instagram ligado; 6 publicadas e 1 Instagram incerto.
+  - **Consumo:** programar não chama a Vercel e a tela não acompanha o programado para depois. Contêineres da Meta e
+    quadros são criados só na hora.
+  - **Testes:**
+    - SQL em banco descartável: 44/44, com o PG18 local ligado só para isso e desligado depois (dados mantidos);
+    - TS 72/72; `tsc` 0.
+- **Consumo local (05/12 ~18:30 UTC):**
+  - 5,7 GB livres de 31,8 GB de memória;
+  - **C: com 11 GB livres**;
+  - pasta temporária da sessão com 1,27 GB;
+  - Postgres na 5432 é um serviço de outra conta, não iniciado aqui.
+  - Sem processos pendentes desta sessão, exceto o retrato B agendado.
+- **Leituras em produção nesta etapa:** cerca de 8 consultas somente leitura via Management API. Nenhuma escrita.
+- **Nada publicado:** sem push, deploy, migration, postagem real nem alteração de credenciais.
+
 ## 05/12/2026 (76) — Validação funcional real das versões publicadas (IR Controle `dpl_G7E2vbre…` e portal) + P0 real
 
 **Horários (para descontar da medição B):** 17:39:50–17:49:40 UTC.
