@@ -1,5 +1,29 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (72) — Local: vínculos Vercel regularizados; `VERCEL_TOKEN` antigo localizado; guarda; dependências entre worktrees
+
+- **Vínculos:** `regularizar-vinculos-vercel.ps1 -Apply` (autorizado) nos 6 vínculos do time antigo.
+  - Raiz do Site-sistema: vínculo removido.
+  - `apps/sistema` (Site-sistema, captura-visual, ir-controle, ir-controle-release): → `prj_feFmo15MHIg709l6QFW27LLnJhpU`.
+  - `apps/site` (Site-sistema): → `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`.
+  - Backups `project.json.time-antigo-20261205.bak` conferidos; vínculos válidos inalterados.
+- **`VERCEL_TOKEN` antigo:** variável de **usuário** do Windows (HKCU\Environment), herdada por toda sessão.
+  - Válido na conta antiga (só `team_ZeE622…`; 403 no projeto oficial).
+  - Mantido sem exclusão/revogação; remover ou revogar depende do proprietário.
+- **Guarda:** `scripts/vercel-guarda-conta.ps1 -ProjectId <id>`, somente leitura, obrigatória antes de qualquer
+  comando `vercel`.
+  - Testada: bloqueia com o token herdado, com projeto não oficial e com a sessão do CLI expirada (05:19 UTC; o CLI
+    renova no próximo uso no contêiner).
+- **Registros:** identificadores oficiais e procedimento seguro em `CLAUDE.md`/`AGENTS.md` (seção 05/12/2026) e
+  `docs/VERCEL-VINCULOS-LOCAIS-20261205.md`.
+- **Dependências:** junções `node_modules` entre worktrees inventariadas em `docs/DEPENDENCIAS-LOCAIS-WORKTREES.md`.
+  Nada removido nem instalado.
+- **Notificações:** branch `feat/preferencias-notificacao-inicial-20261205`, entrada (71) lá. Não publicada.
+  - Consentimento explícito: a sugestão inicial (Agenda e importantes ligados; administrativos comuns desligados; som e
+    vibração ligados) só vale quando a pessoa confirma.
+  - O teste vai direto ao dispositivo solicitado.
+- **Janela B:** preservada até 06/12 03:37 UTC. Sem push, deploy, migration ou escrita em produção.
+
 ## 05/12/2026 (70) — PUBLICADO: etapa B (D1/D2/D3/D6 no IR Controle); teste da P0 bloqueado por falta de preferência
 
 - **GitHub:** fast-forward `db091be3..356618c8` na linha de produção. Sem campainha (`aace2a11`/`39a896bc` só na branch
