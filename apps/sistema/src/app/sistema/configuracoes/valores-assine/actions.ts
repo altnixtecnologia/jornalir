@@ -5,6 +5,7 @@ import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { recordAuditEventSupabase } from "../../../../providers/supabase/auditEvents.supabase";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 export interface SiteOfferSettingsFormInput {
   annualSubscriptionPrice: string;
@@ -80,6 +81,7 @@ export async function setAssineEnabledAction(enabled: boolean): Promise<ActionRe
     });
 
     revalidatePath("/sistema/configuracoes/valores-assine");
+    notifyPortalAfterResponse("offer");
     return { ok: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Não foi possível alterar a visibilidade do Assine." };
@@ -142,6 +144,7 @@ export async function updateSiteOfferSettingsAction(
     });
 
     revalidatePath("/sistema/configuracoes/valores-assine");
+    notifyPortalAfterResponse("offer");
     return { ok: true };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Não foi possível salvar os valores." };

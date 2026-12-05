@@ -136,6 +136,14 @@ export async function getPublicSiteOfferSettings(): Promise<PublicSiteOfferSetti
  * inesperado retorna `false` — a configuração nunca "liga sozinha" por
  * causa de uma falha de leitura.
  */
+/** Versão que LANÇA em caso de falha (cache do servidor: falha nunca é guardada como "Assine desligado"). */
+export async function fetchSiteAssineEnabledStrict(): Promise<boolean> {
+  const client = getPublicSupabaseClient();
+  const { data, error } = await client.from("site_offer_settings").select("assine_enabled").eq("id", 1).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as { assine_enabled: boolean | null } | null)?.assine_enabled === true;
+}
+
 export async function getSiteAssineEnabled(): Promise<boolean> {
   try {
     const client = getPublicSupabaseClient();

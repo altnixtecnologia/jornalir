@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./PortalLink";
 import { formatDateBR } from "./date";
 import { galleryCount, hasPhoto, type SiteArticle } from "./siteArticleTypes";
 import { getCategoryLabel } from "./categories";

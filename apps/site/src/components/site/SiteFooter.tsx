@@ -1,6 +1,6 @@
-import Link from "next/link";
+import Link from "./PortalLink";
 import { socialLinks, contactInfo } from "./siteSettings";
-import { listPublicSections } from "../../lib/public/publicContentService";
+import { getCachedSections } from "../../lib/public/cachedPublicContent";
 
 /** Até 8 editorias cabem em duas colunas de até 4 linhas cada, sem aumentar a altura do rodapé (Fase 29, item 7). */
 function splitInHalf<T>(list: T[]): [T[], T[]] {
@@ -13,7 +13,7 @@ function splitInHalf<T>(list: T[]): [T[], T[]] {
 // `public_editorial_sections` já só traz `active=true`), mas continua
 // existindo/vinculada a matérias antigas.
 export async function SiteFooter(): Promise<JSX.Element> {
-  const sections = await listPublicSections().catch(() => []);
+  const sections = await getCachedSections().catch(() => []);
   const [editoriaColumnA, editoriaColumnB] = splitInHalf(sections);
 
   return (

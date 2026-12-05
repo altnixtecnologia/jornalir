@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "../../components/site/PortalLink";
 import { SiteHeader } from "../../components/site/SiteHeader";
 
 export default function PublicError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }): JSX.Element {

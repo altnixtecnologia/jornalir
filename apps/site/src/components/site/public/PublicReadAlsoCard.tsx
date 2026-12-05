@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "../PortalLink";
 import { formatDateBR } from "../date";
 import type { PublicArticle } from "../../../lib/public/types";
 import { estimateReadingMinutes, readingTimeLabel } from "../readingTime";

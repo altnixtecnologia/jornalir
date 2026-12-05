@@ -91,6 +91,20 @@
   polling de 30 s → 5 min); D5 (limpar `cron.job_run_details`, 46 MB, exige autorização de SQL); D6 (feed público
   pausado com aba oculta + `Access-Control-Max-Age`); D3 (TV a cada 5 s) depende de decisão.
 
+## 04/12/2026 (61) — Jornal Online: P1 (lista em cache, leitura por id) e P3 (304) — SOMENTE LOCAL
+
+- Branch `feat/jornal-online-pdf-20261204`, construída sobre o módulo 1 (merge `292864cd`). Não houve push, deploy nem
+  escrita em produção.
+- P1: as edições ficam em `unstable_cache` com a tag `pub:editions`, invalidada pelo aviso `edition` que o sistema já
+  envia, e TTL de 300 s. O filtro de liberação é aplicado por requisição. O leitor pede `?id=` em vez da lista inteira e
+  do `/drive`.
+- P3: ETag e Last-Modified repassados; requisição condicional resolvida com HEAD no R2 e resposta 304. Range e HEAD
+  seguem como antes, compatíveis com o PDF.js. DNS, CORS e bucket não foram alterados.
+- Medido em build local com serviços simulados: leitura por id passou de 222,3 KB e 1 consulta para 0,5 KB e 0
+  consultas; 5 revalidações caíram de 29,36 MB reenviados para 0 (304); proxy de PDF e capa sem consulta ao banco;
+  retirada com aviso sai da lista na hora. Testes 54/54 e `tsc` OK. Detalhes na seção 5 de
+  `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
+
 ## 04/12/2026 (60) — PUBLICADO: permissões por rede (Facebook/Instagram) e leitura do painel
 
 - Migration `20261208100000` aplicada sozinha. Só o IR Controle foi publicado: `dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`,
@@ -99,6 +113,23 @@
   Instagram continua como estava, e não houve postagens reais. Os demais módulos seguem locais.
 - Pendente: push de `d8b16254` (precisa de confirmação) e conferência visual com os dois logados. Detalhes na seção 6 de
   `docs/PERMISSOES-REDES-SOCIAIS-20261204.md`.
+
+## 04/12/2026 (59) — Decisões do proprietário registradas em CLAUDE.md/AGENTS.md — SOMENTE LOCAL
+
+- Seção "Contexto definitivo do portal": jornalir.vercel.app em homologação até `informativoregional.net`; até lá,
+  importação do site antigo só quando pedida, `r2.dev` preservado, Facebook em homologação, sem DNS/subdomínio/serviço
+  novo; na entrada definitiva, última sincronização, fontes = PDFs + cadastro da equipe, redes definitivas e avaliação
+  de `midias.informativoregional.net`. Permissões das redes publicadas à parte. WhatsApp de atendimento fora daqui.
+
+## 04/12/2026 (58) — Jornal Online e PDFs: diagnóstico com medições — SOMENTE LOCAL, sem código
+
+- Envio de edição já gera SHA, páginas e capa WebP no navegador; worker de matérias baixa o PDF uma vez e não reextrai;
+  imagens dos PDFs não são extraídas (só contadas). Sem processamento duplicado nessas etapas.
+- Desperdícios medidos em `jornalir.vercel.app` (leituras públicas): lista com as 498 edições a cada visita (`no-store`,
+  MISS, 0,75–1,22 s, 24 KB br) inclusive na leitura de uma só edição; PDF inteiro (5,58/6,16 MB) por visita; cache de
+  borda de só 1 h e Range/HEAD nunca cacheados; prefetch `_rsc` na rota do PDF (já corrigido no módulo 1).
+- Propostas P1–P6 (lista cacheável e por id, s-maxage com URL versionada, 304, leitura sob demanda só com Range direto
+  do R2 na entrada definitiva). Doc: `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
 
 ## 04/12/2026 (56) — Permissões das redes sociais por rede (Silas não publicava) — SOMENTE LOCAL
 
@@ -112,6 +143,101 @@
   `supabase/rollback/20261208100000_…rollback.sql`), sistema 102/102, `tsc` 0 erros com o Next 15.5.29 do sistema. Detalhes: `docs/PERMISSOES-REDES-SOCIAIS-20261204.md`.
 - Publicação exige autorização: migration ANTES do deploy isolado do IR Controle (`jornalir-sistema`); roteiro e
   rollback na seção 5 do doc. Independe do DNS e dos módulos de otimização.
+
+## 04/12/2026 (55) — Módulo 1 finalizado (revisão) + Módulo 2: imagens, galerias e publicidades — SOMENTE LOCAL
+
+Numeração: 54 = importação das matérias (`feat/sync-materias-20261204`, `b194f460`). Esta entrada está na branch
+`feat/portal-cache-inteligente-20261203` (sobre `66145a0a`), sem commit. Não houve push, deploy, migration nem escrita em
+produção; as medições fizeram só leituras.
+
+- **Diretriz permanente** "otimização consciente" registrada no fim de `CLAUDE.md` e de `AGENTS.md`.
+- **Módulo 1:** cobertura de todas as gravações que afetam o portal conferida no código. Sem pendência de código; a
+  publicação depende de decisão (`docs/PORTAL-CACHE-MODULO1.md`, seção 13).
+- **Módulo 2** (`docs/PORTAL-MODULO2-IMAGENS-PUBLICIDADE.md`), medido na matéria do PROERD (120 fotos):
+  - galeria em lotes de 12 com "Mostrar mais fotos" (nenhuma foto escondida). Ler a matéria até o fim no celular caiu
+    de **108 imagens / 12,6 MB** (produção) para **6 / 0,6 MB** (build local); segunda visita, de 127 para 19 consultas
+    ao R2;
+  - capa com `fetchPriority="high"`;
+  - rotação de patrocinadores pausada com a aba oculta (relógio preservado; esteira 20/20).
+- **Importador** (branch `feat/sync-materias-20261204`, sem commit): `Cache-Control: immutable` e nome de arquivo
+  sempre único nas próximas importações. As imagens do legado eram servidas sem `Cache-Control`.
+- **Já eficiente:** imagens direto do R2 (sem `next/image` nem processamento na Vercel), WebP gerado uma vez, ampliação
+  com pré-carga só das vizinhas, rotação no navegador, artes `immutable`, PDFs com PDF.js e `pg_cron` em SQL puro.
+- **Testes:** portal 17/17 (Módulos 1 e 2), esteira 20/20, `tsc` e `next build` OK; importador 43/43.
+- **Pendências e decisões:**
+  1. Domínio próprio no bucket R2 em vez de `r2.dev` (limite de taxa, sem cache de CDN; resolve o cabeçalho do acervo
+     sem reprocessar).
+  2. Miniaturas geradas no navegador no upload (exige migration).
+  3. Conversão WebP e limite de resolução no navegador no upload do sistema (hoje JPEG 0,9 no navegador + WebP com
+     `sharp` na Vercel).
+  4. Colagens do Instagram no navegador: avaliar depois de concluído o módulo do Instagram.
+  5. Commits destas mudanças.
+  6. Pendências da (54) mantidas.
+- **WhatsApp:** (A) automático, preservado. (B) atendimento: só identificado o que existe (painel `sistema/whatsapp`,
+  migration `20261120340000` não aplicada); nada implementado.
+
+## 03/12/2026 (53) — Portal, Módulo 1: ajustes após a revisão preliminar do ChatGPT — SOMENTE LOCAL
+
+A entrada continua a (52), na mesma branch; a numeração pula 50 e 51, que estão na branch do Instagram. Detalhes na
+seção 12 de `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Branch:** upstream indevido removido (`git branch --unset-upstream`).
+- **Prefetch:**
+  - desligado com `PortalLink` (`prefetch=false` por padrão) nos 27 arquivos que usavam `next/link`;
+  - nenhum `router.prefetch`;
+  - medido: 0 requisições e 0 consultas sem clique, frio e aquecido;
+  - abrir uma matéria: 5 consultas com cache frio, 0 com cache aquecido.
+- **Cópia da sessão:** `staleTimes.static = 30` (o padrão era 300 s). F5 e acesso direto sempre atuais. Na Vercel o
+  navegador recebe `max-age=0, must-revalidate`.
+- **SW:** limites de 25 MB, 2 MB por arquivo e 30 dias, além das 160 entradas. Ícones e logo usam
+  stale-while-revalidate (troca na mesma URL). Não guarda PDF, HTML nem RSC.
+- **Invalidação:** a matéria só avisa se estava ou fica no ar. O gatilho ignora escritas pela API (sem duplicidade) e
+  manda um aviso por transação; SQL 11 de 11. A migration continua **não aplicada**.
+- **Medido:**
+  - slug e `og:title` atualizados;
+  - programada sem gatilho: 65 s;
+  - banco fora: mantém a versão anterior e atualiza 5 s após a volta.
+- **Risco condicional:** fora da Vercel, o cache do próprio navegador manteria HTML antigo; é preciso rever antes de
+  qualquer mudança de hospedagem.
+- **Preexistente, para correção posterior:** `usuarios-modal-cadastro-compacto.test.ts` usa caminho relativo ao
+  diretório de execução.
+
+## 03/12/2026 (52) — Portal: Módulo 1, cache inteligente e armazenamento local — SOMENTE LOCAL
+
+Branch `feat/portal-cache-inteligente-20261203` (a partir de `a69bfe93`). Sem push, deploy ou banco de produção.
+A numeração pula a 50 e a 51, que estão na branch do Instagram. Relatório completo: `docs/PORTAL-CACHE-MODULO1.md`.
+
+- **Portal:**
+  - páginas públicas com ISR (60 s) e dados em `unstable_cache` com tags;
+  - HTML desatualizado limitado a 1 h (`expireTime`);
+  - rota autenticada `POST /api/revalidar` com lista fechada de eventos;
+  - cabeçalho sem consultas ao Supabase pelo navegador: usa `/api/public/navegacao` (CDN) e uma cópia de menos de
+    1 KB no `localStorage`;
+  - SW v3 com limite de 160 entradas.
+- **Sistema:**
+  - aviso ao portal depois de gravar (`after()`, 3 s, nunca lança) em matérias, destaques, editorias, localidades,
+    mídias, patrocinadores, Assine e edições;
+  - R2 com `Cache-Control` imutável só para chaves únicas.
+- **Migration preparada, NÃO aplicada:** `20261207100000_portal_revalidate_on_article_status.sql`, um gatilho por pg_net
+  com URL e segredo no Vault, para a publicação programada.
+- **Medição real em ambiente simulado** (consultas ao Supabase):
+
+  | Passo | Antes | Depois |
+  | --- | --- | --- |
+  | Home por acesso | 16 | 0 |
+  | Matéria repetida | 8 | 0 |
+  | Aba parada por 45 s | 12 | 0 |
+  | Clique em link interno | 18 | 0 |
+
+  Nenhuma economia financeira foi projetada.
+- **Testes:**
+  - freshness: 18 de 18;
+  - unitários: 10 + 4;
+  - suítes: portal 70 de 70; sistema 1.200 aprovados e 1 falha preexistente sem relação com o módulo;
+  - SQL: 9 de 9 em banco descartável;
+  - tsc limpo.
+- **Para implantar:** `PORTAL_REVALIDATE_SECRET` nos dois projetos e `PORTAL_REVALIDATE_URL` no sistema. Aguarda a
+  auditoria e a autorização.
 
 ## 03/12/2026 (49) — Publicação de 626df214 + ac000bc9 (Instagram em etapas, seleção de fotos, coluna de fotos)
 
@@ -1169,7 +1295,6 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 - **Sem âncora:** PDFs externos ou antigos seguem o fluxo anterior.
 - **Pendência:** o advogado precisa avaliar o IP impresso no PDF.
 
-
 ## 30/11/2026 (18) — Ajustes finais: financeiro, suspensão, notificações, assinaturas e assinador (SOMENTE LOCAL; nada publicado)
 
 - **Relatório completo:** `docs/AJUSTES-FINAIS-FINANCEIRO-NOTIFICACOES-20261202.md`.
@@ -1364,7 +1489,6 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 
 - Pré-corte real confirmou que a guarda do Informativo bloqueia INSERT em ad_contracts após freeze. Eliminado requisito de contrato comercial local no candidato de vínculo e envelope ainda não publicado: usar campaign_id existente e IDs canônicos Jornal. Não criar contrato espelho; única exceção é contrato interno permanente do Informativo Regional. Alteração coordenada com Informativo #73. CI pendente, nenhuma migration, produção, cobrança ou deploy alterado. Provisionamento, regras de autorização e homologação ainda necessários.
 
-
 ## 27/11/2026 — Pré-corte financeiro e conciliação dos testes (itens 10 e 11)
 
 - Revisões Jornal a68b99fb (2/2 CI) e Informativo d00e2689 (4/4 CI) aprovadas. Ambas as PRs permanecem isoladas; nenhum deploy. Jornal continua sendo autoridade comercial/financeira para novos negócios após corte, usando os formulários existentes, sem copiar faturas locais ou criar outro cadastro. Informativo mantém equipamentos, telas, mídias e autorização operacional projetada por serviço.
@@ -1431,23 +1555,19 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 
 - Release de infraestrutura com migrações já conciliadas mesclada: Jornal PR #141 (012da09), Informativo PR #68 (85dfbac); cinco workflows aprovados. Deploys iniciados na Vercel (Jornal dpl_HefwD79UYAvMKVv7BUf4M7xc1tvK, Informativo dpl_6Lc9VTF7jAgfdQMogNHPd4C72oLM), ainda verificar READY e aliases. Variáveis e segredos exclusivos de produção configurados; flags false. Próxima release isola homologação: Jornal permite somente leitura autenticada em produção com aprovação individual, e Informativo testa vínculos ativos por ação explícita de administrador da conta principal, sem aplicar projeção na lista. Escrita/criação, cutover e financeiro permanecem fechados. Após CI e infraestrutura READY, liberar somente flags de leitura, registrar aprovações dos quatro vinculados com trilha de auditoria, homologar via sessão real antes de ativar interface. Não criar clientes fictícios em produção nem disparar WhatsApp. 
 
-
 ## 26/11/2026 — Infraestrutura cadastral aplicada em produção, sem ativação
 
 - Autorização expressa 15:18h. Backups físicos no painel Supabase verificados: Jornal 26/11 04:11:49h e Informativo 26/11 05:18:30h (BRT). Não restaurar backup global para rollback cadastral; inclui metadados, não objetos do Storage/R2. Status Supabase indicava incidente de gerenciamento em monitoramento; SQL respondeu e cada migration foi verificada no ledger.
 - Migrations aditivas aplicadas com sucesso: altnix_cadastro_write_commands (20261126170000 → 20261126182316); altnix_cadastro_create_commands (20261126172000 → 20261126182340). Arquivos renomeados mantendo exatamente os blobs executados, para conciliar os timestamps reais registrados no Supabase. Sandbox e paths da CI atualizados. PRs originais #140/#67 ainda têm nomes antigos: **não aplicar de novo nem mesclar integralmente**; reconciliar quando retomar financeiro.
 - Jornal: 4 clientes, 0 exportações habilitadas, 0 grants e operações; Informativo: 16 fichas, 4 ativos vinculados, 78 mídias não excluídas, 16 contratos, 13 faturas; 0 intenções/âncoras/cutover. RPCs privilegiadas não executáveis por authenticated; provisionamento direto revogado. Nenhum cliente, mídia, contrato, fatura, autorização ou storage alterado. As travas de código continuam desligadas; resta publicar versão isolada e homologar leitura/escrita. PR original preservada.
 
-
 ## 26/11/2026 — Release isolada de cadastro mestre (autorização recebida às 15:18h)
 
 - Reaproveitados os blobs da PR #140 já validados; branch de publicação parte da versão oficial, excluindo mudanças financeiras/diagnósticas e, no Informativo, otimizações de playlist/portal/financeiro não cadastrais. Travas permanecem desligadas. PR original preservada, não mesclar em bloco. Nova CI necessária pela seleção do escopo. Domínios da conta de produção conferidos; banco ainda sem as migrations novas. Backup dos dois projetos ainda não confirmado: não aplicar SQL, não ativar permissões, não mesclar nem promover antes da conferência. Sem novo banco, sem alterações de dados. 
 
-
 ## 26/11/2026 — Homologação: tenant real e isolamento do piloto cadastral
 
 - CI do head 9a4ee42 aprovada nos dois workflows, incluindo build e sandbox SQL. Revisão de pré-publicação identificou UUID PostgreSQL legado da conta principal (00000000-0000-0000-0000-000000000001), recusado pelo regex RFC anterior. Corrigida somente a validação de tenantId; demais IDs continuam estritos. Escrita, criação e vínculo HTTP restritos à conta principal, além dos grants SQL existentes; demais tenants não participam do piloto. Testes de regressão acrescentados; nova CI pendente. Sem ativar flags, permissões, banco ou deploy.
-
 
 ## 26/11/2026 — Roteiro de homologação e publicação exclusivamente cadastral
 
@@ -1461,16 +1581,13 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 
 **Bloqueadores atuais:** permissões de exportação e grants ainda não ativados; SQL/CI das correções em validação; homologação visual/integração real e recuperação de intenção pendente de ambiente de homologação. Se o cliente já possuir intenção mas não houver resposta confirmada, não trocar documento/ator, consultar ledger de ambos os lados; nenhum reset global das intenções. Não apagar nem recriar os quatro clientes existentes.
 
-
 ## 26/11/2026 — Correção da migration e permissão de edição do novo cadastro
 
 - CI do vínculo detectou erro de literal regex na migration ainda não aplicada; corrigido, consulta exata usa INTO STRICT e recusa duplicidade. Grant explícito allow_edit_created (default false) permite ao ator que criou novo cliente editá-lo sem intervenção a cada cadastro; não concede edição de cliente existente vinculado, nem a terceiros. Testes de SQL/contrato ampliados; CI da correção pendente.
 
-
 ## 26/11/2026 — Vínculo explícito de cadastro existente (preparação)
 
 - Reaproveitada a API de criação e ledger de operações, com modo link_existing separado e grant adicional allow_existing por tenant/ator (default false). Consulta somente por CPF/CNPJ válido e exato de cadastro ativo previamente autorizado no Jornal. Não cria/edita cliente, papéis, financeiro, nem habilita exportação. Retorna identidade e nome canônicos; idempotência auditada, recusa acesso revogado e escopo de outro tenant. Nenhuma migração aplicada ou autorização ativada; SQL na migration ainda inédita da PR #140.
-
 
 ## 26/11/2026 — Prioridade: cadastro único e conferência dos vínculos existentes
 
@@ -1478,12 +1595,10 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 - Reaproveitar ação administrativa setClientDigitalExportAction/RPC de aprovação existente, separando aprovação de leitura de grants de criação/edição. As tabelas de grants novas ainda não existem no banco real; não aplicar migrations ou autorizar agora. Quatro vínculos prontos para revisão de aprovação após homologação. Cadastro arquivado em outros tenants permanece preservado.
 - Prévia de vínculo existente agora preserva CNPJ alfanumérico, exige documento verificável também quando há vínculo informado (sem documento vira revisão manual), não transforma formato em validação fiscal. Testes novos e CI existente ampliada. Informativo PR #67 40477bd integra o formulário Novo cliente à API já preparada, valida dados antes da intenção e mantém âncora pausada até serviço. Sem novo contrato, cobrança, alteração de dados ou deploy.
 
-
 ## 26/11/2026 — Inventário de serviços discriminados nas vendas (sem ativação)
 
 - API de diagnóstico agora projeta apenas chave de item e serviceChannel de items_snapshot imutável das vendas existentes; múltiplos serviços permanecem separados dentro da mesma venda. Sem snapshot, inválido, duplicado ou acima de 100 itens retorna services=null (não prova ausência de serviço); pacote genérico não implica LED. Chave composta venda + item, ainda não representa vínculo canônico de contrato/serviço ou autorização. Nenhum valor, descrição de item ou novo cadastro financeiro exportado por esta alteração.
 - Testes com venda conjunta impresso/LED e casos negativos; integração com consumidor PR #67, sem UI, dados, flags, cobrança, migration ou deploy. CI da nova revisão pendente.
-
 
 ## 26/11/2026 — Diretriz do operador: contratos por serviço e assinatura do jornal
 
@@ -1492,13 +1607,11 @@ Publicação autorizada pelo proprietário. Detalhes e IDs: `docs/PUBLICACAO-BLO
 - Recebimento do jornal é assinatura, não contrato publicitário. Usar módulo subscriptions existente; renovação anual como opção usual e semestral como alternativa. Não apagar modalidades/periodicidades ou assinaturas históricas; revisar opções de novos cadastros de jornal sem afetar digital/TV legados. Ficha de assinatura separada, a ser assinada pelo cliente, com modelo a definir após foto enviada pelo operador. Não inventar layout ou obrigar contrato jurídico adicional. Preservar regras de ativação/financeiro e separar renovação de assinatura de contratação publicitária.
 - Continua o plano de migração: não importar financeiro de teste do Informativo, preservar mídias/cadastros e contrato interno permanente IR, verificar referências externas Asaas e evitar regeneração antes do reset. Não alterar dados, flags, layout, publicar ou emitir cobrança nesta anotação.
 
-
 ## 26/11/2026 — Decisão revisada: iniciar o financeiro Altnix sem importar testes
 
 - Operador esclareceu às 14:21 BRT que faturas, contratos e demais dados financeiros do Informativo eram de testes e não devem ser importados. Manter cadastros e mídias, vínculos operacionais e funcionamento do Informativo Regional, contrato interno permanente sem mensalidade/vencimento. Não zerar o financeiro existente do Jornal IR: a limpeza refere-se exclusivamente ao legado de testes do Altnix Informativo.
 - Inventário read-only no Informativo: 15 contratos de teste além do permanente, 13 faturas e 4 pagamentos; três faturas referenciam Asaas production. Verificar provedor e preservar evidências antes de limpeza; nenhum estorno/cancelamento ou execução em produção autorizado por este registro.
 - Direção: reaproveitar commercial_sales, receivables e integração Asaas oficiais para operações novas, sem criar financeiro paralelo, sem importar títulos de teste, mantendo interface existente e regras de serviço/contrato. A API de conciliação e os testes anteriores ficam úteis para verificação e prevenção de duplicidade, mas não exigem correspondência de cada fatura de teste. Guardas de autoridade, provisionamento comercial, recorrência, portal e homologação permanecem pendentes. Não mudar flags, publicar ou limpar registros nesta etapa.
-
 
 ## 26/11/2026 — Conciliação comercial: inventário de vendas no contrato existente (PR #140)
 
@@ -2236,7 +2349,6 @@ O ChatGPT abriu `feature/assistente-ir-base-20261018` a partir desse SHA e imple
 - Nenhuma migration remota, deploy ou sincronizacao do VS Code efetuada.
 - Necessita integrar HEAD completo da feature quando Claude/Codex retornar, compilar, testar RLS e exercitar com login real.
 - **Commits individuais e pendencias:** `docs/REGISTRO-DE-ENTREGAS.md` (sempre consultar a versao MAIS NOVA pelo HEAD remoto).
-
 
 ## Publicação de produção autorizada — 18/10/2026 (Assistente IR / Aniversariantes)
 
@@ -3819,10 +3931,8 @@ on/off, central de notificações persistente, avisos gerais, integração
 editorial→notificação, auditoria ampliada, catálogo JoIR) ficam
 inativos/ocultos até serem aplicadas, não impedem o deploy.
 
-
 ## 20/10/2026 — Branch ChatGPT de Agenda/Pauta e auditoria (primeira etapa, NÃO homologada)
 Nova branch remota `feature/agenda-mobile-sync-auditoria-20261020` baseada em `be3e61da`. UX mobile, cores por pessoa, baixa individual, dono e admins habilitados para editar/reabrir, consulta de logs concedida individualmente, canal Realtime e proteção de edições concorrentes. Migração `20261020204050_agenda_team_permissions_progress_audit_20261020.sql` é apenas arquivo Git; NÃO aplicada ao `site-system-ir`. Banco e produção seguem inalterados nesta etapa. Ler `docs/AGENDA_EQUIPE_MOBILE_AUDITORIA_HANDOFF_20261020.md` ANTES de integrar localmente. NÃO concluir unificação Pauta/Agenda nem auditoria geral como prontas: são pendências expressas. Sem typecheck/build/E2E real realizados nesta sessão de conector. Claude/Codex deve buscar a branch inteira com `git fetch` somente ao retomar uso local; conferir mudanças/worktrees, preservar história e não publicar sem autorização.
-
 
 ## 20/10/2026 — Segunda etapa remota: fonte única da Agenda para Pauta (ainda sem QA)
 Depois dos testes de compilação da primeira etapa pela Claude, ChatGPT adicionou à mesma branch remota o arquivo `supabase/migrations/20261020204121_agenda_pauta_unified_source_20261020.sql`, novas RPCs atômicas e alterações no `AgendaWorkspace.tsx`, `agendaData.ts`, `agendaTypes.ts`, `actions.ts` e `AdminHeader.tsx`. Todas as pautas passam a ter vínculo obrigatório e automático com Agenda; Pauta usa Agenda como origem e mantém campos extras necessários à matéria. Múltiplos responsáveis, conclusão individual e status único. Migração preserva histórico, não trunca títulos antigos; detecta títulos maiores que 180 para revisão. `controle.altnix.com.br` e Supabase remoto **intocados**. Últimos testes da Claude são ANTERIORES a esta etapa; rodar novamente após fetch seguro. Instruções completas em `docs/AGENDA_EQUIPE_MOBILE_AUDITORIA_HANDOFF_20261020.md`.
@@ -4787,7 +4897,6 @@ Pedido (com print): "alinhar as linhas, diminuir os espaços dentro dos espaços
 
 **PUBLICADO pelo usuário (07/11/2026)**: build `dpl_2iKSi4tPEgdv6TafRnbrt3aRrjVH` (projeto `jornalir-sistema`, commit `0dd6fd28`) promovido; `controle.altnix.com.br` confirmado nele, `/login` 200. Rollback: `dpl_AoG4ZXGGiS8stf46B7zqwpiyHBH9`. Pendente: conferência visual do usuário na tela logada.
 
-
 ## 07/11/2026 — Envio de PDF dava "Access Denied" + botões da coluna PDF em posição fixa
 
 **Relato do usuário**: ao enviar o PDF da 776 apareceu "Não foi possível enviar a edição — Access Denied" (parado em "PDF validado · 24 páginas · preparando R2…"); "Verificar acervo R2" achou o PDF. Pediu também botões padronizados e fixos — o que não se aplica fica visível, mas desativado.
@@ -4807,7 +4916,6 @@ Pedido (com print): "alinhar as linhas, diminuir os espaços dentro dos espaços
 Sem isso, "Enviar ao Jornal Online" (PDF novo do computador) continua bloqueado pelo navegador; a 776 usa "Reaproveitar do acervo". Depois de configurar, conferir com o preflight (deve devolver 200 com `access-control-allow-origin`).
 
 **CORS configurado pelo usuário no painel Cloudflare (07/11/2026)**: preflight conferido — `controle.altnix.com.br` e `jornalir-sistema.vercel.app` → HTTP 204 com `access-control-allow-origin` correto e métodos PUT, GET, HEAD. Envio direto navegador→R2 liberado.
-
 
 ## 07/11/2026 — "Setting up fake worker failed: Cannot find module './pdf.worker.js'" ao vincular PDF do acervo + nome do botão
 
@@ -4838,7 +4946,6 @@ Sem isso, "Enviar ao Jornal Online" (PDF novo do computador) continua bloqueado 
 
 **Complemento (07/11/2026, pedido do usuário com print de "Matéria importada sem título")**: botão **Remover** também DENTRO da matéria não publicada — no topo da aba Matéria (ao lado de "Continuar para imagens") e na barra de ações de todas as abas; confirma, arquiva com auditoria (mesma `removeUnpublishedArticle`) e volta direto para a listagem. Na aba Publicação, "Arquivar" passou a aparecer só para as que não têm "Remover" (publicadas), evitando dois botões com a mesma ação. Suíte 282/282, `tsc` limpo. Erro de console relatado (`/brand/logo-escrita.png net::ERR_CONNECTION_RESET`) é falha de rede momentânea ao baixar o logo — sem relação com o código.
 
-
 ## 07/11/2026 — Lote B: capturador de matérias calibrado com as edições reais ("modo jornal")
 
 **Relato do usuário** (776 importada em produção): "tá criando um monte de coisa sem nexo", ~20 "Matéria importada sem título", cabeçalho/expediente virando matéria, títulos dentro do corpo. Critério dado: títulos são todos MAIÚSCULOS; subtítulos geralmente negrito/itálico.
@@ -4862,7 +4969,6 @@ Sem isso, "Enviar ao Jornal Online" (PDF novo do computador) continua bloqueado 
 
 **FALTA**: deploy + promote pelo usuário. Os rascunhos ruins já gerados da 776 continuam no banco (o worker nunca reextrai edição com lote). Refazer a 776 exige escrita no banco de produção (arquivar os rascunhos antigos não publicados da importação + reprocessar o PDF com `force`) → **só com autorização explícita do usuário**.
 
-
 ## 07/11/2026 — Confirmações com o modal do sistema (fim do `window.confirm`)
 
 **Pedido do usuário** (print do "controle.altnix.com.br diz / Remover "Publicidade"?"): não quer a caixa genérica do navegador; quer a nossa, no meio da tela no PC.
@@ -4870,7 +4976,6 @@ Sem isso, "Enviar ao Jornal Online" (PDF novo do computador) continua bloqueado 
 **Feito**: `lib/feedback/confirmStore.ts` — `await confirmDialog({ title, description, confirmLabel, cancelLabel, destructive })` devolve `true/false`; `components/feedback/ConfirmHost.tsx` montado uma vez em `RootProviders` (ao lado dos toasts) renderiza o `ConfirmDialog` que já existia (`<dialog>` nativo com `showModal()`: centralizado, fundo escurecido, Esc/clique fora = cancelar, uma confirmação por vez). Trocadas TODAS as 20 chamadas de `window.confirm` do sistema: Matérias (Remover na lista e dentro, Arquivar, Despublicar, Sair sem salvar), Destaques, Edições (substituir PDF ×2), revisão de importação (Descartar/Dividir), Avisos gerais, Lembretes de vencimento, Assinaturas de contrato, Agenda, Publicidade do site, Versão do app, Notificações push (urgente/duplicada/teste). Ações não destrutivas (enviar, dividir, publicar APK) com botão azul; as demais vermelho.
 
 **Testes**: `test/confirm-dialog.test.ts` (fila/resolução + trava que reprova qualquer `window.confirm` em `src/`); suíte `apps/sistema` 284/284; `tsc` limpo. Aviso de saída da página com alterações não salvas (`beforeunload`) continua do navegador — não é personalizável por nenhum site.
-
 
 ## 07/11/2026 — Patrocinadores do site: esteira única com exposição igual
 
@@ -5044,7 +5149,6 @@ ARQUIVOS: `packages/pdf-extraction/src/newspaper.ts` (parâmetro `minBodyChars`,
 
 ARQUIVOS: nenhum arquivo novo nesta etapa além da atualização deste handoff — a integração foi fast-forward puro dos arquivos já revisados nas duas entradas anteriores (07/11/2026).
 
-
 ## 07/11/2026 (continuação) — Correções do ChatGPT (lista lateral, trecho em 1 clique, X individual, modal de fechamento) integradas e PUBLICADAS em produção
 
 **Autorização**: expressa pelo usuário — sincronizar, testar, corrigir, auditar e publicar diretamente em produção (sem Preview, sem nova confirmação) os 18 commits que o ChatGPT fez diretamente no GitHub na branch oficial, corrigindo pontos encontrados nos testes reais da captura visual da edição 776.
@@ -5092,7 +5196,6 @@ Nenhum problema encontrado na auditoria — nada precisou ser corrigido nesta ro
 
 ARQUIVOS: nenhum arquivo novo nesta etapa além da atualização deste handoff — integração por fast-forward puro dos 18 commits que o ChatGPT já havia publicado no GitHub.
 
-
 ## 07/11/2026 (continuação) — Salvamento direto dos rascunhos da captura visual: migrations aplicadas e PUBLICADO em produção
 
 **Autorização**: expressa pelo usuário (implementar, aplicar as migrations necessárias, auditar e publicar somente `jornalir-sistema`; "continuação até o final").
@@ -5118,7 +5221,6 @@ ARQUIVOS: nenhum arquivo novo nesta etapa além da atualização deste handoff �
 
 **Limitações / só verificáveis com login real**: o fluxo de salvar (criar, anexar, redimensionar, X, reabrir, "Salvando…/Salvo/Erro") não foi exercitado pela interface autenticada — este agente não tem sessão; as funções SQL foram validadas em transação com rollback e a lógica do servidor com testes unitários. Nas 28 matérias recuperadas, as regiões têm texto vazio por área (o corpo correto está em `articles.body`): mover/redimensionar/remover uma área de uma dessas 28 recompõe o texto só a partir das áreas com texto extraído — conferir o corpo depois; anexar trecho e editar texto manualmente preservam o corpo atual. Avisos (`warnings`) não são recuperados ao reabrir. Com 2 sessões editando a mesma matéria, a última a salvar recebe o aviso de conflito e recarrega do banco (a edição em andamento naquela matéria é descartada).
 
-
 ## 07/11/2026 (continuação) — Captura visual: "Salvar rascunhos" substitui o salvamento automático (PUBLICADO)
 
 **Decisão do usuário**: nada é gravado durante a captura; o operador captura, confere, corrige e só então clica em **Salvar rascunhos**. A exportação JSON saiu do fluxo.
@@ -5136,7 +5238,6 @@ ARQUIVOS: nenhum arquivo novo nesta etapa além da atualização deste handoff �
 
 **Limitações / só verificáveis com login real**: o fluxo completo na interface (selecionar → corrigir → Salvar rascunhos → reabrir → aparecer em Editorial → Matérias) não foi exercitado por tela autenticada — este agente não tem sessão; a orquestração foi testada com dependências falsas, as funções SQL já tinham sido validadas em transação com rollback. Matéria salva e depois movida/redimensionada/removida recompõe o corpo a partir do texto por área gravado — conferir o corpo antes de salvar de novo (aviso já exibido no modal). Conflito real entre duas sessões aparece como "Erro ao salvar" naquela matéria e a edição local é mantida (reabrir para ver a versão do banco).
 
-
 ## 08/11/2026 — Contratos/Assinador, Etapa 1 (configurações, perfil, poderes e modelos): CÓDIGO E TESTES CONCLUÍDOS — NÃO PUBLICADO, MIGRATIONS NÃO APLICADAS
 
 Fonte de verdade da frente: `docs/CONTRATOS-ASSINADOR-PLANO-EXECUCAO-20261108.md` (seção Andamento, com CONCLUÍDO/TESTADO/FALTA/BLOQUEIOS detalhados). Aqui só o resumo operacional.
@@ -5153,7 +5254,6 @@ Fonte de verdade da frente: `docs/CONTRATOS-ASSINADOR-PLANO-EXECUCAO-20261108.md
 **Testes**: `apps/sistema` 416/416, `packages/core` 210/210, `apps/site` 44/44, `pdf-extraction` 47/47, `tsc` e `next build` limpos. Produção intocada (verificado: tabelas/colunas inexistentes, ledger sem as 3).
 
 **Não feito/pendente**: aplicar migrations (autorização), teste com login real e Storage real, confirmação eletrônica de assinatura (Etapa 3), uso dos dados da empresa nas variáveis `contratada.*` (Etapa 2), minutas em modo teste gerando documento com tarja (Etapa 2/5), posicionamento de rubricas (Etapa 3), retenção de PNGs antigos, backup (Etapa 4), aprovação jurídica humana das 6 minutas (Etapa 5). Nenhuma mensagem, cobrança, NFS-e, financeiro ou deploy foi tocado. Próxima: Etapa 2 (aguarda autorização).
-
 
 ## 08/11/2026 — Contratos/Assinador: ajuste da Etapa 1 (concessão explícita) + Etapa 2 (montagem de contratação e documento combinado): CÓDIGO E TESTES CONCLUÍDOS — NÃO PUBLICADO, MIGRATIONS NÃO APLICADAS
 
@@ -5182,7 +5282,6 @@ Etapa 2 encerrada em código (não publicada). (1) Serviço avulso persiste como
 ## 08/11/2026 — Etapa 3A: assinatura eletrônica pela empresa (Claude Code)
 Concluída em código/testes (não publicada; migration `20261122210000_company_signature_3a` **não aplicada**; agora são 8 pendentes, 140000–210000, aplicar ANTES do código). Painel "Assinatura pela empresa" nos dois fluxos; comercial = concessão `contratos_assinar` (servidor); institucional = representante vinculado a usuário, poderes válidos, conjunta exige todos; ato = declaração + nome + senha + hash; troca de representante só em preparação (trigger trava depois); PDF com folha/rubricas automáticas ou layout manual por versão de modelo; convite ao cliente bloqueado até a empresa concluir (servidor + triggers); PNG só representação visual. Testes: novos 40 + regressão relacionada 145/145, tsc/build limpos, banco só ROLLBACK. Pendências/riscos no plano. Etapa 3B (cliente/Google/evidências) e 4 (QR/notificações) não iniciadas.
 
-
 ## 08/11/2026 — Etapa 3B: rubricas estilo NixSign + assinatura do cliente + Google opcional (ChatGPT via GitHub)
 Código gravado **somente no GitHub** após o commit 3A `814fd7bc`; não sincronizado ao VS Code local, não compilado/testado localmente, não publicado. Sem mensagens, cobranças, assinaturas reais ou mudanças no banco.
 - Posição do CLIENTE reaproveita `contract_company_signature_rounds.layout_fields` e a primeira assinatura externa preenche o campo `contratante-1` (rubricas nas páginas, assinatura e data) somente após OTP e aceite; várias assinaturas externas acumulam suas evidências sem sobrescrever as anteriores. Arquivos `externalSignaturePlacement.ts`, `companySignaturePdf.ts`, `signedContractPdf.ts`, dois fluxos de Server Actions.
@@ -5192,7 +5291,6 @@ Código gravado **somente no GitHub** após o commit 3A `814fd7bc`; não sincron
 - Testes unitários **adicionados, não executados**: `external-signature-placement.test.ts`, `google-signature-proof.test.ts`; ainda exigem `tsc`, testes direcionados e `next build` com o código no VS Code, mais homologação manual no navegador.
 - Total **10 migrations pendentes (140000–230000)**, todas **NÃO aplicadas**. Aplicar somente com autorização explícita e **antes** de publicar o código. Etapas 4 e 5 continuam pendentes. Evitar auditorias repetitivas.
 - Fonte de verdade e detalhes: `docs/CONTRATOS-ASSINADOR-PLANO-EXECUCAO-20261108.md` (seção 3B).
-
 
 ## 08/11/2026 — Contratos: Etapa 4 em código remoto (ChatGPT no GitHub)
 **Base**: branch `solicitacoes-financeiro-contratos-irc-20261031`, após a 3B documentada. **Ainda não sincronizado ao VS Code Windows.** Nenhum deploy, SQL em produção, e-mail, WhatsApp, Telegram, backup ou restauração executados.
@@ -5207,7 +5305,6 @@ Código gravado **somente no GitHub** após o commit 3A `814fd7bc`; não sincron
 
 **Fonte de verdade:** `docs/CONTRATOS-ASSINADOR-PLANO-EXECUCAO-20261108.md`, seção Etapa 4.
 
-
 ## 08/11/2026 — Etapa 5 (parcial): GitHub Actions validou o código de assinaturas 3B/4
 **Code-only verificado, produção não alterada.** Execução [42532655263](https://github.com/altnixtecnologia/jornalir/actions/runs/42532655263/job/128890054225) commit `45c655e2`: typecheck sistema OK; 10 testes dirigidos PASSARAM (PDF preparado pela empresa, rubrica/assinatura externa + QR e evidência, versões anteriores intactas, Google JWT/nonce, QR HMAC); `next build` OK. Commit remoto acrescenta workflow CI direcionado e smoke PDF em memória.
 
@@ -5215,20 +5312,17 @@ Código gravado **somente no GitHub** após o commit 3A `814fd7bc`; não sincron
 
 **Guia de execução posterior:** `docs/CONTRATOS-ASSINADOR-HOMOLOGACAO-20261108.md`. Quando o Claude voltar: primeiro `git fetch` e `fast-forward` seguro na branch `solicitacoes-financeiro-contratos-irc-20261031`; **preservar 3 stashes e 3 worktrees**. Se divergente, reportar em vez de reset/rebase destrutivo. Não reexecutar testes remotos já verdes sem necessidade; concentrar homologação de interface/banco quando for autorizada.
 
-
 ## 08/11/2026 — PostgreSQL isolado validou SQL da Etapa 4 (sem aplicação em produção)
 
 **Github Actions** [42535689362](https://github.com/altnixtecnologia/jornalir/actions/runs/42535689362/job/128899363347) **PASSOU**. Serviço Postgres 17 descartável; aplicou somente migrations `20261122240000` (fila e triggers de conclusão) e `20261122250000` (registro Meta) sobre fixture de tabelas fictícias. Verificou 8 notificações esperadas, nenhum duplicado, proteção de RLS/grants, claim, auditoria de envio, timeout sem reenvio automático e exigência de message ID da Meta. Arquivos de CI/fixture novos em `.github/workflows/validate-contract-notification-sql.yml` e `apps/sistema/test/fixtures/signature-delivery-*.sql`.
 
 **Supabase real `site-system-ir`:** consulta SOMENTE LEITURA no ledger e metadados de colunas, sem dados privados: aplicadas até `20261122130000`, **12 migrations 140000–250000 seguem não aplicadas**. Nada publicado, ativado ou enviado. Código da assinatura teve CI verde antes desta verificação. Homologação na UI e com banco completo continua dependente de autorização e configuração segura. Evitar auditoria repetitiva.
 
-
 ## 08/11/2026 — Teste SQL isolado de Google e layout aprovado
 
 [GitHub Actions 42535940585](https://github.com/altnixtecnologia/jornalir/actions/runs/42535940585/job/128900124661) **SUCESSO**: executou migrations `20261122220000` e `20261122230000` em PostgreSQL 17 descartável, sobre fixture sem dados reais; passou prova Google imutável/única/privada e regra de congelamento das posições após aprovação jurídica. CI em `.github/workflows/validate-contract-evidence-sql.yml`; fixtures `apps/sistema/test/fixtures/signature-evidence-*.sql`.
 
 Com a CI anterior `42535689362`, agora **quatro migrations (220000–250000) receberam smoke SQL isolado**. Continua **sem aplicar nenhuma das 12 migrations no Supabase real**. Testes de UI/integrações externas/Storage e revisão jurídica ainda pendentes. Não refazer estas verificações verdes sem alteração relevante.
-
 
 ## 08/11/2026 — Pré-voo oficial das 12 migrations (SEM persistência)
 

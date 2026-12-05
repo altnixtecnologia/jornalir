@@ -35,17 +35,14 @@ Enquanto o ChatGPT estiver trabalhando diretamente no GitHub, **NÃO pedir nem r
 
 **Somente quando o usuário decidir iniciar nova sessão do Claude Code ou Codex**, a PRIMEIRA tarefa do agente será conferir os arquivos e o Git local, fazer `git fetch origin`, ler o registro de entregas, e então incorporar a totalidade da branch do ChatGPT de forma segura (fast-forward quando cabível). Verificar conflitos, testar e registrar novo HEAD. Nunca sincronizar parcialmente, nunca descartar mudanças locais, nunca fazer deploy automático. A sincronização local não é pré-requisito para o ChatGPT continuar programando no GitHub.
 
-
 ## Handoff remoto pendente — Agenda/Pauta (20/10/2026)
 Na **próxima sessão local do Claude Code/Codex**, ler `docs/AGENDA_EQUIPE_MOBILE_AUDITORIA_HANDOFF_20261020.md` e buscar a branch remota `feature/agenda-mobile-sync-auditoria-20261020`. Primeiro verificar `pwd`, `git status -sb`, branch, HEAD e worktrees; preservar alterações locais e as branches dos outros agentes. Não integrar parcialmente nem sobrescrever; não fazer migrations remotas, push adicional ou Vercel deploy sem autorização. O usuário exige atualização local somente ao voltar a usar Claude/Codex. O ChatGPT **não** atualizou a pasta local.
-
 
 ## Novo lote remoto depois do seu relatório (20/10/2026)
 A Claude validou a **primeira etapa** da Agenda em checkout local isolado no HEAD `b53bb06`. O ChatGPT fez depois a **segunda etapa** de unificação Agenda↔Pauta na mesma branch remota, com nova migration `20261020204121_agenda_pauta_unified_source_20261020.sql` (a primeira migration `20261020155100...` permanece pendente). Ao retomar Claude/Codex, executar fetch e ler `docs/AGENDA_EQUIPE_MOBILE_AUDITORIA_HANDOFF_20261020.md`; os testes anteriores não homologam a segunda etapa. Preservar os 4 commits Android e stash; não aplicar migrations remotas ou fazer Vercel deploy sem pedido expresso.
 
 ## 20/10/2026 — AGENDA E PAUTA PUBLICADAS: ESTADO FINAL CONFIRMADO
 A versão de sistema da Agenda/Pauta foi publicada na Vercel PRODUCTION, deployment `dpl_7BZUuoRTtNr7xDZ5uS3tjvYPwLgY`, commit de código `46c0f17595f4404f9874a6b1a9fbb518b74730b9`, status READY, domínio `controle.altnix.com.br` confirmado. Staging READY `dpl_2PoV84isbHBgpqQuXkWjemzseMgK` do mesmo commit. Três migrations foram APLICADAS com sucesso no projeto Supabase `site-system-ir` na seguinte ordem e com as versões reais do ledger: `20261020204050_agenda_team_permissions_progress_audit_20261020`, `20261020204121_agenda_pauta_unified_source_20261020`, `20261020204306_agenda_internal_trigger_exec_hardening_20261020`. Os arquivos SQL do GitHub foram renomeados para os mesmos nomes/versões reais neste commit para evitar reexecução inadvertida. NUNCA reaplicar estes SQLs no projeto remoto; conferir sempre o ledger primeiro. A primeira e segunda migrations foram também verificadas juntas em transação com ROLLBACK, com testes reversíveis de criação de pauta, conclusão individual, reabertura, edição, sincronização e auditoria; dados de teste não persistiram. A produção tinha 0 pautas/0 agendas antes da publicação e manteve 0 ao fim das migrations. Realtime habilitado nas 3 tabelas. Execução direta das três funções de trigger foi revogada para `anon` e `authenticated`, verificado por `has_function_privilege`. Build Next.js e TypeScript aprovados no staging e produção. Sem testes com múltiplos usuários ou celulares reais autenticados. Claude deve FAZER FETCH da branch para incorporar renomeação e documentação e preservar a branch Android v.00.03 e stash; não executar migration/deploy adicionais sem autorização. Auditoria de todos os módulos, notificações pessoais e app administrativo ainda pendentes.
-
 
 ## Proteção permanente de deploy Vercel (2026-11-28) — conta correta e sem deploy entre contas
 
@@ -80,6 +77,37 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
 - **Consumo:** consultas simples, diretas, paginadas e em lote; sem requisição por item, sem polling, sem novos crons ou infraestrutura, sem duplicar dados financeiros.
 - **Publicação:** consolidar localmente; uma rodada por aplicação; sem push, deploy, migration de produção, GitHub Actions ou ativação sem autorização; apenas a conta Vercel oficial Suporte Altnix.
 - **Regra permanente:** SIMPLICIDADE, REUTILIZAÇÃO E PRESERVAÇÃO. Não criar problemas para justificar soluções, não ampliar escopo, não reabrir decisões do proprietário. Diante de impedimento real: causa comprovada, impacto e solução mínima.
+
+## Diretriz permanente (2026-12-04): otimização consciente
+
+- **Objetivo:** eliminar desperdício real de processamento, armazenamento, consultas e transferências, não economizar a qualquer custo.
+- **Custo acumulado:** considerar a infraestrutura inteira (Supabase, Vercel, Cloudflare R2, CloudConvert, API do WhatsApp, domínios e demais integrações). Não contratar serviços pagos novos.
+- **Navegador primeiro:** executar no navegador o que for possível (Canvas, Web Workers, Blob, PDF.js, cache local, filtros e cálculos sobre dados já carregados), desde que isso não comprometa segurança, qualidade, desempenho, compatibilidade nem a experiência do usuário, e sem sobrecarregar o aparelho.
+- **Nunca no cliente:** credenciais, segredos, validações críticas, operações financeiras ou fiscais e regras de autorização.
+- **Prioridade:** desperdício comprovado por medição e solução simples. Não alterar o que já é eficiente por uma possibilidade teórica, nem criar complexidade para uma economia insignificante. Nos relatórios, separar medição real de estimativa.
+- **WhatsApp:** são dois projetos distintos. (A) O automático (número exclusivo, API oficial: cobranças, recibos, notificações e códigos) deve ser preservado. (B) O de atendimento da equipe é projeto separado, sem infraestrutura nesta fase.
+
+## Contexto definitivo do portal (decisão do proprietário, 2026-12-04)
+
+- **Fase atual:** `jornalir.vercel.app` em testes e homologação. A operação definitiva começa quando `informativoregional.net` for vinculado ao novo portal.
+- **Até lá:**
+  - manter a importação incremental do site antigo **somente quando solicitada**;
+  - preservar os endereços `r2.dev` atuais;
+  - manter o Facebook em homologação;
+  - não alterar DNS;
+  - não criar subdomínios provisórios;
+  - não contratar serviços.
+- **Na entrada definitiva** (cada passo com autorização própria):
+  - fazer a última sincronização do site antigo e encerrar essas importações;
+  - passar a ter como fontes as matérias capturadas dos PDFs das edições e as cadastradas pela equipe;
+  - fazer a integração definitiva com as redes sociais;
+  - avaliar `midias.informativoregional.net` para o R2.
+- **Código preparado para a transição:**
+  - nenhum endereço de mídia novo fixo no código: usar as variáveis (`R2_PUBLIC_BASE_URL` etc.);
+  - validações que aceitam o host do R2 devem aceitar uma lista, com o `r2.dev` sempre incluído;
+  - links históricos `r2.dev` nunca são reescritos no banco sem lote auditado e aprovado.
+- **Correções independentes:** a correção das permissões das redes sociais (branch `fix/permissoes-redes-sociais-20261204`) é publicada separadamente, sem vínculo com DNS nem com os módulos de otimização.
+- **WhatsApp de atendimento:** a infraestrutura está sendo tratada à parte, na Oracle Cloud, por outro agente. Não alterar esse módulo aqui. O WhatsApp automático, número exclusivo de cobranças, recibos e notificações, é preservado.
 
 ## Diretriz permanente (2026-12-04): campainha, navegador e controle de consumo
 

@@ -65,6 +65,8 @@ export interface EditionObjectHead {
   contentLength: number;
   contentType: string | null;
   etag: string | null;
+  /** Data da última gravação do objeto (cabeçalho Last-Modified), quando o R2 informa. */
+  lastModified: Date | null;
 }
 
 /** HEAD puro — nunca baixa bytes do objeto. */
@@ -75,6 +77,7 @@ export async function headEditionObject(key: string): Promise<EditionObjectHead>
       contentLength: Number(result.ContentLength ?? 0),
       contentType: result.ContentType ?? null,
       etag: result.ETag ?? null,
+      lastModified: result.LastModified ?? null,
     };
   } catch (error) {
     throw mapR2Error(error, key);
@@ -89,6 +92,7 @@ export interface EditionObjectRangeResult {
   contentRange: string | null;
   contentType: string | null;
   etag: string | null;
+  lastModified: Date | null;
 }
 
 /**
@@ -131,6 +135,7 @@ export async function getEditionObjectRange(
     contentRange,
     contentType: result.ContentType ?? null,
     etag: result.ETag ?? null,
+    lastModified: result.LastModified ?? null,
   };
 }
 

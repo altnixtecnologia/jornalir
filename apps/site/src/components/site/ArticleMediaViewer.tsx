@@ -43,6 +43,8 @@ export function ArticleMediaViewer({
             <img
               src={cover.url}
               alt={cover.caption ?? ""}
+              fetchPriority="high"
+              decoding="async"
               className="max-h-[70vh] w-full rounded-sm bg-[color:var(--site-bg)] object-contain"
             />
           </button>

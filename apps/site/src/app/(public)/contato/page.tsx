@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "../../../components/site/PortalLink";
 import { useMemo, useState } from "react";
 import { SiteHeader } from "../../../components/site/SiteHeader";
 import { contactInfo } from "../../../components/site/siteSettings";

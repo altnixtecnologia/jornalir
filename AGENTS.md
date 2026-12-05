@@ -21,7 +21,6 @@ Consultar `docs/REGISTRO-DE-ENTREGAS.md` ANTES de editar. Um agente por vez no m
 
 Por decisão expressa do proprietário, o ChatGPT desenvolve na branch remota e registra commits em `docs/REGISTRO-DE-ENTREGAS.md`, **sem atualizar o VS Code no meio do trabalho**. A sincronização de `Site-sistema` será realizada **somente na próxima sessão em que Claude Code ou Codex efetivamente forem usados**. Nesse início, conferir HEAD/status, executar fetch, incorporar TODOS os commits da branch correta com segurança e testar, sem perder trabalho local. Não realizar pull/merge preventivo, push da branch oficial, migrations ou deploys por conta própria.
 
-
 ## Proteção permanente de deploy Vercel (2026-11-28) — conta correta e sem deploy entre contas
 
 **Conta oficial:** `suportealtnix@gmail.com`, escopo `suportealtnix-5004`, time `team_ZOEjrZL5CvliWPx1SWvMYykJ`.
@@ -55,6 +54,37 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
 - **Consumo:** consultas simples, diretas, paginadas e em lote; sem requisição por item, sem polling, sem novos crons ou infraestrutura, sem duplicar dados financeiros.
 - **Publicação:** consolidar localmente; uma rodada por aplicação; sem push, deploy, migration de produção, GitHub Actions ou ativação sem autorização; apenas a conta Vercel oficial Suporte Altnix.
 - **Regra permanente:** SIMPLICIDADE, REUTILIZAÇÃO E PRESERVAÇÃO. Não criar problemas para justificar soluções, não ampliar escopo, não reabrir decisões do proprietário. Diante de impedimento real: causa comprovada, impacto e solução mínima.
+
+## Diretriz permanente (2026-12-04): otimização consciente
+
+- **Objetivo:** eliminar desperdício real de processamento, armazenamento, consultas e transferências, não economizar a qualquer custo.
+- **Custo acumulado:** considerar a infraestrutura inteira (Supabase, Vercel, Cloudflare R2, CloudConvert, API do WhatsApp, domínios e demais integrações). Não contratar serviços pagos novos.
+- **Navegador primeiro:** executar no navegador o que for possível (Canvas, Web Workers, Blob, PDF.js, cache local, filtros e cálculos sobre dados já carregados), desde que isso não comprometa segurança, qualidade, desempenho, compatibilidade nem a experiência do usuário, e sem sobrecarregar o aparelho.
+- **Nunca no cliente:** credenciais, segredos, validações críticas, operações financeiras ou fiscais e regras de autorização.
+- **Prioridade:** desperdício comprovado por medição e solução simples. Não alterar o que já é eficiente por uma possibilidade teórica, nem criar complexidade para uma economia insignificante. Nos relatórios, separar medição real de estimativa.
+- **WhatsApp:** são dois projetos distintos. (A) O automático (número exclusivo, API oficial: cobranças, recibos, notificações e códigos) deve ser preservado. (B) O de atendimento da equipe é projeto separado, sem infraestrutura nesta fase.
+
+## Contexto definitivo do portal (decisão do proprietário, 2026-12-04)
+
+- **Fase atual:** `jornalir.vercel.app` em testes e homologação. A operação definitiva começa quando `informativoregional.net` for vinculado ao novo portal.
+- **Até lá:**
+  - manter a importação incremental do site antigo **somente quando solicitada**;
+  - preservar os endereços `r2.dev` atuais;
+  - manter o Facebook em homologação;
+  - não alterar DNS;
+  - não criar subdomínios provisórios;
+  - não contratar serviços.
+- **Na entrada definitiva** (cada passo com autorização própria):
+  - fazer a última sincronização do site antigo e encerrar essas importações;
+  - passar a ter como fontes as matérias capturadas dos PDFs das edições e as cadastradas pela equipe;
+  - fazer a integração definitiva com as redes sociais;
+  - avaliar `midias.informativoregional.net` para o R2.
+- **Código preparado para a transição:**
+  - nenhum endereço de mídia novo fixo no código: usar as variáveis (`R2_PUBLIC_BASE_URL` etc.);
+  - validações que aceitam o host do R2 devem aceitar uma lista, com o `r2.dev` sempre incluído;
+  - links históricos `r2.dev` nunca são reescritos no banco sem lote auditado e aprovado.
+- **Correções independentes:** a correção das permissões das redes sociais (branch `fix/permissoes-redes-sociais-20261204`) é publicada separadamente, sem vínculo com DNS nem com os módulos de otimização.
+- **WhatsApp de atendimento:** a infraestrutura está sendo tratada à parte, na Oracle Cloud, por outro agente. Não alterar esse módulo aqui. O WhatsApp automático, número exclusivo de cobranças, recibos e notificações, é preservado.
 
 ## Diretriz permanente (2026-12-04): campainha, navegador e controle de consumo
 

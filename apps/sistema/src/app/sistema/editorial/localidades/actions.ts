@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { Locality, LocalityScope } from "@ir/types";
 import { getLocalityService } from "../../../../composition/editorial";
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
+import { notifyPortalAfterResponse } from "../../../../lib/portal/portalRevalidation.server";
 
 const LIST_PATH = "/sistema/editorial/localidades";
 
@@ -27,6 +28,7 @@ export async function createLocality(payload: LocalityPayload): Promise<ActionRe
   try {
     const locality = await getLocalityService(createSupabaseServerClient()).create(payload);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("locality");
     return { ok: true, locality };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -40,6 +42,7 @@ export async function updateLocality(id: string, payload: LocalityPayload): Prom
   try {
     const locality = await getLocalityService(createSupabaseServerClient()).update(id, payload);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("locality");
     return { ok: true, locality };
   } catch (error) {
     return { error: toErrorMessage(error) };
@@ -50,6 +53,7 @@ export async function setLocalityActive(id: string, active: boolean): Promise<Ac
   try {
     const locality = await getLocalityService(createSupabaseServerClient()).setActive(id, active);
     revalidatePath(LIST_PATH);
+    notifyPortalAfterResponse("locality");
     return { ok: true, locality };
   } catch (error) {
     return { error: toErrorMessage(error) };

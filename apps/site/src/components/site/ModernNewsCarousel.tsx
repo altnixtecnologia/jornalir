@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "./PortalLink";
 import { useEffect, useMemo, useState } from "react";
 import type { NewsItem } from "@ir/types";
 import { formatDateBR } from "./date";
