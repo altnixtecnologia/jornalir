@@ -4,6 +4,7 @@ import { searchMediaLibrary, uploadMediaAssets } from "../../app/sistema/editori
 import { ArticleImageEditorModal } from "./ArticleImageEditorModal";
 import { PreUploadImageCrop } from "./PreUploadImageCrop";
 import { DesktopArticleImageCrop } from "./DesktopArticleImageCrop";
+import { prepareImageForUpload } from "../../lib/editorial/browserImagePrepare";
 import styles from "./ArticleMediaPicker.module.css";
 import {
   isNoopSort, isResidualSortClick, isSortBlockedTarget, sortAutoScrollDelta, sortPlacement, sortStartElement,
@@ -280,8 +281,10 @@ export function ArticleMediaPicker({
             : current,
         );
 
+        // Redimensiona e converte para WebP no navegador; em qualquer falha vai o original (04/12/2026).
+        const prepared = await prepareImageForUpload(file);
         const formData = new FormData();
-        formData.append("files", file);
+        formData.append("files", prepared.file);
         const result = await uploadMediaAssets(formData);
 
         if ("error" in result) {
@@ -345,7 +348,7 @@ export function ArticleMediaPicker({
     setReplacing(item.mediaAssetId);
     try {
       const data = new FormData();
-      data.append("files", selected);
+      data.append("files", (await prepareImageForUpload(selected)).file);
       const result = await uploadMediaAssets(data);
       if ("error" in result) throw new Error(result.error);
       const asset = result.assets[0];
@@ -362,7 +365,7 @@ export function ArticleMediaPicker({
   async function saveEditedImage(file: File): Promise<void> {
     if (!editingTarget) return;
     const formData = new FormData();
-    formData.append("files", file);
+    formData.append("files", (await prepareImageForUpload(file)).file);
     const result = await uploadMediaAssets(formData);
     if ("error" in result) throw new Error(result.error);
     const asset = result.assets[0];

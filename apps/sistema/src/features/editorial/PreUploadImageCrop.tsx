@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type PointerEvent as Pointer } from "react";
 import styles from "./PreUploadImageCrop.module.css";
+import { BROWSER_IMAGE_MAX_SIDE, canvasToUploadFile } from "../../lib/editorial/browserImagePrepare";
 
 type Ratio = "free" | "1:1" | "4:3" | "16:9" | "3:4" | "9:16";
 const RATIOS: { id: Ratio; ratio: number | null }[] = [
@@ -168,7 +169,7 @@ export function PreUploadImageCrop({ file, index, total, onCrop, onOriginal, onC
       if (sx < -0.7 || sy < -0.7 || sx+sw > size.x+0.7 || sy+sh > size.y+0.7) {
         throw new Error("Enquadre a foto dentro da área de corte.");
       }
-      const downscale=Math.min(1,3500/Math.max(sw,sh));
+      const downscale=Math.min(1,BROWSER_IMAGE_MAX_SIDE/Math.max(sw,sh));
       const canvas=document.createElement("canvas");
       canvas.width=Math.max(1,Math.round(sw*downscale));
       canvas.height=Math.max(1,Math.round(sh*downscale));
@@ -177,9 +178,10 @@ export function PreUploadImageCrop({ file, index, total, onCrop, onOriginal, onC
       ctx.imageSmoothingQuality="high";
       ctx.drawImage(imageRef.current,Math.max(0,sx),Math.max(0,sy),
         Math.min(sw,size.x),Math.min(sh,size.y),0,0,canvas.width,canvas.height);
-      const blob=await new Promise<Blob>((resolve,reject)=>
-        canvas.toBlob((data)=>data?resolve(data):reject(new Error("Não foi possível gerar o recorte.")),"image/jpeg",0.9));
-      await onCrop(new File([blob],file.name.replace(/\.[^.]+$/,"")+"-recortada.jpg",{type:"image/jpeg"}));
+      // WebP gerado aqui mesmo (04/12/2026); o servidor só valida. Sem WebP no navegador: JPEG/PNG como antes.
+      const output=await canvasToUploadFile(canvas,file.name,"-recortada",file.type);
+      canvas.width=0;canvas.height=0;
+      await onCrop(output);
     } catch (cause) {setError(cause instanceof Error?cause.message:"Falha no recorte.");}
     finally {setBusy(false);}
   }

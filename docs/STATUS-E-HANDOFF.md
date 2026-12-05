@@ -91,6 +91,18 @@
   polling de 30 s → 5 min); D5 (limpar `cron.job_run_details`, 46 MB, exige autorização de SQL); D6 (feed público
   pausado com aba oculta + `Access-Control-Max-Age`); D3 (TV a cada 5 s) depende de decisão.
 
+## 04/12/2026 (62) — Fotos: testes reais (desktop + emulação), PNG 0,92 e proxy só para o editor — SOMENTE LOCAL
+
+- Branch `feat/imagens-navegador-20261204`, sem push nem deploy. Testes em Chrome de desktop e em **emulação**
+  Android/Safari. **Nenhum aparelho físico** e nada enviado ao R2 oficial: o servidor foi testado contra um S3 descartável
+  em memória.
+- Fotos de 0,8 a 1,9 MB viram WebP de 80 a 168 KB, de pé e com PSNR de 39 a 42 dB. O PNG mantém a transparência e passou
+  a usar qualidade 0,92. O WebP do navegador não é recomprimido. O plano B do servidor agora desvira a foto com EXIF.
+  HEIC e arquivo disfarçado continuam recusados.
+- `/api/media-proxy` agora exige sessão e ação editorial (401/403) antes de buscar a imagem. Origem exata, sem
+  redirecionamentos, timeout, só imagem, teto de 25 MB. O portal não usa o proxy.
+- Testes 13/13 e `tsc` OK. Detalhes na seção 6 de `docs/IMAGENS-CONVERSAO-NAVEGADOR-20261204.md`.
+
 ## 04/12/2026 (61) — Jornal Online: P1 (lista em cache, leitura por id) e P3 (304) — SOMENTE LOCAL
 
 - Branch `feat/jornal-online-pdf-20261204`, construída sobre o módulo 1 (merge `292864cd`). Não houve push, deploy nem
@@ -130,6 +142,20 @@
   borda de só 1 h e Range/HEAD nunca cacheados; prefetch `_rsc` na rota do PDF (já corrigido no módulo 1).
 - Propostas P1–P6 (lista cacheável e por id, s-maxage com URL versionada, 304, leitura sob demanda só com Range direto
   do R2 na entrada definitiva). Doc: `docs/JORNAL-ONLINE-PDF-OTIMIZACAO-20261204.md`.
+
+## 04/12/2026 (57) — Fotos convertidas no navegador + plano do domínio próprio do R2 — SOMENTE LOCAL
+
+- Branch `feat/imagens-navegador-20261204`: o editor redimensiona (lado maior 2560) e gera WebP no navegador, com
+  orientação EXIF aplicada, alfa preservado e plano B (envia o original). O servidor mantém as validações, não recomprime
+  WebP e no plano B passa a aplicar `autoOrient` (corrige fotos de celular que ficavam deitadas).
+- Medição real (Chrome, imagem sintética 4000×3000): 2,44 MB enviados → 421 KB; servidor deixa de converter. Fotos reais
+  no celular: pendente (exige envio real). Lote de 12 fotos: 28,0 → 4,8 MB, memória estável. Testes 29/29, `tsc` 0.
+  Doc: `docs/IMAGENS-CONVERSAO-NAVEGADOR-20261204.md`.
+- Domínio futuro de mídias preparado sem mudar nada hoje: `R2_PUBLIC_BASE_URL_ALIASES` (opcional) e `media-proxy` com
+  origem exata (corrige `startsWith` que aceitava `pub-….r2.dev.outro-dominio.com`; rota sem login — exigir sessão
+  fica como recomendação). Matérias dos PDFs: imagens não são extraídas do PDF; nada a mudar na captura.
+- Plano R2 (sem alterações): `informativoregional.net` está na eNom, não na Cloudflare; domínio próprio exige zona na
+  Cloudflare. Migração gradual com os dois hosts aceitos e `r2.dev` mantido. Doc: `docs/PLANO-R2-DOMINIO-PROPRIO-20261204.md`.
 
 ## 04/12/2026 (56) — Permissões das redes sociais por rede (Silas não publicava) — SOMENTE LOCAL
 

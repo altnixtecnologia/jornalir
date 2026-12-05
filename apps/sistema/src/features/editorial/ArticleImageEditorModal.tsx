@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition, type PointerEvent as ReactP
 import type { MediaAsset } from "@ir/types";
 import { uploadMediaAssets } from "../../app/sistema/editorial/midias/actions";
 import { notify } from "../../lib/feedback/notify";
+import { prepareImageForUpload } from "../../lib/editorial/browserImagePrepare";
 import styles from "./ArticleImageEditorModal.module.css";
 
 type CropAspect = "free" | "1:1" | "4:3" | "16:9" | "3:4";
@@ -256,7 +257,8 @@ export function ArticleImageEditorModal({ asset, onClose, onSaved }: ArticleImag
       try {
         const blob = mode === "crop" ? await rasterizeCrop() : await rasterizeRotationOnly();
         const baseName = currentAsset.name.replace(/\.[^.]+$/, "") || "foto";
-        const file = new File([blob], `${baseName}-editado-${Date.now()}.png`, { type: "image/png" });
+        // PNG é só o intermediário sem perdas; o envio sai em WebP limitado a 2560 px quando o navegador suporta.
+        const { file } = await prepareImageForUpload(new File([blob], `${baseName}-editado-${Date.now()}.png`, { type: "image/png" }));
         const formData = new FormData();
         formData.append("files", file);
         const result = await uploadMediaAssets(formData);

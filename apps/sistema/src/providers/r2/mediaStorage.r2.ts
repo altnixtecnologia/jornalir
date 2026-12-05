@@ -142,22 +142,26 @@ export async function uploadOptimizedImageToR2(file: File): Promise<OptimizedUpl
     }
   } else {
     const profile = await chooseProfile(orig);
+    // Plano B (navegador sem WebP): autoOrient aplica o EXIF antes de convertê-lo — o WebP sai sem EXIF e, sem isso,
+    // foto de celular (orientação 6/8) ficava deitada. Compara com as dimensões JÁ orientadas (04/12/2026).
     const webpBuf = await sharp(orig, { animated: false })
+      .autoOrient()
       .webp({ quality: profile.quality, effort: 4, nearLossless: profile.nearLossless })
       .toBuffer();
     const webpMeta = await sharp(webpBuf).metadata();
     const origMeta = await sharp(orig).metadata();
+    const oriented = origMeta.autoOrient ?? { width: origMeta.width, height: origMeta.height };
     const savingPct = 100 * (1 - webpBuf.length / orig.length);
 
-    if (webpMeta.width === origMeta.width && webpMeta.height === origMeta.height && webpBuf.length > 0 && savingPct >= MIN_SAVING_PCT) {
+    if (webpMeta.width === oriented.width && webpMeta.height === oriented.height && webpBuf.length > 0 && savingPct >= MIN_SAVING_PCT) {
       finalBuf = webpBuf;
       finalMime = "image/webp";
       width = webpMeta.width;
       height = webpMeta.height;
     } else {
-      // economia insuficiente (ou conversão inválida) — mantém original
-      width = origMeta.width;
-      height = origMeta.height;
+      // economia insuficiente (ou conversão inválida) — mantém original (com o EXIF; o navegador o aplica)
+      width = oriented.width;
+      height = oriented.height;
     }
   }
 

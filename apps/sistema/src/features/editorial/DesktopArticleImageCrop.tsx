@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from "react";
 import {centerCropForAspect,clamp01,cropSourcePixels,moveCrop,type CropRect,type CropPoint} from "./desktopCropMath";
 import styles from "./DesktopArticleImageCrop.module.css";
+import {BROWSER_IMAGE_MAX_SIDE,canvasToUploadFile} from "../../lib/editorial/browserImagePrepare";
 
 type Aspect = {label:string;ratio:number|null};
 const ASPECTS:Aspect[]=[
@@ -129,7 +130,7 @@ export function DesktopArticleImageCrop({file,onCrop,onOriginal,onCancel}:Props)
    try{
      const srcRect=cropSourcePixels(selection,natural.w,natural.h);
      if(srcRect.width<8||srcRect.height<8)throw new Error("Amplie a seleção antes de recortar.");
-     const scale=Math.min(1,3500/Math.max(srcRect.width,srcRect.height));
+     const scale=Math.min(1,BROWSER_IMAGE_MAX_SIDE/Math.max(srcRect.width,srcRect.height));
      const canvas=document.createElement("canvas");
      canvas.width=Math.max(1,Math.round(srcRect.width*scale));
      canvas.height=Math.max(1,Math.round(srcRect.height*scale));
@@ -138,11 +139,10 @@ export function DesktopArticleImageCrop({file,onCrop,onOriginal,onCancel}:Props)
      ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
      ctx.drawImage(imageRef.current,srcRect.x,srcRect.y,srcRect.width,srcRect.height,
        0,0,canvas.width,canvas.height);
-     const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(
-       b=>b?resolve(b):reject(new Error("Falha na exportação do recorte.")),"image/jpeg",.91
-     ));
-     const filename=file.name.replace(/\.[^.]+$/,"")+"-recortada.jpg";
-     await onCrop(new File([blob],filename,{type:"image/jpeg"}));
+     // WebP gerado no navegador (04/12/2026); sem suporte, JPEG/PNG como antes e o servidor converte.
+     const output=await canvasToUploadFile(canvas,file.name,"-recortada",file.type);
+     canvas.width=0;canvas.height=0;
+     await onCrop(output);
      setSuccess(true);
    }catch(cause){
      setError(cause instanceof Error?cause.message:"Não foi possível salvar o recorte.");
