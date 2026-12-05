@@ -34,6 +34,9 @@ export function corsHeaders(origin: string): HeadersInit {
     // X-Notification-Token: identidade anônima do leitor via cabeçalho, não
     // via query string, para GET de /api/public/notifications (18/10/2026).
     "Access-Control-Allow-Headers": "Content-Type, X-Notification-Token",
+    // 04/12/2026 (D6): o navegador guarda a resposta do preflight por 10 min (padrão do Chrome: 5 s). O GET com
+    // X-Notification-Token deixava de gerar 2 funções por ciclo. Origem e token continuam conferidos em cada requisição.
+    "Access-Control-Max-Age": "600",
     Vary: "Origin",
     "Cache-Control": "no-store",
   };

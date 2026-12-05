@@ -44,6 +44,7 @@ test("sino de notificações: usuário resolvido uma vez e ciclo só com a aba v
   const source = read("apps/sistema/src/components/admin/AdminNotificationBell.tsx");
   assert.equal((source.match(/client\.auth\.getUser\(\)/g) ?? []).length, 1, "getUser() uma única vez por montagem");
   assert.match(source, /if \(!mineResolved\)/);
-  assert.match(source, /document\.visibilityState === "visible"\) void refresh\(\)/);
+  // 04/12/2026 (D1/D2): o ciclo periódico continua só com a aba visível.
+  assert.match(source, /setInterval\(\(\) => \{\n\s+if \(!visible\(\)\) return;/);
   assert.match(source, /removeEventListener\("visibilitychange"/);
 });

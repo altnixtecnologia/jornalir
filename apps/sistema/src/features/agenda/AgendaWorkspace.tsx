@@ -81,6 +81,8 @@ function hasDirtyAgendaForm(): boolean {
 
 // Alterar aqui se a equipe precisar de sincronizacao mais rapida/lenta.
 const AGENDA_MIN_SYNC_INTERVAL_MS = 60_000;
+/** Aba oculta por mais que isto: solta a assinatura Realtime (reconecta e reconcilia ao voltar). 04/12/2026. */
+const AGENDA_HIDDEN_REALTIME_GRACE_MS = 10 * 60_000;
 
 interface AgendaWorkspaceProps {
   data: AgendaWorkspaceData;
@@ -644,31 +646,61 @@ export function AgendaWorkspace({ data, initialView, basePath }: AgendaWorkspace
       const delay = Math.max(0, AGENDA_MIN_SYNC_INTERVAL_MS - (Date.now() - lastSyncAtRef.current));
       pendingRefresh = setTimeout(refresh, delay);
     };
-    const channel = realtimeClient.channel("agenda-equipe-" + data.currentUserId)
-      .on("postgres_changes", { event: "*", schema: "public", table: "agenda_events" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "agenda_event_assignees" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "weekly_pauta_items" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "pauta_week_overrides" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "event_coverages" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_members" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_member_transfers" }, scheduleRefresh)
-      .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_transfers" }, scheduleRefresh)
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          setRealtimeState("online");
-          // Reconciliar alteracoes perdidas durante uma desconexao, sem polling continuo.
-          if (subscribedOnce) scheduleRefresh();
-          subscribedOnce = true;
-        }
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRealtimeState("offline");
-      });
+    // 04/12/2026 (D1): com a aba oculta os eventos já eram ignorados; após 10 min oculta a assinatura é solta (cada
+    // assinatura mantém o Supabase lendo o WAL) e, ao voltar, reconecta e reconcilia pelo callback abaixo.
+    let channel: ReturnType<typeof realtimeClient.channel> | null = null;
+    let pausedHidden = false;
+    let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+    const connect = () => {
+      if (channel) return;
+      channel = realtimeClient.channel("agenda-equipe-" + data.currentUserId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "agenda_events" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "agenda_event_assignees" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "weekly_pauta_items" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "pauta_week_overrides" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverages" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_members" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_member_transfers" }, scheduleRefresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_transfers" }, scheduleRefresh)
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            setRealtimeState("online");
+            // Reconciliar alteracoes perdidas durante uma desconexao (ou a pausa da aba oculta), sem polling continuo.
+            if (subscribedOnce) scheduleRefresh();
+            subscribedOnce = true;
+          }
+          // Pausa intencional (aba oculta): não mostrar "offline".
+          if (pausedHidden) return;
+          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRealtimeState("offline");
+        });
+    };
+    const disconnect = () => {
+      if (!channel) return;
+      const old = channel;
+      channel = null;
+      void realtimeClient.removeChannel(old);
+    };
+    connect();
     // Ao voltar a aba, verificar novamente com o mesmo limite de 1 minuto.
     const onFocus = () => scheduleRefresh();
     const onVisibility = () => {
-      if (document.visibilityState === "visible") scheduleRefresh();
-      else if (pendingRefresh !== undefined) {
-        clearTimeout(pendingRefresh);
-        pendingRefresh = undefined;
+      if (document.visibilityState === "visible") {
+        if (hiddenTimer !== undefined) { clearTimeout(hiddenTimer); hiddenTimer = undefined; }
+        if (pausedHidden) { pausedHidden = false; connect(); }
+        scheduleRefresh();
+      } else {
+        if (pendingRefresh !== undefined) {
+          clearTimeout(pendingRefresh);
+          pendingRefresh = undefined;
+        }
+        if (hiddenTimer === undefined) {
+          hiddenTimer = setTimeout(() => {
+            hiddenTimer = undefined;
+            if (document.visibilityState === "visible") return;
+            pausedHidden = true;
+            disconnect();
+          }, AGENDA_HIDDEN_REALTIME_GRACE_MS);
+        }
       }
     };
     // Reconciliar quando a equipe terminar de usar os painéis.
@@ -683,10 +715,11 @@ export function AgendaWorkspace({ data, initialView, basePath }: AgendaWorkspace
     document.addEventListener("toggle", onPanelToggle, true);
     return () => {
       if (pendingRefresh !== undefined) clearTimeout(pendingRefresh);
+      if (hiddenTimer !== undefined) clearTimeout(hiddenTimer);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       document.removeEventListener("toggle", onPanelToggle, true);
-      void realtimeClient.removeChannel(channel);
+      disconnect();
     };
   }, [data.currentUserId, realtimeClient, router]);
 

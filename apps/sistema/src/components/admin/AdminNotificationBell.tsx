@@ -2,117 +2,244 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
+import { createTabLeadership } from "../../lib/browser/tabLeadership";
+
+type BellToast = { title: string; message: string; href?: string };
+type BellMessage =
+  | { t: "state"; count: number }
+  | { t: "toast"; toast: BellToast; at: number }
+  | { t: "hello" }
+  | { t: "leader-hidden" };
+
+/**
+ * Sininho da equipe — otimização de 04/12/2026 (D1/D2), preservando todos os avisos:
+ *
+ * - Som/vibração com o funcionário em outra aba ou com o sistema fechado vêm do Web Push (`public/sw.js`), que não
+ *   depende desta tela nem do Realtime — nada muda ali.
+ * - UMA aba por navegador (a líder, via Web Locks) mantém o Realtime e faz as contagens; as outras abas recebem
+ *   contador e avisos por BroadcastChannel. A aba que fica visível assume a liderança e atualiza na hora.
+ * - Com o Realtime conectado, a consulta periódica só cobre o que não chega por Realtime (convites da agenda); as
+ *   contagens completas rodam por evento, ao voltar à aba/foco, ao reconectar e a cada 5 min como rede de segurança.
+ *   Desconectado, volta à consulta completa a cada 30 s (comportamento anterior).
+ * - Nenhuma aba do sistema visível por mais de 10 min (aba esquecida aberta, noite): o Realtime é desligado — cada
+ *   assinatura mantém o Supabase lendo o WAL ~2x/s (93% do tempo do banco medido). Ao voltar: reconecta e recalcula.
+ * - Aviso visual que chega com a aba oculta fica guardado e aparece quando o funcionário voltar (antes sumia sem ser
+ *   visto após 8 s).
+ * - Sem Web Locks/BroadcastChannel (navegador antigo): cada aba trabalha sozinha, como antes.
+ */
+export const BELL_FALLBACK_POLL_MS = 30_000;
+export const BELL_SAFETY_FULL_REFRESH_MS = 5 * 60_000;
+export const BELL_HIDDEN_REALTIME_GRACE_MS = 10 * 60_000;
+const BELL_TOAST_MS = 8_000;
+const BELL_PENDING_TOAST_MAX_AGE_MS = 10 * 60_000;
 
 export function AdminNotificationBell(): JSX.Element {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
   const [count, setCount] = useState(0);
-  const [toast, setToast] = useState<{ title: string; message: string; href?: string } | null>(null);
+  const [toast, setToast] = useState<BellToast | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    // ALT-AUD-001: o id do usuário da sessão é resolvido UMA vez por montagem (antes: getUser() — chamada ao servidor de
-    // autenticação — a cada atualização, ~2x/min por aba), e o intervalo só consulta com a aba visível.
-    let mineResolved = false;
-    let mine: string | undefined;
+    const bus = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ir-admin-bell-v1") : null;
+    const post = (message: BellMessage) => {
+      try { bus?.postMessage(message); } catch { /* aba fechando */ }
+    };
+    const visible = () => document.visibilityState === "visible";
 
-    async function refresh(): Promise<void> {
-      if (!mineResolved) {
-        const auth = await client.auth.getUser();
-        mine = auth.data.user?.id;
-        mineResolved = true;
-      }
-      // O sino contabiliza apenas convites da sessão, nunca convites de
-      // outro colaborador nem os registros globais de push.
-      const todayParts = new Intl.DateTimeFormat("en-US", {
-        timeZone: "America/Sao_Paulo", year: "numeric",
-        month: "2-digit", day: "2-digit",
-      }).formatToParts(new Date());
-      const local = Object.fromEntries(todayParts.map((x) => [x.type, x.value]));
-      const today = [local.year, local.month, local.day].join("-");
-      const [requests, notifications, invitations] = await Promise.all([
-        client
-          .from("site_interest_requests")
-          .select("id", { count: "exact", head: true })
-          .is("attended_at", null),
-        client
-          .from("admin_notifications")
-          .select("id", { count: "exact", head: true })
-          .is("read_at", null),
-        mine ? client.from("agenda_event_invitees")
+    let toastTimer: ReturnType<typeof setTimeout> | undefined;
+    let pendingToast: { toast: BellToast; at: number } | null = null;
+    function showToast(next: BellToast, at: number): void {
+      if (!visible()) { pendingToast = { toast: next, at }; return; }
+      pendingToast = null;
+      setToast(next);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => setToast(null), BELL_TOAST_MS);
+    }
+    function applyCount(value: number): void {
+      if (!cancelled) setCount(value);
+    }
+
+    let publishState: (() => void) | null = null;
+
+    /** Trabalho da aba líder. Devolve a limpeza (executada ao perder a liderança ou desmontar). */
+    function lead(): () => void {
+      let active = true;
+      // ALT-AUD-001: o id do usuário é resolvido UMA vez por liderança (nunca getUser() a cada atualização).
+      let mineResolved = false;
+      let mine: string | undefined;
+      const counts = { requests: 0, notifications: 0, own: 0 };
+      let channels: RealtimeChannel[] = [];
+      const subscribed = new Set<string>();
+      let lastFullAt = 0;
+      let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+
+      const total = () => counts.requests + counts.notifications + counts.own;
+      publishState = () => { applyCount(total()); post({ t: "state", count: total() }); };
+
+      async function ownPending(): Promise<number> {
+        if (!mineResolved) {
+          const auth = await client.auth.getUser();
+          mine = auth.data.user?.id;
+          mineResolved = true;
+        }
+        // O sino contabiliza apenas convites da sessão, nunca convites de outro colaborador nem registros globais de push.
+        if (!mine) return 0;
+        const todayParts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/Sao_Paulo", year: "numeric",
+          month: "2-digit", day: "2-digit",
+        }).formatToParts(new Date());
+        const local = Object.fromEntries(todayParts.map((x) => [x.type, x.value]));
+        const today = [local.year, local.month, local.day].join("-");
+        const invitations = await client.from("agenda_event_invitees")
           .select("event_id").eq("profile_id", mine).eq("status", "pending")
-          .order("invited_at", { ascending: false }).limit(50)
-          : Promise.resolve({ data: [] as Array<{ event_id: string }> }),
-      ]);
-      const ids = [...new Set((invitations.data ?? []).map((item) => item.event_id))];
-      let ownPendingCount = 0;
-      if (ids.length > 0) {
-        // Mesma regra da tela Agenda, sem depender de join embutido
-        // nem contar reuniões canceladas/antigas.
+          .order("invited_at", { ascending: false }).limit(50);
+        const ids = [...new Set((invitations.data ?? []).map((item) => item.event_id as string))];
+        if (ids.length === 0) return 0;
+        // Mesma regra da tela Agenda, sem depender de join embutido nem contar reuniões canceladas/antigas.
         const meetings = await client.from("agenda_events")
           .select("id", { count: "exact", head: true })
           .in("id", ids).eq("status", "scheduled")
           .eq("event_kind", "general").gte("event_date", today);
-        ownPendingCount = meetings.error ? 0 : (meetings.count ?? 0);
+        return meetings.error ? 0 : (meetings.count ?? 0);
       }
-      if (!cancelled) {
-        setCount((requests.count ?? 0) + (notifications.count ?? 0) + ownPendingCount);
+
+      /** "all": as três contagens; "invitations": só convites (não têm Realtime). */
+      async function refresh(scope: "all" | "invitations"): Promise<void> {
+        if (scope === "all") {
+          lastFullAt = Date.now();
+          const [requests, notifications, own] = await Promise.all([
+            client.from("site_interest_requests").select("id", { count: "exact", head: true }).is("attended_at", null),
+            client.from("admin_notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+            ownPending(),
+          ]);
+          if (!active) return;
+          counts.requests = requests.count ?? 0;
+          counts.notifications = notifications.count ?? 0;
+          counts.own = own;
+        } else {
+          const own = await ownPending();
+          if (!active) return;
+          counts.own = own;
+        }
+        publishState?.();
       }
+
+      const realtimeUp = () => channels.length > 0 && subscribed.size === channels.length;
+      const onStatus = (name: string) => (status: string) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          const reconnect = subscribed.size === 0 && lastFullAt > 0;
+          subscribed.add(name);
+          // Reconciliar o que possa ter chegado enquanto desconectado.
+          if (reconnect && realtimeUp()) void refresh("all");
+        } else {
+          subscribed.delete(name);
+        }
+      };
+      function connect(): void {
+        if (channels.length) return;
+        const siteChannel = client
+          .channel("site-interest-notifications")
+          .on("postgres_changes", { event: "*", schema: "public", table: "site_interest_requests" }, () => void refresh("all"))
+          .subscribe(onStatus("site"));
+        const adminChannel = client
+          .channel("admin-notifications")
+          .on("postgres_changes", { event: "INSERT", schema: "public", table: "admin_notifications" }, (payload) => {
+            void refresh("all");
+            const row = payload.new as { title?: string; message?: string; href?: string | null };
+            if (row.title && row.message) {
+              const next = { title: row.title, message: row.message, href: row.href ?? undefined };
+              const at = Date.now();
+              showToast(next, at);
+              post({ t: "toast", toast: next, at });
+            }
+          })
+          .on("postgres_changes", { event: "UPDATE", schema: "public", table: "admin_notifications" }, () => void refresh("all"))
+          .subscribe(onStatus("admin"));
+        channels = [siteChannel, adminChannel];
+      }
+      function disconnect(): void {
+        const old = channels;
+        channels = [];
+        subscribed.clear();
+        for (const channel of old) void client.removeChannel(channel);
+      }
+
+      const timer = window.setInterval(() => {
+        if (!visible()) return;
+        if (!realtimeUp() || Date.now() - lastFullAt >= BELL_SAFETY_FULL_REFRESH_MS) void refresh("all");
+        else void refresh("invitations");
+      }, BELL_FALLBACK_POLL_MS);
+
+      function armHiddenTimer(): void {
+        if (hiddenTimer) clearTimeout(hiddenTimer);
+        hiddenTimer = setTimeout(() => { if (!visible()) disconnect(); }, BELL_HIDDEN_REALTIME_GRACE_MS);
+      }
+      function onVisibility(): void {
+        if (visible()) {
+          if (hiddenTimer) { clearTimeout(hiddenTimer); hiddenTimer = undefined; }
+          connect();
+          void refresh("all");
+        } else {
+          // Outra aba do sistema visível assume; se nenhuma estiver, desliga o Realtime após a carência.
+          post({ t: "leader-hidden" });
+          armHiddenTimer();
+        }
+      }
+      function onFocus(): void {
+        void refresh("all");
+      }
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onVisibility);
+
+      connect();
+      void refresh("all");
+      if (!visible()) armHiddenTimer();
+
+      return () => {
+        active = false;
+        publishState = null;
+        window.clearInterval(timer);
+        if (hiddenTimer) clearTimeout(hiddenTimer);
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onVisibility);
+        disconnect();
+      };
     }
 
-    void refresh();
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, 30_000);
+    const leadership = createTabLeadership("ir-admin-bell-leader", lead);
 
-    const siteChannel = client
-      .channel("site-interest-notifications")
-      .on("postgres_changes", { event: "*", schema: "public", table: "site_interest_requests" }, () => void refresh())
-      .subscribe();
-
-    const adminChannel = client
-      .channel("admin-notifications")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "admin_notifications" },
-        (payload) => {
-          void refresh();
-          const row = payload.new as {
-            title?: string;
-            message?: string;
-            href?: string | null;
-          };
-          if (row.title && row.message) {
-            setToast({
-              title: row.title,
-              message: row.message,
-              href: row.href ?? undefined,
-            });
-            window.setTimeout(() => setToast(null), 8000);
-          }
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "admin_notifications" },
-        () => void refresh(),
-      )
-      .subscribe();
-
-    function onFocus(): void {
-      void refresh();
+    if (bus) {
+      bus.onmessage = (event: MessageEvent<BellMessage>) => {
+        const message = event.data;
+        if (!message || typeof message !== "object") return;
+        if (message.t === "state" && typeof message.count === "number") applyCount(message.count);
+        else if (message.t === "toast" && message.toast) showToast(message.toast, message.at);
+        else if (message.t === "hello") publishState?.();
+        else if (message.t === "leader-hidden" && visible()) leadership.claim();
+      };
+      // Aba nova recebe o contador atual do líder sem consultar o banco.
+      post({ t: "hello" });
     }
-    function onVisible(): void {
-      if (document.visibilityState === "visible") void refresh();
+
+    function onTabVisible(): void {
+      if (!visible()) return;
+      // A aba em uso passa a ser a líder (atualiza na hora); aviso guardado aparece agora.
+      leadership.claim();
+      if (pendingToast && Date.now() - pendingToast.at <= BELL_PENDING_TOAST_MAX_AGE_MS) showToast(pendingToast.toast, pendingToast.at);
+      else pendingToast = null;
     }
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("visibilitychange", onTabVisible);
+    if (visible()) leadership.claim();
 
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVisible);
-      void client.removeChannel(siteChannel);
-      void client.removeChannel(adminChannel);
+      document.removeEventListener("visibilitychange", onTabVisible);
+      if (toastTimer) clearTimeout(toastTimer);
+      leadership.dispose();
+      bus?.close();
     };
   }, [client]);
 

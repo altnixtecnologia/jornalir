@@ -91,9 +91,25 @@ export function NotificationCenterProvider({ children }: { children: ReactNode }
     } catch {
       // Ignorado — mantém visível por padrão.
     }
-    void fetchFeed();
-    const interval = window.setInterval(() => void fetchFeed(), POLL_MS);
-    return () => window.clearInterval(interval);
+    // 04/12/2026 (D6): a consulta periódica só roda com a aba visível. Ao voltar, busca na hora se a última leitura
+    // passou de POLL_MS (avisos com som/vibração continuam chegando pelo push do service worker, independente disto).
+    let lastFetchAt = 0;
+    const poll = () => {
+      lastFetchAt = Date.now();
+      void fetchFeed();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastFetchAt >= POLL_MS) poll();
+    };
+    poll();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") poll();
+    }, POLL_MS);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [fetchFeed]);
 
   const openPanel = useCallback(() => {

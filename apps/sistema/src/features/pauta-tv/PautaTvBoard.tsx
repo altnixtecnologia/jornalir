@@ -6,6 +6,14 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { calculateTvPagination, msUntilExpiry, tvAspectParam, tvPautaMinRowPx, type TvPautaAspect, type TvPautaSnapshot } from "./tvModel";
 import styles from "./PautaTvBoard.module.css";
 
+/**
+ * TV em modo dispositivo (04/12/2026, D3): 15 s entre consultas (antes 5 s). Desativação manual chega em até 15 s;
+ * a expiração continua imediata pelo temporizador local. Página oculta (WebView em segundo plano): no máximo 1
+ * consulta por minuto — nunca para totalmente, para um WebView de quiosque que informe "oculto" não congelar o painel.
+ */
+const TV_DEVICE_POLL_MS=15_000;
+const TV_DEVICE_HIDDEN_POLL_MS=60_000;
+
 function shortDate(value:string):string {
   const [,month,day]=value.split("-");
   return day+"/"+month;
@@ -101,11 +109,15 @@ export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
     if(!deviceMode||halted)return;
     let disposed=false;
     let fetching=false;
+    let lastFetchAt=0;
     async function refresh():Promise<void>{
       if(disposed||fetching)return;
+      // 04/12/2026 (D3): em segundo plano, no máximo 1 consulta por minuto; ao voltar, consulta na hora.
+      if(document.visibilityState==="hidden"&&Date.now()-lastFetchAt<TV_DEVICE_HIDDEN_POLL_MS)return;
+      lastFetchAt=Date.now();
       fetching=true;
       try{
-        // 5 segundos para mudanças quase em tempo real, sem permissões de
+        // A cada TV_DEVICE_POLL_MS (15 s; antes 5 s), sem permissões de
         // leitura para o banco no WebView. Sessão por cookie HttpOnly.
         const selected=new URLSearchParams(window.location.search).get("date");
         const url="/api/tv-pauta/snapshot"+(selected?"?date="+encodeURIComponent(selected):"");
@@ -124,13 +136,16 @@ export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
     }
     const onOnline=()=>{void refresh();};
     const onOffline=()=>setConnected(false);
-    const interval=setInterval(()=>{void refresh();},5000);
+    const onVisible=()=>{if(document.visibilityState==="visible")void refresh();};
+    const interval=setInterval(()=>{void refresh();},TV_DEVICE_POLL_MS);
     window.addEventListener("online",onOnline);
     window.addEventListener("offline",onOffline);
+    document.addEventListener("visibilitychange",onVisible);
     return ()=>{
       disposed=true;clearInterval(interval);
       window.removeEventListener("online",onOnline);
       window.removeEventListener("offline",onOffline);
+      document.removeEventListener("visibilitychange",onVisible);
     };
   },[deviceMode,router,halted]);
 

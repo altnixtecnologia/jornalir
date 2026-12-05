@@ -26,6 +26,49 @@
   `docs/P0-PUSH-CONDICAO-CRON-20261204.md`. Nenhum push real enviado.
 - Preservados sem alteração: D1/D2/D3/D6 (worktree `desperdicios-20261204`), demais branches, worktrees e stashes.
 
+## 04/12/2026 (65) — Revisão arquitetural (campainha/eventos/navegador): diagnóstico e plano — SEM COMMIT
+
+- Só diagnóstico; D1/D2/D3/D6 da entrada (64) preservados intactos na working tree. Nada publicado; D5 não aplicado.
+- **P0 encontrado:** desde a migration `20261128100000`, a rota `agenda-telegram`, que também executa o Web Push e o
+  push nativo, só é chamada com lembrete de agenda ou aviso de Telegram pendente. Pushes do portal e da equipe,
+  convites e lembretes de cobertura dependem de coincidência. Consulta mínima: 0 pendentes e 0 eventos desde 28/11, ou
+  seja, nada perdido ainda. Correção proposta: ampliar a condição (+ campainha opcional). Prioridade 0.
+- Matriz de 30 funcionalidades e sequência 0–8 em `docs/REVISAO-ARQUITETURAL-EVENTOS-20261204.md`:
+  - Broadcast privado por usuário no lugar de `postgres_changes` (sininho, convites, Agenda, TV de sessão);
+  - retenção do log do cron **sem** unificar os jobs;
+  - feed público em CDN com estado no navegador;
+  - TV mantida em 15 s.
+- Diretriz permanente "campainha, navegador e controle de consumo" adicionada em `CLAUDE.md` e `AGENTS.md` (ao
+  integrar, conviverá com a seção "otimização consciente" da branch do portal).
+- Aguardando aprovação individual das propostas.
+
+## 04/12/2026 (64) — Otimização Supabase/Vercel (D1, D2, D3, D6 no código; D5 proposto) — LOCAL, SEM COMMIT
+
+- **Push autorizado feito:** `a69bfe93..311f3d74` (fast-forward, só `d8b16254` + `311f3d74`) na linha
+  `solicitacoes-financeiro-contratos-irc-20261031`. O GitHub agora reflete o código publicado das permissões.
+- **Sem commit**, por instrução. As alterações estão na working tree de `docs/desperdicios-supabase-vercel-20261204`
+  (worktree `C:/JornalIR-worktrees/desperdicios-20261204`):
+  - sininho com liderança entre abas (Web Locks + BroadcastChannel), consultas redundantes cortadas, Realtime solto
+    após 10 min sem nenhuma aba visível;
+  - Agenda com a mesma regra;
+  - TV a cada 15 s (1/min oculta, nunca para);
+  - feed público pausado com a aba oculta;
+  - `Access-Control-Max-Age: 600`.
+- **Preservado:** som e vibração (push do service worker, sem alteração), contador, avisos, atualização ao voltar e PWA.
+- **Testes:** 20/20 e `tsc` OK nos dois apps; liderança comprovada em Chrome real com 3 abas.
+- **D5:** só investigação e proposta (despachante único + retenção de 14/180/365 dias); nenhum SQL executado.
+- Pendências dos módulos anteriores e estratégia de consolidação (base `311f3d74`; integrar o Jornal Online, que já
+  contém o portal-cache) nas seções 5 a 8 de `docs/DESPERDICIOS-SUPABASE-VERCEL-20261204.md`.
+
+## 04/12/2026 (63) — Desperdícios Supabase/Vercel: identificação com medição (original no commit 19e32f20, branch docs/desperdicios-supabase-vercel-20261204)
+
+- Branch `docs/desperdicios-supabase-vercel-20261204`, só documentação. Medido com leituras: **93% do tempo do banco é o
+  Realtime lendo o WAL** (117/min), mantido por assinaturas do sininho do sistema mesmo com a aba oculta. Crons já
+  filtrados em SQL desde 28/11 (1 chamada HTTP em 24 h).
+- Propostas D1–D7 em `docs/DESPERDICIOS-SUPABASE-VERCEL-20261204.md`. Prioridade: D1+D2 (soltar canais com aba oculta;
+  polling de 30 s → 5 min); D5 (limpar `cron.job_run_details`, 46 MB, exige autorização de SQL); D6 (feed público
+  pausado com aba oculta + `Access-Control-Max-Age`); D3 (TV a cada 5 s) depende de decisão.
+
 ## 04/12/2026 (60) — PUBLICADO: permissões por rede (Facebook/Instagram) e leitura do painel
 
 - Migration `20261208100000` aplicada sozinha. Só o IR Controle foi publicado: `dpl_DzhvGkVru3gvrxY4KsJuGZwJdvh4`,

@@ -80,3 +80,36 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
 - **Consumo:** consultas simples, diretas, paginadas e em lote; sem requisição por item, sem polling, sem novos crons ou infraestrutura, sem duplicar dados financeiros.
 - **Publicação:** consolidar localmente; uma rodada por aplicação; sem push, deploy, migration de produção, GitHub Actions ou ativação sem autorização; apenas a conta Vercel oficial Suporte Altnix.
 - **Regra permanente:** SIMPLICIDADE, REUTILIZAÇÃO E PRESERVAÇÃO. Não criar problemas para justificar soluções, não ampliar escopo, não reabrir decisões do proprietário. Diante de impedimento real: causa comprovada, impacto e solução mínima.
+
+## Diretriz permanente (2026-12-04): campainha, navegador e controle de consumo
+
+- **Campainha:** a função não procura o acontecimento quando há forma mais eficiente de ser avisada. A alteração
+  relevante emite um sinal mínimo (quando possível com os dados suficientes para dispensar nova consulta); só a função
+  ou o usuário interessado é despertado, busca o necessário, executa e volta ao repouso. A sinalização não pode criar
+  consultas periódicas próprias. **Não impor** eventos onde o periódico for mais simples, confiável ou eficiente
+  (publicação programada, vencimentos, segurança, recuperação de falhas, validade de sessão).
+- **Classificar antes de mudar:** A manter · B otimizar · C eventos · D navegador · E eliminar · F periódico necessário.
+  Cada proposta depende de aprovação individual do proprietário.
+- **Proteções obrigatórias em eventos:**
+  - idempotência e deduplicação;
+  - 1 aviso por transação;
+  - lote máximo por execução;
+  - retentativas limitadas;
+  - recuperação periódica com condição;
+  - sem loops entre gatilhos e funções;
+  - desligamento emergencial por flag.
+
+  Nenhuma cobrança, publicação ou mensagem passa a ser disparada por gatilho novo sem revisão. Nada de credenciais ou
+  regras de segurança no navegador.
+- **Sessões e abas:** uma aba líder por navegador para trabalho compartilhado; recursos soltos com a aba oculta só
+  quando o retorno reconcilia; sem logout automático nem suspensão indiscriminada; preservar formulários, uploads, avisos
+  e som (push).
+- **Consumo durante o desenvolvimento:**
+  - priorizar análise estática e relatórios existentes;
+  - sem carga ou varredura em produção;
+  - não repetir medições;
+  - sem builds desnecessários nem testes pesados simultâneos;
+  - sem serviços, crons ou conexões criados só para medir;
+  - consumo significativo exige aviso prévio.
+- **Medir antes e depois**, separando medido de estimado, e processamento, transferência, consultas e custo comprovado.
+- Referência: `docs/REVISAO-ARQUITETURAL-EVENTOS-20261204.md`.

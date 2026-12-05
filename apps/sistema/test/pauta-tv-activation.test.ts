@@ -37,8 +37,9 @@ test("Pauta TV: TV aberta interrompe consultas (resposta inactive e expiração)
   assert.match(board,/msUntilExpiry\(activeUntil\)/);
   assert.match(board,/if\(!deviceMode\|\|halted\)return;/);
   assert.match(board,/if\(deviceMode\|\|halted\)return;/);
-  // continua existindo exatamente os dois temporizadores de consulta anteriores (5 s e 60 s)
-  assert.equal((board.match(/setInterval\(\(\)=>\{void refresh\(\);\},5000\)/g)??[]).length,1);
+  // continuam exatamente os dois temporizadores de consulta (dispositivo e sessão de 60 s); dispositivo em 15 s desde 04/12/2026 (D3)
+  assert.equal((board.match(/setInterval\(\(\)=>\{void refresh\(\);\},TV_DEVICE_POLL_MS\)/g)??[]).length,1);
+  assert.match(board,/const TV_DEVICE_POLL_MS=15_000;/);
   assert.equal((board.match(/60000\)/g)??[]).length,1);
 });
 
