@@ -1,5 +1,82 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (76) — Validação funcional real das versões publicadas (IR Controle `dpl_G7E2vbre…` e portal) + P0 real
+
+**Horários (para descontar da medição B):** 17:39:50–17:49:40 UTC.
+- 10 consultas somente leitura via Management API;
+- **1 escrita autorizada (P0):** 1 `notification_events`, que gerou 1 chamada ao worker e 2 entregas;
+- navegador headless (playwright-core local, sem instalação), com todo pedido não-GET bloqueado;
+- portal: cerca de 20 carregamentos de página. A maior parte das requisições foi de imagens, porque a rolagem completa
+  do Jornal Online carregou as 515 capas.
+
+**Publicado × só na branch:**
+- O IR Controle publicado é a etapa B (D1/D2/D3/D6, P0).
+- O portal publicado é anterior ao módulo 1: páginas `force-dynamic`/`no-store`, `x-vercel-cache: MISS`.
+- Cache inteligente, preferências com consentimento, teste direto e conversão de imagens estão **só na branch
+  consolidada**.
+
+**IR Controle**
+
+| Item | Resultado | Evidência |
+|---|---|---|
+| Páginas protegidas sem sessão | **Aprovado** | `/sistema`, `/sistema/agenda`, `/sistema/notificacoes`, `/sistema/preferencias-notificacoes`, `/agenda` → `/login?erro=sessao` |
+| Página de login (desktop e celular 390 px) | **Aprovado** | 200, 2 campos, sem rolagem horizontal |
+| Console / requisições com falha | **Aprovado** | 0 erros, 0 falhas |
+| Requisições repetitivas (2 abas ociosas, 60 s, sem sessão) | **Aprovado** | 0 requisições |
+| Service worker | **Parcial** | `/sw.js` 200, `max-age=0, must-revalidate`, 2.069 bytes. O registro acontece só ao ativar o push com sessão, então não foi testado |
+| Login com credenciais, navegação, liderança entre abas, sininho | **Não testado** | sem credencial de teste; criar usuário seria alteração de dados |
+| Pauta TV | **Não testado no navegador** | `/tv/pauta` sem vínculo abre o pareamento, que grava código, então não foi aberto. Código publicado: 15 s visível / 60 s oculta (`PautaTvBoard.tsx:14-15`) |
+| **P0 real** | **Aprovado (servidor)** | ver abaixo |
+
+**P0 real:**
+- Pré-condição cumprida: o proprietário salvou as preferências às 12:50:59 UTC, com tudo ligado, e há 2 aparelhos web
+  (10/11 e 05/12).
+- Evento `teste-p0:2026-12-05` inserido às 17:41:40.997.
+- O despertar `evento:notification_events` ocorreu no mesmo instante.
+- `pg_net` respondeu 200 em +0,29 s.
+- Aparelho de 05/12: **sent** em +1,9 s.
+- Fila vazia depois, sem repetição.
+- **Recebimento, som e vibração dependem da confirmação do proprietário.**
+
+**Achados:**
+- **[M] Aparelho de 10/11 com `Web Push HTTP 401`** no teste das 12:52 e na P0.
+  - Provável inscrição criada com outra chave VAPID (era da conta antiga).
+  - Segue habilitado e falha a cada envio.
+  - Recomendação: o proprietário remove ou recadastra esse aparelho; depois, tratar 401/403/404/410 como inscrição
+    inválida (decisão própria). Nada alterado.
+- **[B] O teste publicado ("Teste de notificação", 12:51:09) foi entregue pelo cron às 12:52:01 (cerca de 52 s).**
+  - O gatilho de despertar ignora inserções `service_role`, e a ação publicada grava com `service_role`.
+  - Entregou, mas não de imediato.
+  - A branch consolidada troca esse teste por envio direto.
+  - Outros eventos gravados por ações de servidor com `service_role` têm o mesmo atraso de até 60 s.
+
+**Portal (`jornalir.vercel.app`)**
+
+| Item | Resultado | Evidência |
+|---|---|---|
+| Página inicial (desktop e celular) | **Aprovado** | 200, sem console/HTTP de erro, largura sem estouro, aviso de instalação no celular |
+| Matéria | **Aprovado** | 200, imagens carregadas, nenhuma quebrada |
+| Galeria (matéria com 3 fotos) | **Aprovado no desktop; parcial no celular** | Desktop: o visualizador abre e "Próxima foto" avança. No celular as setas ficam ocultas por projeto (`globals.css:1221`, deslizar); o deslize real depende de teste físico |
+| Editorias (`/editoria/geral`, `/editoria/cidades`) | **Aprovado** | 200, 17/17 imagens |
+| Localidades | **Não aplicável na versão publicada** | não há página de localidade; `/configuracoes-site` é `notFound()` intencional (devolve 200 com o texto de não encontrado). A localidade aparece na matéria |
+| Imagens | **Aprovado** | 0 quebradas. As incompletas eram carregamento preguiçoso |
+| Publicidades | **Aprovado** | vários `site-ads/<uuid>/*.webp` carregados na matéria (desktop e celular) |
+| Jornal Online | **Aprovado** | 515 capas carregadas, 0 quebradas |
+| Edição histórica (PDF) | **Aprovado** | `206`, `application/pdf`, `bytes 0-1023/9057623`, começa com `%PDF-`, ETag, `max-age=3600` (1 KB lido) |
+| Console / falhas | **Aprovado** | 0 erros. Os `ERR_ABORTED` foram prefetch `_rsc` cancelado na navegação (normal) |
+
+**Observação:**
+- O Jornal Online com rolagem completa fez 715 requisições no desktop e 1.259 no celular (54 s). As capas já são
+  `loading="lazy"`; o volume vem de rolar o acervo inteiro.
+- A diferença do celular não foi explicada. Avaliar paginação depois, com medição.
+- Não muda na branch consolidada.
+
+**Pendências físicas:**
+- confirmação da P0 no aparelho;
+- remoção ou recadastro do aparelho de 10/11;
+- login, abas, sininho e Pauta TV com sessão real;
+- deslize da galeria no celular.
+
 ## 05/12/2026 (75) — Encerramento da consolidação local; configuração dos testes; portal obrigatório × opcional; retrato final de B agendado
 
 - **Consolidação concluída:**
