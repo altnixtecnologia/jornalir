@@ -216,7 +216,7 @@ build anterior; a tabela acima usa a execução com o cache de dados vazio.
 
 1. Gerar um segredo aleatório de 48 ou mais caracteres.
 2. Configurar as variáveis de ambiente:
-   - `altnix-informativo` (portal): `PORTAL_REVALIDATE_SECRET`;
+   - `jornalir` (portal, `prj_wtPXmg99fnQXUeu49HsPaBZZiKHV`): `PORTAL_REVALIDATE_SECRET`. Corrigido em 05/12/2026: a versão anterior citava `altnix-informativo`, que é outro produto (painel do Altnix Informativo) e não deve receber variáveis do Jornal IR;
    - `jornalir-sistema`: `PORTAL_REVALIDATE_SECRET` e `PORTAL_REVALIDATE_URL=https://<domínio do portal>/api/revalidar`.
 3. Opcional, para a publicação programada:
    - criar no Vault `portal_revalidate_url` e `portal_revalidate_secret`;
