@@ -1,5 +1,26 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (71) — Local: preferências com consentimento explícito e teste direto do dispositivo; janela B preservada
+
+- **Por que ninguém tinha preferências:**
+  - ativar o dispositivo e salvar preferências eram passos separados;
+  - a tela dizia que o push "seria ativado em etapa posterior";
+  - sem linha, a tela parecia "tudo desligado";
+  - o teste enfileirava `ordinary` e só chegava a quem tinha "Avisos administrativos" salvo.
+- **Branch local `feat/preferencias-notificacao-inicial-20261205` (não publicada):**
+  - Ausência de linha continua sem envio.
+  - Sem linha, a tela sugere (não grava): Agenda (convites e lembretes, categoria `agenda_enabled`) e importantes
+    ligados; administrativos comuns desligados; som e vibração ligados.
+  - A pessoa confere e confirma. A primeira confirmação usa `on conflict do nothing`: nada é sobrescrito.
+- **Teste do dispositivo:**
+  - Vai direto ao dispositivo solicitado do usuário autenticado (`sendWebPush`), independente das categorias, sem fila.
+  - 1 por 2 min por usuário (chave primária de `native_push_rate_limits`, tabela existente); etiqueta `push-test`.
+  - A mensagem diz "aceito pelo serviço de push", não "recebido".
+- **Verificação:** 15/15 testes direcionados; `tsc` limpo. Ver `docs/NOTIFICACOES-PREFERENCIAS-INICIAIS-20261205.md`.
+- **P0 real:** aguarda o proprietário marcar "Avisos administrativos" e salvar no sistema publicado.
+- **Vercel e dependências:** branch `docs/vercel-vinculos-locais-20261205`, entrada (72).
+- **Janela B:** até 06/12 03:37 UTC, sem consultas intermediárias.
+
 ## 05/12/2026 (70) — PUBLICADO: etapa B (D1/D2/D3/D6 no IR Controle); teste da P0 bloqueado por falta de preferência
 
 - **GitHub:** fast-forward `db091be3..356618c8` na linha de produção. Sem campainha (`aace2a11`/`39a896bc` só na branch
