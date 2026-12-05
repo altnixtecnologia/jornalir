@@ -1,5 +1,25 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (73) — Planejamento da consolidação geral (sem merge/push/deploy)
+
+- **Plano:** `docs/CONSOLIDACAO-GERAL-PLANO-20261205.md` (módulos → branches, ancestralidade, conflitos simulados em
+  memória, dependências, sequência, não publicados, testes físicos, 24 falhas, `VERCEL_TOKEN`).
+- **Código sem conflitos sobre `f88e4a93`.** Único arquivo de código compartilhado: `mediaStorage.r2.ts` (mescla
+  automática). Conflitos só em STATUS (todos os passos) e CLAUDE/AGENTS (Jornal Online; seções complementares).
+- **Integrar o Jornal Online, que já contém os módulos 1/2 do portal; não integrar `feat/portal-cache-inteligente`
+  separadamente.**
+  - Não integrar `docs/desperdicios` nem a campainha.
+  - D1–D6, P0 e permissões das redes já estão na linha.
+- **Antes do portal:** migration `20261207100000` (não aplicada) e `PORTAL_REVALIDATE_SECRET/URL`.
+  - A doc do módulo 1 cita o projeto errado (`altnix-informativo`); o correto é `jornalir`. Corrigir na integração.
+- **IR Controle pode ser publicado antes do portal:** a revalidação fica inerte sem as variáveis.
+- **24 falhas classificadas:** Jornal Online 1 (alta para esta consolidação), Financeiro/Asaas 4, NFS-e 5, Contratos 11,
+  Etapa 2 1, Usuários 1, Captura visual 1. Sem correção.
+- **`VERCEL_TOKEN`:** nenhum script, workflow ou tarefa agendada dos dois repositórios depende dele (só documentos).
+  Outras pastas do OneDrive não verificadas. Mantido; guarda obrigatória.
+- **Sequência:** fechar B → P0 real → integração local → publicar IR Controle → publicar portal (com migration) →
+  importador → campainha após o piloto.
+
 ## 05/12/2026 (72) — Local: vínculos Vercel regularizados; `VERCEL_TOKEN` antigo localizado; guarda; dependências entre worktrees
 
 - **Vínculos:** `regularizar-vinculos-vercel.ps1 -Apply` (autorizado) nos 6 vínculos do time antigo.
