@@ -5,6 +5,13 @@ import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { useAuth } from "../../lib/auth/AuthProvider";
 import { sendMyPushTestAction } from "./actions";
 import { notify } from "../../lib/feedback/notify";
+import {
+  NOTIFICATION_PREFERENCES_CHANGED_EVENT,
+  PREFERENCE_NOTICE_TEXT,
+  initialPreferenceRow,
+  preferenceNotice,
+  type NotificationPreferenceFlags,
+} from "../../lib/notifications/notificationPreferenceDefaults";
 
 type Setup = "loading" | "unsupported" | "unconfigured" | "blocked" | "ready" | "active";
 
@@ -30,6 +37,17 @@ export function PushDeviceRegistration(): JSX.Element {
   const [setup, setSetup] = useState<Setup>("loading");
   const [key, setKey] = useState("");
   const [working, setWorking] = useState(false);
+  /** Estado das preferências informado pela seção acima (mesma página); nenhuma consulta extra. */
+  const [prefs, setPrefs] = useState<{ saved: boolean; flags: NotificationPreferenceFlags } | null>(null);
+
+  useEffect(() => {
+    const onChanged = (event: Event) => {
+      const detail = (event as CustomEvent<{ source?: string; saved?: boolean; flags?: NotificationPreferenceFlags }>).detail;
+      if (detail?.source === "preferences" && detail.flags) setPrefs({ saved: detail.saved === true, flags: detail.flags });
+    };
+    window.addEventListener(NOTIFICATION_PREFERENCES_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(NOTIFICATION_PREFERENCES_CHANGED_EVENT, onChanged);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,8 +125,13 @@ export function PushDeviceRegistration(): JSX.Element {
         enabled: true, updated_at: new Date().toISOString(),
       }, { onConflict: "app_kind,subscription_endpoint" });
       if (error) throw new Error(error.message);
+      // Configuração inicial só para quem ainda não tem preferências (somente Agenda); escolhas salvas são mantidas.
+      const initial = await client.from("notification_preferences")
+        .upsert(initialPreferenceRow(profile.id, new Date().toISOString()), { onConflict: "profile_id,app_kind", ignoreDuplicates: true });
       setSetup("active");
-      notify.success("Dispositivo registrado", "O envio das notificações depende da ativação do serviço push.");
+      window.dispatchEvent(new CustomEvent(NOTIFICATION_PREFERENCES_CHANGED_EVENT, { detail: { source: "device" } }));
+      if (initial.error) notify.warning("Dispositivo registrado", "Salve suas preferências acima para começar a receber notificações push.");
+      else notify.success("Dispositivo registrado", "Confira acima quais tipos de aviso deseja receber.");
     } catch (error) {
       notify.error("Dispositivo não registrado", error instanceof Error ? error.message : "Não foi possível registrar este dispositivo.");
     } finally {
@@ -122,7 +145,7 @@ export function PushDeviceRegistration(): JSX.Element {
     try {
       const result = await sendMyPushTestAction(crypto.randomUUID());
       if (result.error) notify.error("Teste não agendado", result.error);
-      else notify.success("Teste agendado", "Se você permitiu avisos administrativos, deverá aparecer no aparelho após o próximo ciclo de envio.");
+      else notify.success("Teste agendado", "Deverá aparecer no aparelho em cerca de 1 minuto, se \"Avisos administrativos\" estiver marcado e salvo.");
     } catch {
       notify.error("Teste não agendado", "Não foi possível agendar o teste.");
     } finally {
@@ -156,12 +179,16 @@ export function PushDeviceRegistration(): JSX.Element {
   return (
     <section className="form-section" aria-label="Registro do dispositivo">
       <h2>Dispositivo atual</h2>
-      <p className="helper-text">O navegador pedirá permissão somente quando você escolher ativar. Receber avisos depende do serviço de envio estar configurado, mesmo após o registro.</p>
+      <p className="helper-text">O navegador pedirá permissão somente quando você escolher ativar. Ao ativar pela primeira vez, ficam ligados apenas os avisos da Agenda; os demais tipos você escolhe acima.</p>
       {setup === "loading" ? <p className="helper-text">Verificando compatibilidade...</p> : null}
       {setup === "unsupported" ? <p className="helper-text">Este navegador ou modo de visualização não suporta notificações push.</p> : null}
       {setup === "unconfigured" ? <p className="helper-text">Cadastro de dispositivos preparado; aguardando a configuração de envio push.</p> : null}
       {setup === "blocked" ? <p className="helper-text">Notificações bloqueadas pelo navegador.</p> : null}
       {setup === "ready" ? <button type="button" className="form-action-primary" disabled={working} onClick={() => void activate()}>{working ? "Registrando..." : "Ativar notificações neste dispositivo"}</button> : null}
+      {setup === "active" && prefs ? (() => {
+        const notice = preferenceNotice(prefs.saved, prefs.flags, true);
+        return notice ? <p className="helper-text" role="status">{PREFERENCE_NOTICE_TEXT[notice]}</p> : null;
+      })() : null}
       {setup === "active" ? (
         <div className="flex flex-wrap gap-3">
           <button type="button" className="form-action-primary" disabled={working} onClick={() => void sendTest()}>

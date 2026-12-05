@@ -1,5 +1,25 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 05/12/2026 (71) — Local: preferências iniciais de notificação; vínculos Vercel antigos (preparado); janela B preservada
+
+- **Por que ninguém tinha preferências:** ativar o dispositivo e salvar preferências eram passos separados; a tela dizia
+  que o push "seria ativado em etapa posterior"; sem linha a tela parecia "tudo desligado"; o teste do dispositivo
+  (`ordinary`) não chegava e a tela dizia "agendado".
+  - Branch local `feat/preferencias-notificacao-inicial-20261205` (não publicada): ao **ativar** o push, sem
+    preferência prévia, grava só **Agenda** (`on conflict do nothing`, escolhas salvas intactas); avisos claros na
+    tela; sininho independente.
+  - Servidor inalterado (sem linha = sem push). 12/12 testes, `tsc` limpo.
+  - Ver `docs/NOTIFICACOES-PREFERENCIAS-INICIAIS-20261205.md`.
+- **P0 real:** segue aguardando o proprietário **marcar "Avisos administrativos" e salvar** (o roteiro usa `ordinary`).
+- **Vercel:** 6 vínculos locais do time antigo (raiz do Site-sistema → portal antigo; `apps/sistema`, `apps/site`;
+  `apps/sistema` de 3 worktrees).
+  - Script com simulação em `docs/vercel-vinculos-locais-20261205`
+    (`scripts/regularizar-vinculos-vercel.ps1`, `docs/VERCEL-VINCULOS-LOCAIS-20261205.md`). **Não aplicado.**
+- **Medição B:** janela até 06/12 03:37 UTC, sem consultas entre o início e o fim.
+  - Comparar a mesma faixa noturna e uma faixa diurna equivalente, anotando o uso da equipe.
+  - Abas sem recarregar seguem no código antigo: o efeito D1/D2 é gradual e as conexões Realtime remanescentes entram
+    na leitura final.
+
 ## 05/12/2026 (70) — PUBLICADO: etapa B (D1/D2/D3/D6 no IR Controle); teste da P0 bloqueado por falta de preferência
 
 - **GitHub:** fast-forward `db091be3..356618c8` na linha de produção. Sem campainha (`aace2a11`/`39a896bc` só na branch
