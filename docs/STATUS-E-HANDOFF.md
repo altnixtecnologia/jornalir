@@ -1,5 +1,22 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (83) — PUBLICADO: IR Controle (etapa A), login e sessões + Pauta TV 24 h
+
+- Relatório: `docs/PUBLICACAO-IR-CONTROLE-ETAPA-A-20261206.md`.
+- **Push:** fast-forward `f88e4a93..3e067c59` em `solicitacoes-financeiro-contratos-irc-20261031`, sem force push.
+- **Migration:** **somente** `20261211100000_tv_pauta_activation_24h`, aplicada em transação única com o registro.
+  - Conferido: regra de 24 h, permissões e `security definer`.
+  - Teste real desfeito: prazo de 1 dia; a TV continua desligada.
+- **Deployment:** `dpl_3B3Lx4fUAiXFJYgi3mhX4qU2iL1f`, promovido em controle.altnix.com.br.
+  - Rollback: `vercel promote dpl_G7E2vbreJfe3ki4zgt25e3HeR6Mf --yes --scope suportealtnix-5004`.
+- **Equivalência das 13 migrations com outra numeração:** confirmada pelo SQL do registro (11 idênticas, 2 com
+  diferença só de forma) e pelo catálogo.
+- **Vercel:** sessão do CLI renovada pelo procedimento do contêiner; guarda OK antes e depois.
+- **Broadcast:** desligado (sem código nem variáveis).
+- **Homologação sem credenciais:** OK (HTTP, navegador desktop/celular, crons 0 falhas, aparelhos e sessões preservados).
+- **Pendente:** homologação autenticada H1–H14 pelo proprietário.
+- **Não executado:** portal, desconexão geral, Broadcast, D5, agendamento, outras migrations, envios a clientes.
+
 ## 06/12/2026 (82) — Login integrado à consolidação; publicação definitiva preparada (sem push/deploy)
 
 - Documento: `docs/PUBLICACAO-DEFINITIVA-IR-CONTROLE-PORTAL-20261206.md` (escopo, matriz de migrations, homologação,
