@@ -1,5 +1,38 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (78) — Medição B concluída (24 h, somente leitura)
+
+- **Janela:** 05/12 03:37:07 → 06/12 03:37:10 UTC (24,0 h). Dois retratos de `pg_stat_statements`, slots, conexões e
+  banco, mais 1 consulta das assinaturas do Realtime. Nada foi alterado.
+- **Medido (média por hora na janela):**
+
+  | Indicador | Base A (36 min, madrugada) | B (24 h) | Diferença |
+  |---|---|---|---|
+  | Tempo total do banco | 63,1 s/h | **55,5 s/h** (9.287 chamadas/h) | −12% (A é curta; tratar como indicativo) |
+  | Leitura do WAL (Realtime) | 7.042 chamadas/h, 48,7 s/h | **7.044 chamadas/h, 48,1 s/h** | igual; **86% do tempo do banco** |
+  | Custo por leitura do WAL | 6,9 ms | 6,8 ms | igual |
+  | Consultas do sininho | 0/h | 28/h, 0,013 s/h | desprezível |
+  | `realtime.messages` (SQL) | — | 1 chamada em 24 h | desprezível |
+  | Conexões no instante | 2 realtime, 3 PostgREST | 2 realtime, 8 PostgREST | pool do PostgREST; sem pico medido |
+  | Slots de replicação | atraso 0 kB | atraso 6 kB e 1 kB | saudáveis |
+  | Leituras de disco | — | +20 blocos (o resto veio do cache) | desprezível |
+  | WAL gerado | — | 11,5 GB em 24 h (~481 MB/h); 252.885 commits (2,9/s) | sem base para comparar |
+
+  Os testes de 05/12, 17:39–17:49 UTC, foram algumas dezenas de requisições, desprezíveis diante de 222 mil chamadas.
+- **Diagnóstico:** a leitura do WAL tem ritmo **fixo** (~2 por segundo, de dia e de madrugada) enquanto existir qualquer
+  assinatura `postgres_changes`. Às 03:37 UTC havia 3 assinaturas de **1 usuário autenticado**: `admin_notifications` (2)
+  e `site_interest_requests` (1), criadas às 03:00:28 UTC (00:00 em Brasília). Portanto **uma única aba do painel
+  aberta** mantém ~48 s/h de banco. D2 (soltar após 10 min oculta) não cobre aba visível esquecida aberta.
+- **Estimado (não medido):** retirar `postgres_changes` do sininho e da lista de interesses (a campainha isolada usa
+  avisos por `realtime.messages`) cortaria até ~48 s/h, cerca de 86% do tempo do banco, enquanto houver painel aberto.
+- **Só nos painéis (proprietário, mesma janela):**
+  - Supabase: CPU, memória, mensagens e pico de conexões do Realtime, requisições da API, egress e logs de erro.
+  - Vercel (`jornalir-sistema`): invocações, CPU ativa e duração, transferência, 4xx/5xx.
+- **Recomendação:**
+  1. B não mostrou piora: a publicação A do IR Controle pode seguir quando autorizada.
+  2. A próxima fase de maior ganho é a campainha (troca do `postgres_changes`), com autorização e nova medição igual.
+  3. O WAL gerado (11,5 GB/dia) fica registrado para análise futura, sem ação agora.
+
 ## 05/12/2026 (77) — Dispositivos de notificação, agendamento das redes e relação única de pendências (local)
 
 - **Pendências:** a relação única passa a ser `docs/PENDENCIAS-UNICAS.md`.

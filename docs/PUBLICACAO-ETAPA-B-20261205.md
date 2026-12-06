@@ -102,6 +102,9 @@ A decisão de produto (tratar a falta de registro como "ligado") fica pendente.
   uso da equipe nas duas janelas.
 - CPU, memória, mensagens do Realtime e invocações da Vercel vêm dos painéis do Supabase e da Vercel, na mesma janela.
 
+- **Resultado (06/12 03:37 UTC):** ver `STATUS-E-HANDOFF.md` (78). Banco 55,5 s/h; leitura do WAL igual à base A
+  (7.044 chamadas/h, 48,1 s/h, 86%), mantida por uma única aba do painel com `postgres_changes`.
+
 ## 6. Erros
 
 Nenhum na publicação.

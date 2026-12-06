@@ -1,4 +1,4 @@
-# Jornal IR — relação única de pendências (atualizada em 05/12/2026)
+# Jornal IR — relação única de pendências (atualizada em 06/12/2026)
 
 Fonte única para o que falta. O detalhe técnico fica nos documentos citados; o andamento fica em `STATUS-E-HANDOFF.md`.
 Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de publicação · **[L]** trabalho local.
@@ -7,7 +7,7 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 
 | Item | Situação |
 |---|---|
-| Medição B (janela 05/12 03:37 → 06/12 03:37 UTC) | Retrato final agendado localmente (1 consulta). Descontar a atividade dos testes de 05/12, 17:39–17:49 UTC |
+| Medição B (05/12 03:37 → 06/12 03:37 UTC) | **Concluída** (STATUS 78): banco 55,5 s/h, 86% na leitura do WAL, mantida por 1 aba do painel. **[A]** fase da campainha para cortar esse custo |
 | CPU, memória, Realtime, invocações e transferências da Vercel | **[P]** painéis do Supabase e da Vercel, na mesma janela |
 | Comparar as requisições do Jornal Online antes e depois | Publicado: rolagem completa = 715 req. (desktop) / 1.259 (celular). A diferença do celular não foi explicada. Medir de novo depois de publicar o portal |
 | Retenção de logs operacionais | **[L]** definir prazo (auditoria, `net._http_response`, `cron.job_run_details`) sem apagar nada antes de auditoria e autorização |
