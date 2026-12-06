@@ -1,5 +1,16 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (79) — Relatório técnico da medição B para análise externa
+
+- Relatório completo em `docs/MEDICAO-B-CONSUMO-20261206.md`: coleta (retrato final feito no horário, sem coleta
+  complementar), antes × depois (M0 de 04/12, A e B), períodos, testes descontados, o que não foi medido e
+  reconciliação com a verificação do ChatGPT (0 conexões no instante, 5.762 execuções de cron, Vercel HTTP 400).
+- **Correção do (78):** as 3 assinaturas das 03:37 UTC têm o mesmo padrão do sininho antes e depois de D1, então não
+  provam aba visível. Restam duas hipóteses: aba antiga não recarregada ou aba nova visível. Próximo passo: recarregar
+  ou fechar as abas e fazer 2 retratos de madrugada.
+- A leitura do WAL não parou na janela: média de 24 h = ritmo com assinatura (7.044/h).
+- Nenhuma escrita, build, deploy ou coleta nova.
+
 ## 06/12/2026 (78) — Medição B concluída (24 h, somente leitura)
 
 - **Janela:** 05/12 03:37:07 → 06/12 03:37:10 UTC (24,0 h). Dois retratos de `pg_stat_statements`, slots, conexões e
