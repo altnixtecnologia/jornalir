@@ -56,11 +56,28 @@ import { DEFAULT_TEXT_STYLE, textStyleToCss } from "./textStyle";
 import { UFS } from "./geoStates";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
 import { SocialSharePanel, type SocialSharePanelProps } from "./SocialSharePanel";
+import { useAuth } from "../../lib/auth/AuthProvider";
+import {
+  SESSION_ENDING_EVENT,
+  browserSessionStore,
+  clearSessionDraft,
+  readSessionDraft,
+  saveSessionDraft,
+  type StoredDraft,
+} from "../../lib/session/sessionDrafts";
 
 const UNSAVED_CHANGES_MESSAGE =
   "Existem alterações não salvas nesta matéria. Deseja realmente sair sem salvar?";
 
 type ArticleEditorTab = "conteudo" | "imagens" | "publicacao";
+
+/** Somente campos editoriais da matéria (nada financeiro, de cliente ou credencial). */
+interface ArticleDraftData {
+  title: string; titleStyle: EditorialTextStyle; subtitle: string; subtitleStyle: EditorialTextStyle; body: string;
+  sourceUrl: string; sectionId: string; localityId: string; notificationMode: NotificationMode;
+  placementType: EditorialPlacementType; pinned: boolean; placementEndsAt: string; scheduledAt: string;
+  media: ArticleMedia[]; editionPageNumber: string;
+}
 
 interface ArticleFormProps {
   mode: "create" | "edit";
@@ -277,6 +294,60 @@ export function ArticleForm({
   /** Saída sem salvar confirmada pelo usuário: a proteção não interfere nesta navegação. */
   const discardingRef = useRef(false);
 
+  // Rascunho de recuperação (06/12/2026): se a sessão terminar (inatividade de 15 min ou "Sair") com alterações não
+  // salvas, os campos editoriais vão para o sessionStorage desta aba ANTES do signOut, e a proteção de saída é solta
+  // para o encerramento não ficar preso no aviso "sair do site?". Ao voltar, o usuário escolhe recuperar ou descartar.
+  const { profile } = useAuth();
+  const userId = profile?.id ?? null;
+  const draftScope = article ? "materia:" + article.id : "nova" + (pautaId ? ":pauta:" + pautaId : "");
+  const draftBase = article?.updatedAt ?? null;
+  const draftDataRef = useRef<() => ArticleDraftData>(() => ({} as ArticleDraftData));
+  draftDataRef.current = () => ({
+    title, titleStyle, subtitle, subtitleStyle, body, sourceUrl, sectionId, localityId, notificationMode,
+    placementType, pinned, placementEndsAt, scheduledAt, media, editionPageNumber,
+  });
+  const draftContextRef = useRef({ userId, draftScope, draftBase });
+  draftContextRef.current = { userId, draftScope, draftBase };
+  const [pendingDraft, setPendingDraft] = useState<StoredDraft<ArticleDraftData> | null>(null);
+
+  useEffect(() => {
+    function onSessionEnding(): void {
+      const ctx = draftContextRef.current;
+      if (ctx.userId && isDirtyRef.current && !justSavedRef.current) {
+        saveSessionDraft(browserSessionStore(), ctx.userId, ctx.draftScope, draftDataRef.current(), ctx.draftBase, Date.now());
+      }
+      // Sessão encerrada: a navegação ao login não pode ficar presa no aviso de saída.
+      discardingRef.current = true;
+    }
+    window.addEventListener(SESSION_ENDING_EVENT, onSessionEnding);
+    return () => window.removeEventListener(SESSION_ENDING_EVENT, onSessionEnding);
+  }, []);
+
+  useEffect(() => {
+    // Sem usuário (carregando, saindo ou outra conta entrando): nenhum rascunho fica disponível.
+    if (!userId) { setPendingDraft(null); return; }
+    setPendingDraft(readSessionDraft<ArticleDraftData>(browserSessionStore(), userId, draftScope, Date.now()));
+  }, [userId, draftScope]);
+
+  function recoverDraft(): void {
+    // Dono conferido de novo no momento da ação: nunca aplica rascunho de outra conta.
+    if (!pendingDraft || !userId || pendingDraft.u !== userId || pendingDraft.scope !== draftScope) return;
+    const d = pendingDraft.data;
+    setTitle(d.title); setTitleStyle(d.titleStyle); setSubtitle(d.subtitle); setSubtitleStyle(d.subtitleStyle);
+    setBody(d.body); setSourceUrl(d.sourceUrl); setSectionId(d.sectionId); setLocalityId(d.localityId);
+    setNotificationMode(d.notificationMode); setPlacementType(d.placementType); setPinned(d.pinned);
+    setPlacementEndsAt(d.placementEndsAt); setScheduledAt(d.scheduledAt); setMedia(d.media);
+    setEditionPageNumber(d.editionPageNumber);
+    clearSessionDraft(browserSessionStore(), userId, draftScope);
+    setPendingDraft(null);
+    notify.success("Rascunho recuperado", "Confira e salve para gravar as alterações.");
+  }
+
+  function discardDraft(): void {
+    if (userId) clearSessionDraft(browserSessionStore(), userId, draftScope);
+    setPendingDraft(null);
+  }
+
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
       if (!isDirtyRef.current || justSavedRef.current || discardingRef.current) return;
@@ -365,6 +436,8 @@ export function ArticleForm({
         notify.error("Não foi possível salvar a matéria", result.error);
       } else {
         justSavedRef.current = true;
+        // Salvo no servidor: o rascunho de recuperação desta matéria deixa de ser necessário.
+        if (userId) clearSessionDraft(browserSessionStore(), userId, draftScope);
       }
     });
   }
@@ -449,6 +522,20 @@ export function ArticleForm({
 
   return (
     <div className="article-form">
+      {pendingDraft && pendingDraft.u === userId && pendingDraft.scope === draftScope ? (
+        <div className="article-draft-recovery" role="region" aria-label="Rascunho não salvo">
+          <p>
+            <strong>Há alterações não salvas desta matéria</strong>, guardadas às{" "}
+            {new Date(pendingDraft.savedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} quando a
+            sessão foi encerrada.
+            {pendingDraft.base !== draftBase ? " A matéria foi salva depois disso: confira antes de salvar de novo." : ""}
+          </p>
+          <div className="form-actions">
+            <button type="button" className="form-action-primary" onClick={recoverDraft}>Recuperar</button>
+            <button type="button" onClick={discardDraft}>Descartar</button>
+          </div>
+        </div>
+      ) : null}
       <nav className="article-tabs" aria-label="Etapas da matéria">
         {tabs.map((tab) => {
           const disabled = mode === "create" && tab.id !== "conteudo";

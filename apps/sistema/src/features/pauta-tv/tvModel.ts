@@ -17,7 +17,7 @@ export interface TvPautaSnapshot {
   completed: number;
   pending: number;
   generatedAt: string;
-  /** Fim da ativação (meia-noite de Brasília): a TV interrompe as consultas neste instante. */
+  /** Fim da ativação (no máximo 24 h após ligar — migration 20261211100000): a TV interrompe as consultas neste instante. */
   activeUntil?: string | null;
 }
 

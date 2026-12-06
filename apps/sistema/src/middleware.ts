@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isLocalPreviewEnabled } from "./lib/auth/localPreview";
 import { canEnterStaffPanel } from "./lib/auth/staffAccessPolicy";
+import { afterLoginDestination, loginUrl } from "./lib/session/safeNext";
 import { NFSE_AVAILABLE_IN_THIS_RELEASE, NFSE_PREPARATION_ACCESS_IN_THIS_RELEASE } from "./lib/release/releasePolicy";
 import { isRestrictedSefinEnvironment, restrictedSefinEnvironmentFromServer } from "./lib/nfse/restrictedSefinGate";
 import {
@@ -93,12 +94,13 @@ export async function middleware(request: NextRequest): Promise<NextResponse> {
 
     if (isLogin) {
       // Conta inativa/não confirmada pode abrir o login, sem loop.
-      if (eligible) return NextResponse.redirect(new URL(request.nextUrl.searchParams.get("next")==="/tv/pauta"?"/tv/pauta":"/sistema",request.url));
+      // Continuar de onde parou: só caminho interno do painel (safeNext); a permissão é validada de novo na chegada.
+      if (eligible) return NextResponse.redirect(new URL(afterLoginDestination(request.nextUrl.searchParams.get("next")),request.url));
       return response;
     }
     if (!eligible) {
       const reason=!user?"sessao":!user.email_confirmed_at?"pendente":"inativo";
-      return NextResponse.redirect(new URL("/login?erro="+reason+(pathname.startsWith("/tv/pauta")?"&next=%2Ftv%2Fpauta":""),request.url));
+      return NextResponse.redirect(new URL(loginUrl(reason,pathname+request.nextUrl.search),request.url));
     }
 
     // Módulo desligado: negar acesso por URL, não apenas esconder no menu.

@@ -65,8 +65,8 @@ export function PautaTvControl({focusDate}:{focusDate:string}):JSX.Element {
         </div>
         <p className="pauta-tv-status" role="status">
           {!state?"Verificando…":!state.moduleEnabled?"Módulo desabilitado.":on
-            ?"Situação: ligada até "+untilLabel(state.activeUntil)+" (meia-noite, Brasília)."
-            :"Situação: desligada. A ativação é manual e expira à meia-noite."}
+            ?"Situação: ligada até "+untilLabel(state.activeUntil)+" (no máximo 24 h após ligar; Brasília)."
+            :"Situação: desligada. A ativação é manual e expira 24 horas depois de ligada."}
         </p>
         {state&&!state.canManage&&state.moduleEnabled?<p className="pauta-tv-hint">Somente a administração pode ligar ou desligar.</p>:null}
         {message?<p className="pauta-tv-error" role="alert">{message}</p>:null}

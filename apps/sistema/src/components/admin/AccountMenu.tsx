@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth/AuthProvider";
 import { ROLE_LABELS, getInitials } from "../../lib/auth/accountDisplay";
@@ -12,7 +11,6 @@ import { ROLE_LABELS, getInitials } from "../../lib/auth/accountDisplay";
  * foto/avatar externo, só iniciais calculadas do nome.
  */
 export function AccountMenu(): JSX.Element | null {
-  const router = useRouter();
   const { profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -37,8 +35,8 @@ export function AccountMenu(): JSX.Element | null {
 
   async function handleLogout(): Promise<void> {
     setOpen(false);
+    // Encerra a sessão, avisa as outras abas e navega para o login (ver AuthProvider.signOut).
     await signOut();
-    router.push("/login");
   }
 
   return (

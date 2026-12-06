@@ -31,6 +31,7 @@ import {
   type PermissionDraft,
   type PermissionSnapshot,
 } from "../../lib/permissions/permissionsDraft";
+import { sessionEndingReason } from "../../lib/session/sessionTermination";
 
 
 type UserActionIconName = "edit" | "promote" | "demote" | "permissions" | "access" | "password" | "disable" | "enable";
@@ -500,7 +501,9 @@ export function UsersManager(): JSX.Element {
 
   useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent): void {
-      if (!permissionsDirty) return;
+      // Sessão sendo encerrada (inatividade/"Sair"): não prende a navegação ao login. Permissões pendentes NÃO são
+      // guardadas como rascunho (dado sensível); o aviso de 1 minuto é a proteção.
+      if (!permissionsDirty || sessionEndingReason()) return;
       event.preventDefault();
       event.returnValue = "";
     }

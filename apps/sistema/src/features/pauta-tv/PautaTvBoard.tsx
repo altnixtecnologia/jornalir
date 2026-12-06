@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { calculateTvPagination, msUntilExpiry, tvAspectParam, tvPautaMinRowPx, type TvPautaAspect, type TvPautaSnapshot } from "./tvModel";
 import styles from "./PautaTvBoard.module.css";
+import { IdleSessionGuard } from "../../components/session/IdleSessionGuard";
 
 /**
  * TV em modo dispositivo (04/12/2026, D3): 15 s entre consultas (antes 5 s). Desativação manual chega em até 15 s;
@@ -31,7 +32,7 @@ export function PautaTvOff({aspect="9:16"}:{aspect?:TvPautaAspect}):JSX.Element 
     <main className={styles.screen+" "+styles.off} data-aspect={tvAspectParam(aspect)} aria-label="Pauta TV desligada">
       <div className={styles.brand}>INFORMATIVO REGIONAL</div>
       <h1>PAUTA TV DESLIGADA</h1>
-      <p>A exibição é ativada manualmente no Sistema IR e se encerra à meia-noite.</p>
+      <p>A exibição é ativada manualmente no Sistema IR e se encerra em até 24 horas.</p>
       <p>Para reativar, ligue a Pauta TV no Sistema IR e atualize esta página.</p>
     </main>
   </div>;
@@ -198,7 +199,9 @@ export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
 
   if(halted)return <PautaTvOff aspect={aspect}/>;
 
-  return <div className={styles.stage}><main className={styles.screen} data-aspect={tvAspectParam(aspect)} aria-label="Painel de fechamento do jornal">
+  // Visualização web com sessão de equipe: segue a inatividade de 15 min como o painel (06/12/2026). A exibição contínua
+  // é a TV pareada (cookie de dispositivo, sem sessão de equipe), que não depende de interação humana.
+  return <div className={styles.stage}>{deviceMode?null:<IdleSessionGuard/>}<main className={styles.screen} data-aspect={tvAspectParam(aspect)} aria-label="Painel de fechamento do jornal">
     <header className={styles.header}>
       <div className={styles.brand}>INFORMATIVO REGIONAL</div>
       <div className={styles.titleRow}>

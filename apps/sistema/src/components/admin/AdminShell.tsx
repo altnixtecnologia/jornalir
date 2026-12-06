@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { AdminHeader } from "./AdminHeader";
 import { AdminBackButton } from "./AdminBackButton";
 import { MobileNav } from "./MobileNav";
@@ -13,15 +13,14 @@ import { useStaffModuleVisibility } from "../../lib/permissions/useStaffModuleVi
 
 export function AdminShell({ children, previewMode = false }: { children: ReactNode; previewMode?: boolean }): JSX.Element {
   const menuRef = useRef<HTMLDialogElement>(null);
-  const router = useRouter();
   const pathname = usePathname();
   const { profile, signOut } = useAuth();
   const { agendaRead, pautaRead } = useAgendaPautaReadAccess();
   const { hasModule } = useStaffModuleVisibility();
 
   async function handleLogout(): Promise<void> {
+    // Encerra a sessão, avisa as outras abas e navega para o login (ver AuthProvider.signOut).
     await signOut();
-    router.push("/login");
   }
 
   function closeMenu(): void {

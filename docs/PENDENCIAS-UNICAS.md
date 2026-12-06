@@ -21,6 +21,10 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 | Portal (cache, galerias, publicidades, Jornal Online) | **[A]** depois do IR Controle; obrigatório × opcional em §9 do mesmo documento |
 | Dispositivos de notificação | **[A]** branch `feat/dispositivos-push-20261205` (sem migration) |
 | Agendamento das redes | **[A]** branch `feat/agendamento-redes-20261205` + migration local `20261210100000` (aplicar antes do deploy) |
+| Login, inatividade 15 min, continuar de onde parou | **[A]** branch `feat/login-sessoes-consumo-20261206` (sem commit) + migration local da TV `20261211100000`; depois, encerramento geral das sessões (roteiro pronto) |
+| Conflito de versão `20261210100000` | **Resolvido localmente (81):** campainha renumerada para `20261212100000` (worktree da campainha, sem commit). Reservadas: 11 TV 24 h, 13 D5, 14 Agenda/TV Broadcast |
+| D5 retenção do pg_cron | **[A]** branch `feat/d5-retencao-cron-20261206`, migration `20261213100000` (job desativado; simulação antes de ativar) |
+| Agenda/Pauta TV por Broadcast | **[A]** worktree da campainha, migration `20261214100000`; piloto separado do login, variável `NEXT_PUBLIC_AGENDA_SIGNAL_MODE` |
 | Facebook fora da homologação (programar/ao publicar) | **[P]** decisão de ativar `facebook_enabled` e o job; depende do domínio definitivo |
 
 ## Notificações
@@ -39,6 +43,9 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 - Instagram/Facebook programados: só depois da publicação e com autorização de postagem real.
 
 ## Infraestrutura
+
+- WAL de 11,5 GB/dia = arquivamento do Supabase (`archive_timeout` 120 s), não escrita da aplicação: sem ação.
+- Biometria (passkeys): futuro, quando a integração oficial estiver estável. Turnstile: não agora (decisão de 06/12/2026).
 
 | Item | Situação |
 |---|---|

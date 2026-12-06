@@ -1,5 +1,59 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (81) — Ajustes finais do login e preparação da consolidação (local, SEM COMMIT)
+
+- Relatório: `docs/AJUSTES-FINAIS-LOGIN-CONSOLIDACAO-20261206.md` (inclui a sequência de publicação para aprovação).
+- **Decisões:** passkeys ficam para o futuro; sem Turnstile; validade dos tokens mantida.
+- **Rascunho do editor de matérias** no encerramento da sessão:
+  - guardado no `sessionStorage` da aba, 12 h, só campos editoriais;
+  - opções Recuperar/Descartar; não atrasa o logout de 15 min.
+  - Corrigido: o aviso "sair do site?" prendia o encerramento (editor e Usuários).
+- **Migration duplicada `20261210100000`:** a campainha passou a `20261212100000`; o agendamento mantém a versão.
+  Versões reservadas: 11 = TV 24 h, 12 = campainha, 13 = D5, 14 = Agenda/TV Broadcast.
+- **TV 24 h validada em banco descartável:** 22/22, incluindo expiração, desligar e rollback.
+- **D5:** worktree novo `C:/JornalIR-worktrees/d5-retencao-cron-20261206` (`feat/d5-retencao-cron-20261206`). Migration
+  `20261213100000`:
+  - sucesso 14 d / demais 365 d, em lotes;
+  - 1 registro em `audit_events` por execução;
+  - job criado desativado.
+  - Teste: 24/24. Não aplicada.
+- **Agenda/Pauta TV por Broadcast** (worktree da campainha), migration `20261214100000`:
+  - 1 aviso por transação; desligamento próprio; `NEXT_PUBLIC_AGENDA_SIGNAL_MODE` ausente = comportamento atual.
+  - Testes: SQL 28/28; TS 35/35; `tsc` 0. Não aplicada nem ativada.
+- **Encerramento geral revisado:**
+  - isolamento conferido: 10 sessões, todas da equipe, 0 fora dela;
+  - monitoramento de `realtime.subscription` por `claims` e prazo do JWT; a revogação não é imediata.
+  - Não executado.
+- **Integração:** o login entra por fast-forward sobre `6c23c978`. Única sobreposição de código: `PautaTvBoard.tsx` com a
+  campainha (simulação: 0 conflitos).
+- **Leituras em produção:** 3 (esquema do pg_cron/auditoria; sessões e assinaturas em contagem), sem escrita.
+  PostgreSQL descartável parado.
+
+## 06/12/2026 (80) — Login inteligente, inatividade de 15 min e continuar de onde parou (local, SEM COMMIT)
+
+- Branch `feat/login-sessoes-consumo-20261206` (worktree `C:/JornalIR-worktrees/login-sessoes-20261206`, base
+  `6c23c978`). Relatório completo: `docs/LOGIN-SESSOES-CONSUMO-20261206.md`.
+- **Feito:**
+  - login com contas lembradas (só e-mail e nome), lembrar/usar outra/esquecer, formulário real para os gerenciadores
+    de senha;
+  - inatividade de 15 min compartilhada entre abas, com aviso de 1 minuto e verificação na volta da suspensão, sem
+    servidor nem polling;
+  - "Sair" agora só nesta sessão (antes `signOut()` global derrubava todos os aparelhos);
+  - retorno seguro à rota e à pesquisa;
+  - Pauta TV com 24 h (migration local `20261211100000` e rollback).
+- **Pauta TV em produção:** já desligada (nunca ativada desde 01/12). Nada a desativar.
+- **Testes:** 96/96 automatizados; `tsc` 0; navegador real 15/15 (inatividade, 5 abas) e 17/17 (login, desktop e
+  celular). Não testados: login real, janela do gerenciador de senhas, aparelhos físicos.
+- **Avaliado sem implementar:**
+  - biometria por passkeys (SDK experimental; IR Controle é PWA);
+  - Turnstile (global no Supabase; quebraria 7 fluxos de OTP e senha).
+- **Encerramento geral preparado** (`tests/release/encerramento-geral-sessoes-ir-controle.sql`, só equipe), **não
+  executado**.
+- **WAL de 11,5 GB/dia esclarecido:** `archive_timeout` de 120 s = 720 segmentos de 16 MB por dia (arquivamento do
+  Supabase). A escrita real é de ~11 MB/dia.
+- **Conflito:** a versão `20261210100000` é usada pela campainha e pelo agendamento. Renumerar uma antes de publicar.
+- **Leituras em produção:** 3, sem escrita.
+
 ## 06/12/2026 (79) — Relatório técnico da medição B para análise externa
 
 - Relatório completo em `docs/MEDICAO-B-CONSUMO-20261206.md`: coleta (retrato final feito no horário, sem coleta

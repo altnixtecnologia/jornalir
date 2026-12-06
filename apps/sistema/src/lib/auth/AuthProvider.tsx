@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { createSupabaseBrowserClient } from "../supabase/browser";
 import { LOCAL_PREVIEW_PROFILE } from "./localPreview";
 import {staffNameLabel} from "./userIdentity";
+import { endBrowserSession } from "../session/sessionTermination";
 
 export type AuthRole = "owner" | "admin" | "operator";
 
@@ -189,7 +190,14 @@ export function AuthProvider({
           setProfile(null);
           return;
         }
-        await client.auth.signOut();
+        // 06/12/2026: "Sair" encerra SÓ esta sessão (escopo local: revoga os refresh tokens desta sessão no Supabase
+        // Auth). O padrão do SDK é global e desconectava também o celular e outros computadores do usuário. Fecha o
+        // Realtime, avisa as outras abas deste navegador e navega para o login.
+        if (profile) await endBrowserSession(client, "saida", profile.id);
+        else {
+          await client.auth.signOut({ scope: "local" });
+          window.location.replace("/login");
+        }
       },
     }),
     [status, profile, client, localPreview],

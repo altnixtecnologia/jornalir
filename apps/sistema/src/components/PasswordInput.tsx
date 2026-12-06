@@ -45,18 +45,22 @@ export function PasswordInput({
   onChange,
   autoComplete,
   placeholder,
+  name,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   autoComplete: "current-password" | "new-password";
   placeholder?: string;
+  /** Nome do campo no formulário (ajuda os gerenciadores de senha do navegador a reconhecer o login). */
+  name?: string;
 }): JSX.Element {
   const [show, setShow] = useState(false);
   return (
     <div className="login-password-wrap">
       <input
         id={id}
+        name={name}
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
         value={value}
