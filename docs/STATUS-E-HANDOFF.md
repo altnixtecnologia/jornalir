@@ -1,5 +1,27 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 06/12/2026 (82) — Login integrado à consolidação; publicação definitiva preparada (sem push/deploy)
+
+- Documento: `docs/PUBLICACAO-DEFINITIVA-IR-CONTROLE-PORTAL-20261206.md` (escopo, matriz de migrations, homologação,
+  rollback, sequência).
+- **Commits locais (autorizados):**
+  - login `a2bab5c5`; consolidação por fast-forward até `a2bab5c5`;
+  - campainha `499effbc` (renumeração) e `4eac25cd` (Agenda/TV Broadcast);
+  - D5 `62d2ee70`.
+  - Campainha, D5, dispositivos e agendamento continuam **fora** da consolidação.
+- **Linha de produção** no GitHub: `origin/solicitacoes-financeiro-contratos-irc-20261031` = `f88e4a93`; fast-forward
+  possível (31 commits). `origin/main` tem 1 commit só de documentação, não necessário.
+- **Migrations:** das 15 versões da árvore que não aparecem no registro, 13 já foram aplicadas com outra versão
+  (conferido pelo nome). Pendentes reais:
+  - `20261211100000` (TV 24 h), **necessária antes do deploy**;
+  - `20261207100000` (portal), opcional.
+  - As 177 RPCs e 123 tabelas/views usadas existem em produção.
+- **Rascunhos:** a entrada no sistema apaga os rascunhos de outra conta na aba; o editor confere dono e matéria antes de
+  mostrar e de aplicar. Testes 17/17, `tsc` 0, `next build` do IR Controle OK.
+- **Broadcast:** nenhum código na consolidação.
+- **Leituras em produção:** 4, sem escrita.
+- **Nada publicado.** Este documento e esta entrada estão no worktree da consolidação, **sem commit**.
+
 ## 06/12/2026 (81) — Ajustes finais do login e preparação da consolidação (local, SEM COMMIT)
 
 - Relatório: `docs/AJUSTES-FINAIS-LOGIN-CONSOLIDACAO-20261206.md` (inclui a sequência de publicação para aprovação).
