@@ -51,14 +51,17 @@ export default function JornalOnlineReaderPage(): JSX.Element {
         // P1 (04/12/2026): edição do acervo R2 (id UUID) busca só ela mesma — sem a lista inteira e sem a pasta do
         // Drive. Qualquer falha cai no caminho anterior, completo.
         if (/^[0-9a-f-]{8,64}$/i.test(id)) {
-          const single = await fetch(`/api/jornal-online/editions?id=${encodeURIComponent(id)}`, { cache: "no-store" })
-            .then((response) => response.json())
-            .catch(() => null);
+          const response = await fetch(`/api/jornal-online/editions?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+          const single = await response.json().catch(() => null);
           if (single?.ok && Array.isArray(single.items) && single.items.length === 1) {
             setRemoteEditions(single.items as OnlineEdition[]);
             setRemoteStatus("ready");
             return;
           }
+          // UUID é edição oficial. Não fazer uma segunda carga de todo o
+          // acervo/Drive quando o serviço direto estiver indisponível.
+          setRemoteStatus(response.status === 404 ? "ready" : "error");
+          return;
         }
         const [archiveResult, driveResult] = await Promise.allSettled([
           fetch("/api/jornal-online/editions", { cache: "no-store" }).then((response) => response.json()),
@@ -168,8 +171,8 @@ export default function JornalOnlineReaderPage(): JSX.Element {
     !edition?.id.startsWith("drive-") &&
     !edition?.archiveProvider;
 
-  const driveFileId = edition?.id.startsWith("drive-") ? edition.id.replace("drive-", "") : "";
-  const pdfRenderUrl = driveFileId ? `/api/jornal-online/drive-file?id=${driveFileId}` : (edition?.pdfPath ?? "");
+  const legacyDriveReader = isDriveId || edition?.archiveProvider === "drive";
+  const pdfRenderUrl = edition?.pdfPath ?? "";
   function handleBackClick(event: MouseEvent<HTMLAnchorElement>): void {
     if (document.fullscreenElement || fallbackFullscreen) {
       event.preventDefault();
@@ -338,7 +341,11 @@ export default function JornalOnlineReaderPage(): JSX.Element {
           </div>
         </div>
 
-        {isMobile ? (
+        {legacyDriveReader ? (
+          <p className="mb-3 text-center text-xs" style={{ color: "var(--site-muted)" }}>
+            Acervo histórico carregado diretamente pelo visualizador do Google Drive, sem transportar o PDF pela Vercel.
+          </p>
+        ) : isMobile ? (
           <p className="mb-3 text-center text-xs" style={{ color: "var(--site-muted)" }}>
             Leitura vertical com páginas carregadas conforme você avança. Use pinça ou os controles para ampliar.
           </p>
@@ -389,14 +396,31 @@ export default function JornalOnlineReaderPage(): JSX.Element {
               × Sair da tela cheia
             </button>
           ) : null}
-          {isMobile ? (
+          {!pdfRenderUrl ? (
+            <div className="rounded-xl border p-6 text-center text-sm" style={{ borderColor: "var(--site-line)", color: "var(--site-muted)" }}>
+              O arquivo desta edição não está disponível para leitura.
+            </div>
+          ) : legacyDriveReader ? (
+            <iframe
+              src={pdfRenderUrl}
+              title={`Leitura de ${edition.title}`}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              allowFullScreen
+              className="min-h-[75vh] w-full flex-1 border-0"
+            />
+          ) : isMobile ? (
             <MobilePdfReader pdfUrl={pdfRenderUrl} title={edition.title} fullscreen={readerFullscreen} />
           ) : (
             <FlipbookReader pdfUrl={pdfRenderUrl} title={edition.title} zoomPercent={zoom} />
           )}
         </div>
         <p className="mt-2 text-center text-xs" style={{ color: "var(--site-muted)" }}>
-          {isMobile ? "No celular, role verticalmente; as páginas são carregadas sob demanda." : "No desktop, deslize/clique para virar as páginas."}
+          {legacyDriveReader
+            ? "O arquivo histórico é entregue diretamente pelo Google Drive ao dispositivo."
+            : isMobile
+              ? "No celular, role verticalmente; as páginas são carregadas sob demanda."
+              : "No desktop, deslize/clique para virar as páginas."}
         </p>
       </section>
       {showScrollTop ? (

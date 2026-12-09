@@ -290,3 +290,30 @@ test("edição com disponibilidade futura não entrega PDF nem capa mesmo ativa"
     assert.equal(response.status, 404);
   }
 });
+
+// 06/12/2026 (lote local): retirada de edições sem apagar o R2 e sem perder o 304.
+test("cache: PDF privado por 5 min (200, HEAD e 304); capa pública por 1 h", async () => {
+  const pdf = await handleEditionAssetRequest({ id: VALID_ID, kind: "pdf", method: "GET", rangeHeader: null, download: false }, baseDeps());
+  assert.equal(pdf.headers.get("cache-control"), "private, max-age=300, must-revalidate");
+  const head = await handleEditionAssetRequest({ id: VALID_ID, kind: "pdf", method: "HEAD", rangeHeader: null, download: false }, baseDeps());
+  assert.equal(head.headers.get("cache-control"), "private, max-age=300, must-revalidate");
+  const notModified = await handleEditionAssetRequest({ id: VALID_ID, kind: "pdf", method: "GET", rangeHeader: "bytes=0-262143", download: false, ifNoneMatch: '"abc"' }, baseDeps());
+  assert.equal(notModified.status, 304, "arquivo inalterado continua 304 sem bytes");
+  assert.equal(notModified.headers.get("cache-control"), "private, max-age=300, must-revalidate");
+  const cover = await handleEditionAssetRequest({ id: VALID_ID, kind: "cover", method: "GET", rangeHeader: null, download: false },
+    baseDeps({ getObjectRange: async () => ({ body: fakeBodyStream(new Uint8Array([1])), status: 200, contentLength: 1, totalSize: 1, contentRange: null, contentType: "image/webp", etag: '"c"', lastModified: null }) }));
+  assert.equal(cover.headers.get("cache-control"), "public, max-age=3600, must-revalidate");
+});
+
+test("retirada: revalidação do navegador (If-None-Match) de edição retirada recebe 404 sem cache, sem tocar no R2", async () => {
+  let r2Calls = 0;
+  const deps = baseDeps({
+    lookupEdition: async () => ({ ...EDITION_776, active: false }),
+    headObject: async () => { r2Calls += 1; return { contentLength: 1000, contentType: "application/pdf", etag: '"abc"', lastModified: null }; },
+    getObjectRange: async () => { r2Calls += 1; throw new Error("não deveria ler o R2"); },
+  });
+  const res = await handleEditionAssetRequest({ id: VALID_ID, kind: "pdf", method: "GET", rangeHeader: "bytes=0-262143", download: false, ifNoneMatch: '"abc"' }, deps);
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  assert.equal(r2Calls, 0, "o arquivo continua no R2; só deixa de ser entregue");
+});

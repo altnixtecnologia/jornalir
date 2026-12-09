@@ -1,5 +1,63 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 08/12/2026 (87) — P0 Fast Origin Transfer (local, SEM COMMIT/PUSH/DEPLOY)
+
+- Conta Vercel suspensa: 21,27 GB/10 GB; `jornalir` 20,94 GB. Portal publicado `226f322e`; branch oficial `5964493a`.
+- Preservação: integração final não commitada copiada para worktree isolado
+  `incident/p0-fast-origin-transfer-20261208`; originais, branches, worktrees e 3 stashes intactos.
+- Comprovado: PDFs/capas R2 passam pelas Functions no publicado; acervo entrega lista completa; PDF.js baixa o PDF todo.
+  Teste de 05/12 fez ~20 páginas e rolagem integral (515 capas; 715 requisições desktop/1.259 celular). Isso contribuiu,
+  mas não há dados por rota/bytes para atribuir os 20,94 GB.
+- Implementado localmente: Worker → R2 privado com autorização por edição, Range, ETag, CORS, kill switch e rate limit
+  opcional; Vercel entrega só JSON paginado (24, máximo 48); busca completa; capas progressivas; sem PDF como capa;
+  PDF.js sem auto-fetch/stream; proxy Vercel desligado por padrão; interruptor exclusivo do Jornal Online.
+- Fixture local (498 capas de 96 KiB, PDF de 6.158.191 B): acervo completo deixou 208.003 B de JSON na Vercel e
+  48.955.392 B no R2; leitura inicial simulada 4×512 KiB no R2; reabertura ETag = 0 B de arquivo; aba inativa = 0.
+- Testes finais: portal direcionado 37/37; Worker 6/6; `tsc` site limpo. Nenhuma rede de produção foi exercitada.
+- Relatório, causas/hipóteses, recuperação dos quatro projetos e riscos:
+  `docs/INCIDENTE-P0-FAST-ORIGIN-TRANSFER-20261208.md`.
+
+## 06/12/2026 (86) — WhatsApp oficial do pré-cadastro, assinaturas, contratos e integração final (local, SEM COMMIT)
+
+- Relatório: `FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md`.
+- **Integração de todos os lotes concluídos:** worktree `integracao-final-20261206`, branch `integracao/final-20261206`, base `5964493a`. Origens preservadas: lote local, pré-cadastro e rotina financeira. Conflito só nos dois documentos de status.
+- **Pré-cadastro:** envio direto pela API oficial, com modal único, idempotência por pedido e resultado aceito/falha/incerto, sem repetição automática. Template `pre_cadastro_link_ir` reunido com os financeiros (pacote §7–8). Migration `20261215101000`.
+- **Assinatura:** a vaga por função já estava corrigida desde 03/12. Código inválido nas páginas públicas não leva mais ao login (404 público por rota, conferido no navegador).
+- **Pendências externas da assinatura:**
+  - modelo de e-mail sem `{{ .Token }}`, SMTP padrão limitado a 2 e-mails/h;
+  - `SIGNATURE_VERIFICATION_*` ausentes no último registro.
+- **Informativo:** vínculo explícito com cliente existente só após recusa definitiva do Jornal IR (migration `20261215140000`). **Rotina financeira:** bloqueio ampliado para recibos sem aviso e filas pendentes.
+- **Testes:**
+  - SQL: 111/111, 15/15 e 10/10;
+  - tsc: 0 erros;
+  - testes ligados às mudanças: 204/205 (1 falha pré-existente).
+  - Os "4 não aprovados" anteriores eram 2 falhas pré-existentes e 2 ignorados (fonte TTF).
+
+## 06/12/2026 (85) — Finalização da integração de cadastro: pré-cadastro, contrato antigo, rotina financeira só com trabalho (local, SEM COMMIT)
+
+- Relatório completo: `FINALIZACAO-INTEGRACAO-CADASTRO-20261206.md`. A entrada 84 (consolidação do lote) está no worktree `lote-local-20261206`.
+- Pré-cadastro: worktree `precadastro-contrato-antigo-20261206`, migration `20261215100000`. Mesmo ID do começo ao fim, link de 72 h só com hash, conferência obrigatória, WhatsApp só pelo aparelho da equipe, bloqueio comercial e financeiro no banco enquanto o pré-cadastro estiver aberto.
+- "Contrato já existente (antigo)": mesmo worktree, migration `20261215110000`. Sem novo contrato e sem isenção; cobranças normais. A dispensa não sobrescreve mais um contrato antigo.
+- Rotina financeira diária: worktree `financeiro-cron-gate-20261206`, migration `20261215120000`. Em produção o job está **ativo** e chama a Vercel todo dia sem trabalho; a correção sai sem requisição quando não há vínculo, título aberto nem fila pendente.
+- Informativo: worktree `informativo-cadastro-unico-20261206`. Janela sem Vincular e Cancelar, Salvar sem fechar, "Cadastro completo", identificação por CPF/CNPJ e aceite de `legacy`. **Publicar o Informativo antes do Jornal IR.**
+- Testes: SQL 84/84 e 10/10; tsc 0 erros nos dois; suíte do Jornal IR com 1261 de 1265 (2 falhas pré-existentes na base). Nada publicado, nenhuma migration em produção.
+## 06/12/2026 (84) — Consolidação local do lote (sem commit, push, deploy ou migration em produção)
+
+- Relatório: `docs/CONSOLIDACAO-LOCAL-LOTE-20261206.md`.
+- Frente única: worktree `lote-local-20261206`, branch `integracao/lote-local-20261206` a partir de `5964493a`. Alterações
+  **não commitadas**.
+- Integrados sem conflito: dispositivos, agendamento das redes, D5, campainha + Agenda/Pauta TV. As branches de origem
+  ficaram intactas.
+- Corrigido no lote:
+  - navegação do portal sem prazo de CDN (`public, max-age=60`);
+  - PDF do Jornal Online `private, max-age=300` e edição retirada com 404 `no-store` sem R2;
+  - **Broadcast nasce desligado** (`enabled=false`); ligar = `update ... enabled = true`.
+- `CLAUDE.md`/`AGENTS.md`: diretriz definitiva de desenvolvimento local, publicação agrupada e consumo.
+- Testes (só os afetados): TS 75/75 + 21/21; portal 33/33; SQL campainha 38/38, Agenda/TV 32/32, D5 24/24; `tsc` 0/0;
+  build do sistema OK.
+- Migrations a aplicar, na ordem: `20261210` → `20261212` → `20261213` → `20261214`; opcional `20261207` + Vault.
+- Publicação proposta: 2 deploys (portal e IR Controle), **não iniciada**.
+
 ## 06/12/2026 (83) — PUBLICADO: IR Controle (etapa A), login e sessões + Pauta TV 24 h
 
 - Relatório: `docs/PUBLICACAO-IR-CONTROLE-ETAPA-A-20261206.md`.
@@ -394,6 +452,71 @@
   - pior caso sem acontecimentos: até a renovação do token (~1 h), recebendo nada, com a contagem de 5 min correta.
   - Banco descartável 36/36.
 - **Detalhes:** `docs/PUBLICACAO-ETAPA-B-20261205.md`. F2 e C aguardam autorização específica.
+## 05/12/2026 (69) — Consolidação local (D1–D6 e campainha separadas); revisão pré-piloto; planos de publicação e de piloto
+
+- **Commits locais autorizados:**
+  - `356618c8`: D1/D2/D3/D6, com a branch `feat/otimizacoes-d1-d6-20261204`;
+  - `aace2a11`: campainha como desenvolvida;
+  - revisão pré-piloto: commit seguinte nesta branch.
+  - D1–D6 existem uma única vez. A worktree `desperdicios-20261204` foi preservada intacta: não integrá-la.
+- **Revisão da campainha:**
+  - desligamento emergencial **sem deploy** pela tabela `bell_signal_control` (gatilhos mudos, entradas recusadas,
+    aviso `control` leva os conectados ao D1/D2 por 6 h);
+  - 3 recusas → D1/D2 por 30 min;
+  - recontagem com atraso aleatório de 1–4 s;
+  - banco descartável 35/35; rollback testado (0 objetos restantes); cliente 35/35; `tsc` ok.
+- **`NEXT_PUBLIC_BELL_SIGNAL_MODE` exige build/deploy.** Por isso foi criado o controle no banco.
+- **Medido (somente leitura):**
+  - 30 dias com 0 avisos administrativos, solicitações e convites e 15 atualizações da Agenda; equipe ativa = 5;
+    JWT = 3.600 s;
+  - retrato A dos indicadores tirado em 05/12 03:01 UTC;
+  - o Realtime já mantém as partições de `realtime.messages`.
+- **Planos:** `docs/PILOTO-CAMPAINHA-PLANO-20261205.md`.
+  - Publicação isolada de D1–D6: push fast-forward, sistema, portal opcional, rollback por promoção. Antes, confirmar
+    os projetos pelo domínio e o commit de origem do portal.
+  - Piloto em fases A → B → F2 → C, só no navegador do proprietário, com critérios de interrupção.
+  - Teste real da P0 só para o proprietário: `tests/push/p0-04-teste-real-proprietario.sql`.
+  - **Tudo depende de autorização.**
+- As 24 falhas preexistentes estão registradas em `docs/FALHAS-PREEXISTENTES-SUITE-20261204.md`.
+
+## 04/12/2026 (68) — Campainha experimental (sininho + convites) implementada LOCALMENTE — SEM COMMIT
+
+- **Branch:** `feat/campainha-eventos-20261204`, na worktree `C:/JornalIR-worktrees/campainha-eventos-20261204`.
+  - Base: `5c9fb2fc` (linha de produção + registro da P0, commit local autorizado).
+  - Trouxe D1/D2/D3/D6 da worktree `desperdicios-20261204` como alterações de trabalho; conteúdo idêntico, conferido.
+- **Migration NÃO aplicada:** `20261210100000_bell_private_signals` (Broadcast privado `staff-bell` e
+  `staff-user:<id>`, somente leitura, avisos sem conteúdo, lote → `recount`). Rollback pronto.
+- **Cliente:** `leadBroadcast()` no sininho; `leadPostgresChanges()` (D1/D2) mantido como emergência. Trava e mensagens
+  por usuário; o SW avisa as abas.
+- **Modo:** `NEXT_PUBLIC_BELL_SIGNAL_MODE`.
+  - Ausente = D1/D2.
+  - `pilot` = só navegador com a opção local `ir:bell-signal-mode=broadcast`.
+  - `broadcast` = todos.
+- **Testes:**
+  - banco descartável 30/30 e concorrência coerente;
+  - cliente 33/33;
+  - suíte completa 949/973 (as 24 falhas são anteriores: iguais em `5c9fb2fc`);
+  - `tsc` ok.
+  - Um defeito no gatilho de convites foi encontrado e corrigido.
+- **Recomendação:** não substituir ainda. Publicar D1/D2 primeiro e depois fazer o piloto autorizado de C só no
+  navegador do proprietário, medindo WAL, consultas e mensagens.
+- **Detalhes:** `docs/CAMPAINHA-EXPERIMENTAL-RESULTADOS-20261204.md`.
+- Os registros (63)–(65) e (67) de D1–D6 estão na worktree `desperdicios-20261204`, também sem commit.
+
+## 04/12/2026 (67b) — P0 publicado; decisões do módulo experimental da campainha (sininho + convites) — SEM COMMIT
+
+- **P0 publicado** na branch `fix/push-cron-condicao-20261204`: commit `db091be3`, push fast-forward, migration
+  `20261209100000`. Sem deploy. 0 chamadas à Vercel sem trabalho e 0 falhas na observação de 6 min.
+- **Próximo módulo (só desenho):**
+  - Broadcast do banco em canais privados (`staff-user:<id>`, `staff-admin`, `staff-requests`) com RLS em
+    `realtime.messages`;
+  - payload mínimo (aviso visual e contador sem consulta);
+  - complemento do push da equipe via SW → abas;
+  - contagem de 5 min mantida;
+  - modo de emergência por variável.
+- O custo da sinalização será **medido** em piloto autorizado. Detalhes em
+  `docs/CAMPAINHA-SININHO-CONVITES-DECISOES-20261204.md`.
+- D1/D2/D3/D6 preservados na working tree.
 
 ## 04/12/2026 (67) — PUBLICADO: P0 dos pushes (migration 20261209100000, commit db091be3)
 
@@ -5875,3 +5998,28 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 - PDF com corpo 12 pt, destaques, LOCADORA/LOCATÁRIO; cláusula 2 e Anexo com o mesmo valor; informações internas retiradas.
 - Testes: SQL v3 OK; TS 169/169; core 282/282; documentos de teste dos 7 modelos inspecionados. Relatório: `docs/CONTRATOS-REVISAO-JURIDICA-V3-20261202.md`. Exportação: `MODELOS-CONTRATOS-REVISADOS.txt` (Área de Trabalho).
 - Imagens das matérias (commit c365687c): arraste pelo card inteiro validado no Chrome local (desktop e emulação mobile); corrigidos o toque sobre a foto (ajuste de alvo do navegador) e a perda de legenda/crédito ao definir capa. A interface publicada ainda não tem o ajuste (commit só local).
+
+## 08/12/2026 — (88) P0 revisão final de consumo e recuperação (local, sem publicação)
+
+- Reaproveitada a correção P0 em `incident/p0-fast-origin-transfer-20261208`, preservando a integração final, worktrees
+  e stashes. Nenhum push/deploy/DNS/migration/conta/plano/teste de carga em produção.
+- Worker: GET/Range comum agora faz 1 operação R2 (antes HEAD+GET); rate limiter pode ser obrigatório/fail-closed;
+  kill switches público e administrativo separados; captura visual usa capacidade autenticada/criptografada e PDF.js direto Worker/R2.
+  Falha do Worker não reativa proxy Vercel.
+- Provas locais: Worker 8/8; portal 50/50; fluxo administrativo/flag/proxy legado 19/19; medição P0 reproduzida; custo modelado para
+  100/1.000/10.000 acessos/dia. Typecheck amplo do sistema bloqueado por erros preexistentes de NFS-e/tipos/Next,
+  registrados sem atribuição ao P0; nenhum build repetido.
+- Sequência de recuperação fixada: IR Controle → Altnix Informativo → Altnix Platform → Portal. Inventário, custos,
+  riscos e decisões do proprietário em `docs/P0-REVISAO-FINAL-E-RECUPERACAO-20261208.md`.
+- `CLAUDE.md`/`AGENTS.md` dos repositórios Jornal IR e Altnix agora exigem avaliação de consumo ponta a ponta em
+  Vercel, Supabase, Cloudflare, GitHub, Meta e demais fornecedores; teste funcional sozinho não encerra otimização.
+
+## 08/12/2026 — (89) Nova Vercel preparada, sem publicação
+
+- Autenticação da nova equipe `jornal-ir` isolada e validada; conta antiga, tokens globais e login oficial anterior
+  preservados. Os quatro vínculos locais foram atualizados com backup.
+- Variáveis recuperadas: IR Controle 60/60, Informativo 34/34, Platform 7/7 e Portal 8/8. Foram acrescentadas quatro
+  flags fail-closed, todas em `false` nos três ambientes. Nenhum deployment ou integração GitHub foi criado.
+- IR Controle: TypeScript e build completos aprovados. Portal: TypeScript e testes P0 10/10. Builds do Informativo
+  e Platform permanecem pendentes por travamento/lentidão local; Portal continua bloqueado até homologar o Worker.
+- Relatório sem credenciais: `docs/RECUPERACAO-NOVA-VERCEL-20261208.md`.

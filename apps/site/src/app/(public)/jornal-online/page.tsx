@@ -18,34 +18,119 @@ interface OnlineEdition {
   archiveProvider?: string;
 }
 
+interface ArchivePagination {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+const FIRST_PAGE: ArchivePagination = { page: 1, pageSize: 24, total: 0, totalPages: 1, hasMore: false };
+
 export default function JornalOnlinePage(): JSX.Element {
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [remoteEditions, setRemoteEditions] = useState<OnlineEdition[]>([]);
   const [remoteLoaded, setRemoteLoaded] = useState(false);
+  const [officialMode, setOfficialMode] = useState(true);
+  const [legacyLoaded, setLegacyLoaded] = useState(false);
+  const [legacyCount, setLegacyCount] = useState(0);
+  const [pagination, setPagination] = useState<ArchivePagination>(FIRST_PAGE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [sourceLabel, setSourceLabel] = useState("Carregando…");
   const [showScrollTop, setShowScrollTop] = useState(false);
 
   useEffect(() => {
-    let mounted=true;
-    void (async ()=>{
-      const [r2,drive]=await Promise.allSettled([
-        fetch("/api/jornal-online/editions",{cache:"no-store"}).then(r=>r.json()),
-        fetch("/api/jornal-online/drive",{cache:"no-store"}).then(r=>r.json()),
-      ]);
-      if(!mounted)return;
-      const official=r2.status==="fulfilled"&&r2.value?.ok&&Array.isArray(r2.value.items)
-        ?r2.value.items as OnlineEdition[]:[];
-      const legacy=drive.status==="fulfilled"&&drive.value?.ok&&Array.isArray(drive.value.items)
-        ?drive.value.items as OnlineEdition[]:[];
-      // A chegada de uma edição R2 NUNCA deve ocultar o restante do acervo.
-      setRemoteEditions(mergeNewspaperEditions(official,legacy,
-        calameoEditions.map(e=>({...e}))));
-      setSourceLabel(official.length?"Acervo oficial + histórico":
-        legacy.length?"Acervo histórico":"Acervo local");
-      setRemoteLoaded(true);
+    const timer = window.setTimeout(() => setDebouncedQuery(query.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setRemoteLoaded(false);
+    void (async () => {
+      try {
+        const params = new URLSearchParams({ page: "1", pageSize: "24" });
+        if (debouncedQuery) params.set("q", debouncedQuery);
+        const result = await fetch(`/api/jornal-online/editions?${params}`, {
+          cache: "no-store",
+          signal: controller.signal,
+        }).then((response) => response.json());
+        if (controller.signal.aborted) return;
+        if (!result?.ok || !Array.isArray(result.items) || !result.pagination) throw new Error("official-unavailable");
+        let items = result.items as OnlineEdition[];
+        const nextPagination = result.pagination as ArchivePagination;
+        if (debouncedQuery) {
+          const drive = await fetch("/api/jornal-online/drive", { cache: "no-store", signal: controller.signal })
+            .then((response) => response.json())
+            .catch(() => null);
+          if (controller.signal.aborted) return;
+          const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
+          const search = debouncedQuery.toLocaleLowerCase("pt-BR");
+          const matches = (edition: OnlineEdition): boolean =>
+            `${edition.title} ${edition.category} ${edition.dateLabel}`.toLocaleLowerCase("pt-BR").includes(search);
+          const historical = mergeNewspaperEditions([], legacy, calameoEditions.map((edition) => ({ ...edition }))).filter(matches);
+          items = mergeNewspaperEditions(items, historical, []);
+          setLegacyCount(Math.max(0, items.length - (result.items as OnlineEdition[]).length));
+          setLegacyLoaded(true);
+        } else {
+          setLegacyCount(0);
+          setLegacyLoaded(false);
+        }
+        setRemoteEditions(items);
+        setPagination(nextPagination);
+        setOfficialMode(true);
+        setSourceLabel("Acervo oficial");
+      } catch {
+        if (controller.signal.aborted) return;
+        const drive = await fetch("/api/jornal-online/drive", { cache: "no-store", signal: controller.signal })
+          .then((response) => response.json())
+          .catch(() => null);
+        if (controller.signal.aborted) return;
+        const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
+        setRemoteEditions(mergeNewspaperEditions([], legacy, calameoEditions.map((edition) => ({ ...edition }))));
+        setPagination(FIRST_PAGE);
+        setOfficialMode(false);
+        setLegacyCount(0);
+        setLegacyLoaded(true);
+        setSourceLabel(legacy.length ? "Acervo histórico" : "Acervo local");
+      } finally {
+        if (!controller.signal.aborted) setRemoteLoaded(true);
+      }
     })();
-    return ()=>{mounted=false;};
-  }, []);
+    return () => controller.abort();
+  }, [debouncedQuery]);
+
+  async function loadMore(): Promise<void> {
+    if (!officialMode || (legacyLoaded && !pagination.hasMore) || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      if (!pagination.hasMore) {
+        const drive = await fetch("/api/jornal-online/drive", { cache: "no-store" })
+          .then((response) => response.json())
+          .catch(() => null);
+        const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
+        const merged = mergeNewspaperEditions(remoteEditions, legacy, calameoEditions.map((edition) => ({ ...edition })));
+        setLegacyCount(Math.max(0, merged.length - remoteEditions.length));
+        setRemoteEditions(merged);
+        setLegacyLoaded(true);
+        setSourceLabel("Acervo oficial + histórico");
+        return;
+      }
+      const params = new URLSearchParams({ page: String(pagination.page + 1), pageSize: String(pagination.pageSize) });
+      if (debouncedQuery) params.set("q", debouncedQuery);
+      const result = await fetch(`/api/jornal-online/editions?${params}`, { cache: "no-store" }).then((response) => response.json());
+      if (!result?.ok || !Array.isArray(result.items) || !result.pagination) return;
+      setRemoteEditions((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return [...current, ...(result.items as OnlineEdition[]).filter((item) => !known.has(item.id))];
+      });
+      setPagination(result.pagination as ArchivePagination);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   useEffect(() => {
     const onScroll = (): void => {
@@ -56,16 +141,14 @@ export default function JornalOnlinePage(): JSX.Element {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const sourceEditions: OnlineEdition[] =
-    remoteEditions.length > 0 ? remoteEditions : calameoEditions.map((edition) => ({ ...edition }));
-
   const editions = useMemo(() => {
+    if (officialMode) return remoteEditions;
     const q = query.trim().toLowerCase();
-    if (!q) return sourceEditions;
-    return sourceEditions.filter((edition) => {
+    if (!q) return remoteEditions;
+    return remoteEditions.filter((edition) => {
       return `${edition.title} ${edition.category} ${edition.dateLabel}`.toLowerCase().includes(q);
     });
-  }, [query, sourceEditions]);
+  }, [officialMode, query, remoteEditions]);
 
   return (
     <main className="min-h-screen" style={{ background: "var(--site-bg)" }}>
@@ -99,7 +182,7 @@ export default function JornalOnlinePage(): JSX.Element {
           </div>
 
           <p className="mt-3 text-xs font-medium" style={{ color: "var(--site-muted)" }}>
-            {editions.length} edição(ões) encontrada(s)
+            {officialMode ? pagination.total + legacyCount : editions.length} edição(ões) encontrada(s)
           </p>
         </div>
 
@@ -133,8 +216,10 @@ export default function JornalOnlinePage(): JSX.Element {
                         alt={`Capa da ${edition.title}`}
                         className="h-full w-full object-cover"
                         loading="lazy"
+                        decoding="async"
+                        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
                       />
-                    ) : edition.id.startsWith("drive-") || edition.archiveProvider === "drive" ? (
+                    ) : (
                       <div
                         className="flex h-full w-full flex-col items-center justify-center gap-3 p-4 text-center"
                         style={{ background: "var(--brand-navy)" }}
@@ -155,13 +240,6 @@ export default function JornalOnlinePage(): JSX.Element {
                         </p>
                         <p className="line-clamp-2 text-sm font-semibold text-white">{edition.title}</p>
                       </div>
-                    ) : (
-                      <embed
-                        src={`${edition.pdfPath}#page=1&zoom=page-width&toolbar=0&navpanes=0&scrollbar=0`}
-                        type="application/pdf"
-                        className="pointer-events-none h-full w-full"
-                        aria-hidden="true"
-                      />
                     )}
                     {/* Botões sobrepostos na capa (clicar na capa também abre a edição) —
                         scrim escuro + contorno/sombra garantem contraste em qualquer cor de capa. */}
@@ -176,14 +254,16 @@ export default function JornalOnlinePage(): JSX.Element {
                       >
                         Ler edição
                       </Link>
-                      <Link
-                        href={edition.sourceUrl ?? edition.pdfPath}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="pointer-events-auto rounded-md bg-white/90 px-2.5 py-1.5 text-xs font-bold text-black shadow-[0_1px_3px_rgba(0,0,0,.6)] ring-1 ring-black/10"
-                      >
-                        PDF
-                      </Link>
+                      {edition.sourceUrl ?? edition.pdfPath ? (
+                        <Link
+                          href={(edition.sourceUrl ?? edition.pdfPath) as string}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="pointer-events-auto rounded-md bg-white/90 px-2.5 py-1.5 text-xs font-bold text-black shadow-[0_1px_3px_rgba(0,0,0,.6)] ring-1 ring-black/10"
+                        >
+                          PDF
+                        </Link>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -196,6 +276,19 @@ export default function JornalOnlinePage(): JSX.Element {
             ))}
           </div>
         )}
+        {officialMode && (pagination.hasMore || !legacyLoaded) ? (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => void loadMore()}
+              disabled={loadingMore}
+              className="rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+              style={{ background: "var(--brand-navy)" }}
+            >
+              {loadingMore ? "Carregando…" : pagination.hasMore ? "Carregar mais edições" : "Carregar acervo histórico"}
+            </button>
+          </div>
+        ) : null}
       </section>
 
       {showScrollTop ? (

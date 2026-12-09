@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jornalir-edition-delivery",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "r2_buckets": [
+    {
+      "binding": "EDITIONS",
+      "bucket_name": "jornal-ir-edicoes",
+      "remote": true
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "SUBSTITUIR_POR_INTEIRO_UNICO_DA_CONTA",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ],
+  "vars": {
+    "DELIVERY_ENABLED": "false",
+    "ADMIN_DELIVERY_ENABLED": "false",
+    "RATE_LIMITER_REQUIRED": "true",
+    "ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001",
+    "MAX_RANGE_BYTES": "2097152",
+    "ADMIN_TOKEN_MAX_TTL_SECONDS": "3600",
+    "SUPABASE_URL": "SUBSTITUIR_SEM_COMMITAR_SEGREDOS"
+  }
+}

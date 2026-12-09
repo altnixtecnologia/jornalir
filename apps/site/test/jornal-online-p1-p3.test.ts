@@ -38,7 +38,7 @@ test("P1: liberação por data/hora conferida a cada requisição, fora do cache
   assert.deepEqual(releasedEditionItems(rows, now).map((i) => i.editionNumber), [776], "programada não aparece antes da hora");
   assert.deepEqual(releasedEditionItems(rows, Date.parse("2026-12-05T08:00:01Z")).map((i) => i.editionNumber), [776, 777], "aparece na hora, sem esperar o cache");
   assert.equal(releasedEditionItemById(rows, "11111111-0000-4000-8000-000000000777", now), null);
-  assert.equal(releasedEditionItemById(rows, ID, now)?.pdfPath, `/api/jornal-online/editions/${ID}/pdf`);
+  assert.equal(releasedEditionItemById(rows, ID, now, "https://midia.jornalir.com.br")?.pdfPath, `https://midia.jornalir.com.br/editions/${ID}/pdf`);
   assert.equal(releasedEditionItemById([row({ active: false })], ID, now), null, "retirada");
 });
 
@@ -51,7 +51,7 @@ test("P1: reaproveita a infraestrutura do módulo 1 (tag pub:editions + evento e
   const drive = read("../src/app/api/jornal-online/drive/route.ts");
   assert.match(drive, /unstable_cache\(\(\) => fetchDriveEditions\(\)/);
   const route = read("../src/app/api/jornal-online/editions/route.ts");
-  assert.match(route, /releasedEditionItemById\(rows, id, nowMs\)/);
+  assert.match(route, /releasedEditionItemById\(rows, id, nowMs, assetBaseUrl\)/);
   assert.doesNotMatch(route, /getPublicSupabaseClient/, "rota não consulta o Supabase diretamente");
 });
 

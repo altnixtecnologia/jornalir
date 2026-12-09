@@ -154,12 +154,12 @@ export async function handleEditionAssetRequest(
     if (method === "HEAD" || ifNoneMatch || ifModifiedSince) {
       const head = await deps.headObject(key);
       if (isNotModified(head.etag, head.lastModified, ifNoneMatch, ifModifiedSince)) {
-        return new Response(null, { status: 304, headers: notModifiedHeaders(head.etag, head.lastModified) });
+        return new Response(null, { status: 304, headers: notModifiedHeaders(kind, head.etag, head.lastModified) });
       }
       if (method === "HEAD") {
         return new Response(null, {
           status: 200,
-          headers: buildHeaders({
+          headers: buildHeaders(kind, {
             contentType: assetContentType(kind, head.contentType),
             contentLength: head.contentLength,
             etag: head.etag,
@@ -175,7 +175,7 @@ export async function handleEditionAssetRequest(
     const result = await deps.getObjectRange(key, rangeHeader);
     return new Response(result.body, {
       status: result.status,
-      headers: buildHeaders({
+      headers: buildHeaders(kind, {
         contentType: assetContentType(kind, result.contentType),
         contentLength: result.contentLength,
         etag: result.etag,
@@ -202,7 +202,20 @@ export async function handleEditionAssetRequest(
   }
 }
 
-const ASSET_CACHE_CONTROL = "public, max-age=3600, must-revalidate";
+/**
+ * Cache no navegador (06/12/2026, lote local — retirada de edições):
+ * - PDF: `private, max-age=300`. Edição retirada some da lista na hora (API sem cache + evento "edition") e o proxy
+ *   recusa (404) assim que o evento chega; o que restava era a cópia já baixada no navegador, antes válida por 1 h.
+ *   Agora vale no máximo 5 min, só naquele aparelho, e `private` impede cópias em caches compartilhados. Depois disso o
+ *   navegador revalida com ETag: arquivo inalterado = 304 sem bytes (economia do P3 preservada); retirada = 404.
+ * - Capa: inalterada (1 h, pública) — só aparece pela lista, que já não traz a edição retirada.
+ * Nenhum arquivo é apagado do R2.
+ */
+export const EDITION_PDF_CACHE_CONTROL = "private, max-age=300, must-revalidate";
+export const EDITION_COVER_CACHE_CONTROL = "public, max-age=3600, must-revalidate";
+export function editionAssetCacheControl(kind: EditionAssetKind): string {
+  return kind === "pdf" ? EDITION_PDF_CACHE_CONTROL : EDITION_COVER_CACHE_CONTROL;
+}
 
 /** ETag forte do R2 vs If-None-Match (lista, W/ e "*"); If-Modified-Since só quando não há If-None-Match (RFC 9110). */
 export function isNotModified(
@@ -225,14 +238,14 @@ export function isNotModified(
   return false;
 }
 
-function notModifiedHeaders(etag: string | null, lastModified: Date | null): HeadersInit {
-  const headers: Record<string, string> = { "Cache-Control": ASSET_CACHE_CONTROL, "Accept-Ranges": "bytes" };
+function notModifiedHeaders(kind: EditionAssetKind, etag: string | null, lastModified: Date | null): HeadersInit {
+  const headers: Record<string, string> = { "Cache-Control": editionAssetCacheControl(kind), "Accept-Ranges": "bytes" };
   if (etag) headers["ETag"] = etag;
   if (lastModified) headers["Last-Modified"] = lastModified.toUTCString();
   return headers;
 }
 
-function buildHeaders(options: {
+function buildHeaders(kind: EditionAssetKind, options: {
   contentType: string;
   contentLength: number;
   etag: string | null;
@@ -246,10 +259,8 @@ function buildHeaders(options: {
     "Content-Length": String(options.contentLength),
     "Accept-Ranges": "bytes",
     "Content-Disposition": `${options.download ? "attachment" : "inline"}; filename="${options.fileName}"`,
-    // Conteúdo do acervo é efetivamente imutável após publicado; permite
-    // cache no navegador/CDN sem arriscar servir versão desatualizada por
-    // muito tempo em caso de correção pontual.
-    "Cache-Control": ASSET_CACHE_CONTROL,
+    // Ver editionAssetCacheControl: PDF 5 min privado (retirada), capa 1 h.
+    "Cache-Control": editionAssetCacheControl(kind),
   };
   if (options.contentRange) headers["Content-Range"] = options.contentRange;
   if (options.etag) headers["ETag"] = options.etag;

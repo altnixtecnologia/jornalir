@@ -1,0 +1,28 @@
+{
+  // Configuração local preparada em 09/12/2026. SEM segredos. Não publicar sem autorização.
+  // Conta: suporte@altnix.com.br. Secrets (ADMIN_DELIVERY_SECRET, SUPABASE_ANON_KEY): ver scripts/publicar-controlado.ps1.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jornalir-edition-delivery",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-01",
+  "account_id": "69b765fec3a313ee49dc3c9cd262c07c",
+  "workers_dev": true,
+  "preview_urls": false,
+  "r2_buckets": [
+    { "binding": "EDITIONS", "bucket_name": "jornal-ir-edicoes", "remote": true }
+  ],
+  "ratelimits": [
+    // namespace_id exclusivo: a conta não tem outros Workers/namespaces (verificado em 09/12/2026).
+    { "name": "RATE_LIMITER", "namespace_id": "70012", "simple": { "limit": 120, "period": 60 } }
+  ],
+  "vars": {
+    "DELIVERY_ENABLED": "true",
+    "ADMIN_DELIVERY_ENABLED": "true",
+    "RATE_LIMITER_REQUIRED": "true",
+    // Origens exatas (sem wildcard, sem localhost): portal e IR Controle + provisórias da Vercel p/ homologação.
+    "ALLOWED_ORIGINS": "https://jornalir.vercel.app,https://jornalir-one.vercel.app,https://controle.altnix.com.br,https://jornalir-sistema-phi.vercel.app",
+    "MAX_RANGE_BYTES": "2097152",
+    "ADMIN_TOKEN_MAX_TTL_SECONDS": "3600",
+    "SUPABASE_URL": "https://iqnzrpdccecgalqboeyf.supabase.co"
+  }
+}

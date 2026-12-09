@@ -3,6 +3,8 @@ import { getCachedAssineEnabled, getCachedSections } from "../../../../lib/publi
 import { PUBLIC_CACHE_TTL } from "../../../../lib/public/publicCachePolicy";
 
 // Rota estática com ISR: servida pelo CDN; renovada pelas tags (editorias/"Assine") ou pela expiração de segurança.
+// 06/12/2026 (lote local): o CDN guarda só a cópia do ISR, que o evento "section"/"offer" apaga na hora. Sem prazo de CDN
+// definido no cabeçalho, nenhuma cópia por cabeçalho fica fora do alcance do evento; o navegador reaproveita por 60 s.
 export const revalidate = 300;
 
 /**
@@ -20,6 +22,6 @@ export async function GET(): Promise<NextResponse> {
   const assineEnabled = await getCachedAssineEnabled();
   return NextResponse.json(
     { version: 1, sections: sections.map(({ id, slug, name }) => ({ id, slug, name })), assineEnabled, ttl: PUBLIC_CACHE_TTL.taxonomy },
-    { headers: { "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=86400" } },
+    { headers: { "Cache-Control": "public, max-age=60" } },
   );
 }

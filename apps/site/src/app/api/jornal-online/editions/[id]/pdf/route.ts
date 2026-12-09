@@ -1,4 +1,5 @@
 import { handleEditionAssetRequest } from "../../../../../../lib/server/editionAssetProxy";
+import { editionDeliveryUnavailableResponse, isLegacyEditionProxyEnabled } from "../../../../../../lib/server/editionDeliveryConfig";
 
 // SDK da AWS (R2) não roda no runtime Edge da Vercel; precisa do Node.
 export const runtime = "nodejs";
@@ -9,6 +10,7 @@ interface RouteParams {
 }
 
 export async function GET(request: Request, { params }: RouteParams): Promise<Response> {
+  if (!isLegacyEditionProxyEnabled()) return editionDeliveryUnavailableResponse();
   const { id } = await params;
   const url = new URL(request.url);
   return handleEditionAssetRequest({
@@ -23,6 +25,7 @@ export async function GET(request: Request, { params }: RouteParams): Promise<Re
 }
 
 export async function HEAD(request: Request, { params }: RouteParams): Promise<Response> {
+  if (!isLegacyEditionProxyEnabled()) return editionDeliveryUnavailableResponse();
   const { id } = await params;
   return handleEditionAssetRequest({
     id,

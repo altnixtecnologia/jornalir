@@ -1,4 +1,5 @@
 import { handleEditionAssetRequest } from "../../../../../../lib/server/editionAssetProxy";
+import { editionDeliveryUnavailableResponse, isLegacyEditionProxyEnabled } from "../../../../../../lib/server/editionDeliveryConfig";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -8,6 +9,7 @@ interface RouteParams {
 }
 
 export async function GET(request: Request, { params }: RouteParams): Promise<Response> {
+  if (!isLegacyEditionProxyEnabled()) return editionDeliveryUnavailableResponse();
   const { id } = await params;
   const url = new URL(request.url);
   return handleEditionAssetRequest({
@@ -22,6 +24,7 @@ export async function GET(request: Request, { params }: RouteParams): Promise<Re
 }
 
 export async function HEAD(request: Request, { params }: RouteParams): Promise<Response> {
+  if (!isLegacyEditionProxyEnabled()) return editionDeliveryUnavailableResponse();
   const { id } = await params;
   return handleEditionAssetRequest({
     id,

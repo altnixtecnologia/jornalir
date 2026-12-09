@@ -45,12 +45,21 @@ export function getCachedEditionRows(): Promise<EditionRow[]> {
 }
 
 /** Lista pública (mesma ordem e mesmo formato de antes), já filtrada pela liberação no instante da requisição. */
-export function releasedEditionItems(rows: EditionRow[], nowMs: number = Date.now()): OnlineEditionItem[] {
-  return rows.filter((row) => isEditionPubliclyReleased(row, nowMs)).map(mapEditionRow);
+export function releasedEditionItems(
+  rows: EditionRow[],
+  nowMs: number = Date.now(),
+  assetBaseUrl?: string | null,
+): OnlineEditionItem[] {
+  return rows.filter((row) => isEditionPubliclyReleased(row, nowMs)).map((row) => mapEditionRow(row, assetBaseUrl));
 }
 
 /** Uma edição liberada por id (página de leitura), sem enviar as demais ao navegador. */
-export function releasedEditionItemById(rows: EditionRow[], id: string, nowMs: number = Date.now()): OnlineEditionItem | null {
+export function releasedEditionItemById(
+  rows: EditionRow[],
+  id: string,
+  nowMs: number = Date.now(),
+  assetBaseUrl?: string | null,
+): OnlineEditionItem | null {
   const row = rows.find((candidate) => candidate.id === id);
-  return row && isEditionPubliclyReleased(row, nowMs) ? mapEditionRow(row) : null;
+  return row && isEditionPubliclyReleased(row, nowMs) ? mapEditionRow(row, assetBaseUrl) : null;
 }

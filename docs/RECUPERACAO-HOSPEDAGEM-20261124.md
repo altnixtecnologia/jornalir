@@ -1,4 +1,11 @@
 # Recuperação de hospedagem — Jornal IR (24/11/2026)
+
+> Atualização P0 de 08/12/2026: o inventário consolidado dos quatro projetos, deployments, domínios, classes de
+> variáveis, crons, webhooks e sequência sem migração de banco está em
+> `docs/INCIDENTE-P0-FAST-ORIGIN-TRANSFER-20261208.md`, seção 8. Nenhuma transferência ou conta foi criada.
+> A sequência operacional definitiva IR Controle → Altnix Informativo → Altnix Platform → Portal, os novos envs do
+> Worker e a estimativa multi-fornecedor estão em `docs/P0-REVISAO-FINAL-E-RECUPERACAO-20261208.md`. Ela prevalece
+> sobre o inventário antigo de 6 variáveis do portal: o caminho normal direto não deve copiar credenciais S3 ao portal.
 Documento operacional, sem publicação automática. Escopo: **Portal** e **Sistema Administrativo** do Jornal IR. O Altnix Informativo tem repositório independente; a Altnix Platform fica fora.
 
 ## Evidência conferida no GitHub e na Vercel em 24/11/2026

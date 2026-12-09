@@ -18,35 +18,37 @@ function row(overrides: Partial<NewspaperEditionRow> = {}): NewspaperEditionRow 
   };
 }
 
-test("edição R2 sem pdf_url/cover_url externos usa as rotas de proxy do próprio portal, não desaparece", () => {
-  const item = mapEditionRow(row());
-  assert.equal(item.pdfPath, "/api/jornal-online/editions/9f2a3b10-0000-4000-8000-000000000776/pdf");
+test("edição R2 sem pdf_url/cover_url externos usa o entregador direto, não desaparece", () => {
+  const item = mapEditionRow(row(), "https://midia.jornalir.com.br");
+  assert.equal(item.pdfPath, "https://midia.jornalir.com.br/editions/9f2a3b10-0000-4000-8000-000000000776/pdf");
   assert.equal(item.sourceUrl, item.pdfPath);
-  assert.equal(item.coverUrl, "/api/jornal-online/editions/9f2a3b10-0000-4000-8000-000000000776/cover");
+  assert.equal(item.coverUrl, "https://midia.jornalir.com.br/editions/9f2a3b10-0000-4000-8000-000000000776/cover");
 });
 
-test("links de edição R2 são relativos ao portal — nunca o endereço técnico do R2", () => {
-  const item = mapEditionRow(row());
-  assert.doesNotMatch(item.pdfPath ?? "", /cloudflarestorage|r2\.dev|https?:\/\//);
-  assert.doesNotMatch(item.coverUrl ?? "", /cloudflarestorage|r2\.dev|https?:\/\//);
+test("links de edição R2 usam apenas o domínio público controlado — nunca o endpoint técnico do bucket", () => {
+  const item = mapEditionRow(row(), "https://midia.jornalir.com.br/");
+  assert.match(item.pdfPath ?? "", /^https:\/\/midia\.jornalir\.com\.br\/editions\//);
+  assert.doesNotMatch(item.pdfPath ?? "", /cloudflarestorage|r2\.dev/);
+  assert.doesNotMatch(item.coverUrl ?? "", /cloudflarestorage|r2\.dev/);
 });
 
-test("edição legada (drive/external) continua usando pdf_url/cover_url originais", () => {
+test("edição legada do Drive usa preview direto no dispositivo e preserva a fonte original", () => {
   const item = mapEditionRow(
     row({
       archive_provider: "drive",
       pdf_r2_key: null,
       cover_r2_key: null,
-      pdf_url: "https://drive.google.com/file/123",
+      pdf_url: "https://drive.google.com/file/d/arquivo123456/view",
       cover_url: "https://drive.google.com/file/456",
     }),
   );
-  assert.equal(item.pdfPath, "https://drive.google.com/file/123");
+  assert.equal(item.pdfPath, "https://drive.google.com/file/d/arquivo123456/preview");
+  assert.equal(item.sourceUrl, "https://drive.google.com/file/d/arquivo123456/view");
   assert.equal(item.coverUrl, "https://drive.google.com/file/456");
 });
 
 test("edição marcada archive_provider=r2 mas sem pdf_r2_key cai no pdf_url (se houver), nunca quebra", () => {
-  const item = mapEditionRow(row({ pdf_r2_key: null, pdf_url: "https://exemplo/fallback.pdf" }));
+  const item = mapEditionRow(row({ pdf_r2_key: null, pdf_url: "https://exemplo/fallback.pdf" }), "https://midia.jornalir.com.br");
   assert.equal(item.pdfPath, "https://exemplo/fallback.pdf");
 });
 

@@ -1,4 +1,8 @@
 import { handleEditionPdfProxyRequest } from "../../../../../../../lib/editorial/editionPdfProxy";
+import {
+  handleEditionDirectDeliveryRequest,
+  isAdminEditionLegacyProxyEnabled,
+} from "../../../../../../../lib/editorial/editionDirectDelivery";
 
 // SDK da AWS (R2) não roda no runtime Edge da Vercel; precisa do Node.
 export const runtime = "nodejs";
@@ -10,6 +14,10 @@ interface RouteParams {
 
 export async function GET(request: Request, props: RouteParams): Promise<Response> {
   const params = await props.params;
+  if (!isAdminEditionLegacyProxyEnabled()) {
+    const mode = new URL(request.url).searchParams.get("intent") === "url" ? "json" : "redirect";
+    return handleEditionDirectDeliveryRequest(params.id, mode);
+  }
   return handleEditionPdfProxyRequest({
     editionId: params.id,
     method: "GET",
@@ -19,6 +27,9 @@ export async function GET(request: Request, props: RouteParams): Promise<Respons
 
 export async function HEAD(request: Request, props: RouteParams): Promise<Response> {
   const params = await props.params;
+  if (!isAdminEditionLegacyProxyEnabled()) {
+    return handleEditionDirectDeliveryRequest(params.id, "redirect");
+  }
   return handleEditionPdfProxyRequest({
     editionId: params.id,
     method: "HEAD",
