@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "../../../components/site/SiteHeader";
 import { calameoEditions } from "../../../components/site/calameoEditions";
 import {mergeNewspaperEditions} from "../../../lib/public/jornalOnlineEditionMerge";
+import { fetchLegacyDrive } from "../../../lib/public/legacyDrive";
 
 interface OnlineEdition {
   id: string;
@@ -62,9 +63,7 @@ export default function JornalOnlinePage(): JSX.Element {
         let items = result.items as OnlineEdition[];
         const nextPagination = result.pagination as ArchivePagination;
         if (debouncedQuery) {
-          const drive = await fetch("/api/jornal-online/drive", { cache: "no-store", signal: controller.signal })
-            .then((response) => response.json())
-            .catch(() => null);
+          const drive = await fetchLegacyDrive({ signal: controller.signal });
           if (controller.signal.aborted) return;
           const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
           const search = debouncedQuery.toLocaleLowerCase("pt-BR");
@@ -84,9 +83,7 @@ export default function JornalOnlinePage(): JSX.Element {
         setSourceLabel("Acervo oficial");
       } catch {
         if (controller.signal.aborted) return;
-        const drive = await fetch("/api/jornal-online/drive", { cache: "no-store", signal: controller.signal })
-          .then((response) => response.json())
-          .catch(() => null);
+        const drive = await fetchLegacyDrive({ signal: controller.signal });
         if (controller.signal.aborted) return;
         const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
         setRemoteEditions(mergeNewspaperEditions([], legacy, calameoEditions.map((edition) => ({ ...edition }))));
@@ -107,9 +104,7 @@ export default function JornalOnlinePage(): JSX.Element {
     setLoadingMore(true);
     try {
       if (!pagination.hasMore) {
-        const drive = await fetch("/api/jornal-online/drive", { cache: "no-store" })
-          .then((response) => response.json())
-          .catch(() => null);
+        const drive = await fetchLegacyDrive();
         const legacy = drive?.ok && Array.isArray(drive.items) ? drive.items as OnlineEdition[] : [];
         const merged = mergeNewspaperEditions(remoteEditions, legacy, calameoEditions.map((edition) => ({ ...edition })));
         setLegacyCount(Math.max(0, merged.length - remoteEditions.length));

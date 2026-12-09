@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { SiteHeader } from "../../../../components/site/SiteHeader";
 import { calameoEditions } from "../../../../components/site/calameoEditions";
 import {mergeNewspaperEditions} from "../../../../lib/public/jornalOnlineEditionMerge";
+import { fetchLegacyDrive } from "../../../../lib/public/legacyDrive";
 
 const FlipbookReader = dynamic(
   () => import("../../../../components/site/FlipbookReader").then((m) => m.FlipbookReader),
@@ -65,7 +66,7 @@ export default function JornalOnlineReaderPage(): JSX.Element {
         }
         const [archiveResult, driveResult] = await Promise.allSettled([
           fetch("/api/jornal-online/editions", { cache: "no-store" }).then((response) => response.json()),
-          fetch("/api/jornal-online/drive", { cache: "no-store" }).then((response) => response.json()),
+          fetchLegacyDrive(),
         ]);
 
         const archiveItems =
