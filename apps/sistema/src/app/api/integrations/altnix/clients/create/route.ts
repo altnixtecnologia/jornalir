@@ -4,10 +4,11 @@ import {NextRequest,NextResponse} from "next/server";
 import {createSupabaseAdminClient} from "../../../../../../lib/supabase/admin";
 import {ALTNIX_CADASTRO_CREATE_RELEASED,parseCadastroCreateCommand,parseCadastroLinkCommand} from "../../../../../../lib/integrations/altnixCadastroCreateContract";
 import {ALTNIX_CADASTRO_WRITE_RELEASED,altnixCadastroTenantAllowed} from "../../../../../../lib/integrations/altnixCadastroWriteContract";
+import { withRemoteAnalyzer } from "../../../../../../lib/analyzer/remote-client";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function respond(value:unknown,status=200){return NextResponse.json(value,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});}
-export async function POST(request:NextRequest){
+async function postHandler(request:NextRequest){
  if(!ALTNIX_CADASTRO_CREATE_RELEASED||!ALTNIX_CADASTRO_WRITE_RELEASED||process.env.VERCEL_ENV!=="production"||process.env.ALTNIX_CLIENT_WRITE_ENABLED!=="true")return respond({error:"cadastro_create_disabled"},503);
  const key=process.env.ALTNIX_CLIENT_WRITE_SECRET;
  const auth=request.headers.get("authorization")||"";
@@ -39,3 +40,5 @@ export async function POST(request:NextRequest){
   return respond({source:"jornalir",operationId:command.operationId,canonicalClientId:data});
  }catch{return respond({error:"cadastro_unavailable"},503);}
 }
+
+export const POST = withRemoteAnalyzer({ module: "integracoes", operation: "altnix-clientes-criar", reportAnyAuth: true }, postHandler);

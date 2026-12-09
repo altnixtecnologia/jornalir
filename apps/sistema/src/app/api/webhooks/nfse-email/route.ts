@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "../../../../lib/supabase/admin";
 import { handleResendWebhook } from "../../../../lib/nfse/resendWebhookHandler";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
  * NÃO depende da liberação da emissão fiscal/envio automático; exige RESEND_WEBHOOK_SECRET e assinatura Svix válida.
  * Não envia e-mail, não emite nota e não expõe documento ou dado fiscal.
  */
-export async function POST(req: NextRequest): Promise<NextResponse> {
+async function postHandler(req: NextRequest): Promise<NextResponse> {
   const raw = await req.text();
   const result = await handleResendWebhook({
     rawBody: raw,
@@ -25,3 +26,5 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
   return NextResponse.json(result.body, { status: result.status, headers: { "Cache-Control": "no-store" } });
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "webhook-nfse-email", reportAnyAuth: true }, postHandler);

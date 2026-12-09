@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "../../../../../lib/supabase/admin";
 import { allowedFinanceClient, financeBridgeAuthorized } from "../../../../../lib/integrations/altnixFinanceReadContract";
 import { parseFinancePaymentRequest } from "../../../../../lib/integrations/altnixFinancePayment";
 import { runFinancePayment } from "../../../../../lib/integrations/financePaymentRuntime";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ function respond(value: unknown, status = 200): NextResponse {
  * POST { canonicalClientId, receivableId, action: "pix" | "card" | "renew" | "status", installments?, returnPortalCode?, returnRef? }
  *  - "status" nunca cria cobrança.
  */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (process.env.VERCEL_ENV !== "production" || process.env.JORNALIR_FINANCE_PAYMENT_ENABLED !== "true")
     return respond({ error: "Pagamento central não ativado.", code: "payment_disabled" }, 503);
   if (!financeBridgeAuthorized(request.headers.get("authorization"), process.env.JORNALIR_FINANCE_BRIDGE_SECRET))
@@ -62,3 +63,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return respond({ error: "Pagamento temporariamente indisponível.", code: "unavailable" }, 503);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "integracao-altnix-pagamento", reportAnyAuth: true }, postHandler);

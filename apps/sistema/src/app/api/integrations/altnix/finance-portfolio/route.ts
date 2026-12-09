@@ -5,6 +5,7 @@ import { financeBridgeAuthorized } from "../../../../../lib/integrations/altnixF
 import {
   FINANCE_PORTFOLIO_VERSION, parseFinanceAllowlist, parseFinancePortfolioRequest,
 } from "../../../../../lib/integrations/altnixFinancePortfolioContract";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ function todayInSaoPaulo(): string {
  * allowlist do servidor; o chamador só pode restringir (subset <= 50), nunca
  * ampliar. Os totais sempre cobrem toda a carteira autorizada.
  */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (process.env.VERCEL_ENV !== "production" || process.env.JORNALIR_FINANCE_BRIDGE_READ_ENABLED !== "true") {
     return respond({ error: "Conciliação financeira não ativada." }, 503);
   }
@@ -60,3 +61,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return respond({ error: "Consulta temporariamente indisponível." }, 503);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "integracao-altnix-carteira", reportAnyAuth: true }, postHandler);

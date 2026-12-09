@@ -3,6 +3,7 @@ import {
   handleEditionDirectDeliveryRequest,
   isAdminEditionLegacyProxyEnabled,
 } from "../../../../../../../lib/editorial/editionDirectDelivery";
+import { withRemoteAnalyzer } from "../../../../../../../lib/analyzer/remote-client";
 
 // SDK da AWS (R2) não roda no runtime Edge da Vercel; precisa do Node.
 export const runtime = "nodejs";
@@ -12,7 +13,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(request: Request, props: RouteParams): Promise<Response> {
+async function getHandler(request: Request, props: RouteParams): Promise<Response> {
   const params = await props.params;
   if (!isAdminEditionLegacyProxyEnabled()) {
     const mode = new URL(request.url).searchParams.get("intent") === "url" ? "json" : "redirect";
@@ -36,3 +37,5 @@ export async function HEAD(request: Request, props: RouteParams): Promise<Respon
     rangeHeader: request.headers.get("range"),
   });
 }
+
+export const GET = withRemoteAnalyzer({ module: "entrega-pdf", operation: "pdf-edicao-admin" }, getHandler);

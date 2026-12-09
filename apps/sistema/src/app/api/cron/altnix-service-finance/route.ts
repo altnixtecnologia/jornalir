@@ -8,13 +8,14 @@ import { runCustomerNotificationCycle } from "../../../../lib/notifications/noti
 import { whatsappSender } from "../../../../lib/notifications/providerSender";
 import { runFinanceTelegramCycle, runPartialBalanceReminderCycle } from "../../../../lib/notifications/financeTelegramRuntime";
 import { isWhatsappCloudConfigured } from "../../../../lib/financeiro/whatsappCloudProvider";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 export const maxDuration=60;
 const headers={"Cache-Control":"no-store"};
 // Somente rotina de servidor autorizada. Sem parâmetros da UI ou dos players.
-export async function GET(request:Request):Promise<NextResponse>{
+async function getHandler(request:Request):Promise<NextResponse>{
  const secret=process.env.CRON_SECRET;
  const incoming=request.headers.get("authorization");
  if(!secret||!incoming||incoming.length>1024)return NextResponse.json({error:"Não autorizado."},{status:401,headers});
@@ -48,3 +49,5 @@ export async function GET(request:Request):Promise<NextResponse>{
  catch{partialReminders={status:"error"};}
  return NextResponse.json({...result,...(notifications?{notifications}:{}),telegram,partialReminders},{status:result.status==="review"?503:200,headers});
 }
+
+export const GET = withRemoteAnalyzer({ module: "financeiro", operation: "servicos-altnix", authBearer: true }, getHandler);

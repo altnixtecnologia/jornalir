@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { PUBLIC_CACHE_TAGS, tagsForEvents } from "../../../lib/public/publicCachePolicy";
+import { withRemoteAnalyzer } from "../../../lib/analyzer/remote-client";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ function authorized(header: string | null, secret: string): boolean {
  * mínimo de 32 caracteres); aceita só eventos de uma lista fechada, que viram tags conhecidas — nunca caminhos ou tags
  * arbitrários. Não registra o segredo. Se falhar, o conteúdo ainda se atualiza pela expiração de segurança.
  */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.PORTAL_REVALIDATE_SECRET ?? "";
   if (secret.length < 32) return NextResponse.json({ ok: false, error: "Invalidação não configurada." }, { status: 503, headers: NO_STORE });
   if (!authorized(request.headers.get("authorization"), secret)) {
@@ -41,3 +42,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 export function GET(): NextResponse {
   return NextResponse.json({ ok: false, error: "Use POST." }, { status: 405, headers: { ...NO_STORE, Allow: "POST" } });
 }
+
+export const POST = withRemoteAnalyzer({ module: "publicacao", operation: "revalidar-cache", reportAnyAuth: true }, postHandler);

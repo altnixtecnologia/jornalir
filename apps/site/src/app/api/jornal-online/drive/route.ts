@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { unstable_cache } from "next/cache";
 import { PUBLIC_CACHE_TAGS, PUBLIC_CACHE_TTL } from "../../../../lib/public/publicCachePolicy";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 interface DriveEdition {
   id: string;
@@ -56,7 +57,7 @@ const driveCached = unstable_cache(() => fetchDriveEditions(), ["pub-v1", "editi
   revalidate: PUBLIC_CACHE_TTL.editionsDrive,
 });
 
-export async function GET(): Promise<NextResponse> {
+async function getHandler(): Promise<NextResponse> {
   try {
     const items = await driveCached();
     return NextResponse.json({ ok: true, items });
@@ -67,3 +68,5 @@ export async function GET(): Promise<NextResponse> {
     return NextResponse.json({ ok: false, items: [], error: "Erro interno ao carregar edições." }, { status: 500 });
   }
 }
+
+export const GET = withRemoteAnalyzer({ module: "entrega-pdf", operation: "drive-lista" }, getHandler);

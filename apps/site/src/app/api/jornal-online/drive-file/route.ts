@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 const DRIVE_FILE_ID = /^[a-zA-Z0-9_-]{10,200}$/;
 
@@ -6,7 +7,7 @@ function enabled(value: string | undefined): boolean {
   return ["1", "true", "yes", "on"].includes((value ?? "").trim().toLowerCase());
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   const id = request.nextUrl.searchParams.get("id");
   if (!enabled(process.env.JORNAL_ONLINE_LEGACY_DRIVE_PROXY_ENABLED)) {
     return NextResponse.json(
@@ -61,3 +62,4 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 }
 
+export const GET = withRemoteAnalyzer({ module: "entrega-pdf", operation: "drive-arquivo" }, getHandler);

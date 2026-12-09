@@ -20,6 +20,7 @@ import {
   isWhatsappCloudConfigured,
   sendWhatsappPaymentConfirmedTemplate,
 } from "../../../../../lib/financeiro/whatsappCloudProvider";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -286,7 +287,7 @@ async function flagLatePaymentForManualReview(input: {
   return NextResponse.json({ ok: true, manualReconciliation: true });
 }
 
-export async function POST(request: Request): Promise<Response> {
+async function postHandler(request: Request): Promise<Response> {
   // Um endpoint Preview não é destino legítimo de webhooks reais e não
   // deve modificar cobranças/recebimentos, mesmo com token válido.
   if(!canProcessAsaasWebhook({
@@ -659,3 +660,5 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: "Falha ao processar evento." }, { status: 500 });
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "webhook-asaas", reportAnyAuth: true }, postHandler);

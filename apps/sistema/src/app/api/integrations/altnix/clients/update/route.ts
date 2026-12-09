@@ -3,12 +3,13 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "../../../../../../lib/supabase/admin";
 import { ALTNIX_CADASTRO_WRITE_RELEASED, parseCadastroWriteCommand, altnixCadastroTenantAllowed } from "../../../../../../lib/integrations/altnixCadastroWriteContract";
+import { withRemoteAnalyzer } from "../../../../../../lib/analyzer/remote-client";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
 function respond(payload:unknown,status=200){
  return NextResponse.json(payload,{status,headers:{"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
 }
-export async function POST(request:NextRequest){
+async function postHandler(request:NextRequest){
  if(!ALTNIX_CADASTRO_WRITE_RELEASED||process.env.VERCEL_ENV!=="production"||process.env.ALTNIX_CLIENT_WRITE_ENABLED!=="true")return respond({error:"cadastro_write_disabled"},503);
  // Segredo de escrita distinto do segredo de exportação/leitura.
  const key=process.env.ALTNIX_CLIENT_WRITE_SECRET;
@@ -35,3 +36,5 @@ export async function POST(request:NextRequest){
   return respond({source:"jornalir",operationId:command.operationId,canonicalClientId:command.canonicalClientId,updatedAt:data});
  }catch{return respond({error:"cadastro_unavailable"},503);}
 }
+
+export const POST = withRemoteAnalyzer({ module: "integracoes", operation: "altnix-clientes-atualizar", reportAnyAuth: true }, postHandler);

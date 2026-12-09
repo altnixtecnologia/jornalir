@@ -16,6 +16,7 @@ import {
   coverageNotification,currentCoverageNotification,
   type CoverageStateReminder,type CoverageEventReminder,
 } from "../../../../lib/notifications/coverageReminderPolicy";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -110,7 +111,7 @@ async function processSiteDeliveries(db: SupabaseClient): Promise<{ siteClaimed:
   return { siteClaimed: claims.length, siteSent, siteFailed };
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   }
@@ -499,3 +500,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const site = await processSiteDeliveries(db);
   return NextResponse.json({ queued, coverageQueued, overdueQueued, invitationsQueued, claimed, sent, failed, devices: activeDevices.length, ...site });
 }
+
+export const GET = withRemoteAnalyzer({ module: "notificacoes", operation: "push-web", authBearer: true }, getHandler);

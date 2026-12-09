@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { corsOrigin, corsHeaders, corsJson as reply } from "../../../../lib/publicApi/cors";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -77,7 +78,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 /** Chamado somente após a permissão do Android e consentimento explícito do
  * leitor. `managementToken` é gerado e persistido no aparelho; nunca é
  * devolvido pelo backend, registrado em logs ou incluído numa URL. */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   const origin = corsOrigin(request);
   if (!origin) return NextResponse.json({ error: "Origem não autorizada" }, { status: 403 });
   if (process.env.NATIVE_FCM_REGISTRATION_ENABLED !== "true") {
@@ -180,3 +181,5 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return reply({ error: "Não foi possível desativar o cadastro." }, 400, origin);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "notificacoes", operation: "push-nativo-inscricao" }, postHandler);

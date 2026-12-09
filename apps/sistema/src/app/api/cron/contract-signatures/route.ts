@@ -3,6 +3,7 @@ import { createSupabaseAdminClient } from "../../../../lib/supabase/admin";
 import {
   processSignatureDeliveryJob, signatureDeliveryEnabled, type SignatureDeliveryJob,
 } from "../../../../lib/signatures/finalDelivery";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Não está agendado nesta etapa. WhatsApp de convite segue outro fluxo.
  * O status "uncertain" nunca é reenviado automaticamente.
  */
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (!process.env.CRON_SECRET || request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
@@ -47,3 +48,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       { status: 503, headers: { "Cache-Control": "no-store" } });
   }
 }
+
+export const GET = withRemoteAnalyzer({ module: "contratos", operation: "assinaturas", authBearer: true }, getHandler);

@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { isNativeFcmConfigured, sendFcmToAndroid } from "../../../../lib/notifications/firebaseCloudMessaging.server";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,7 @@ function database() {
   });
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   if (!process.env.CRON_SECRET ||
       request.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
@@ -135,3 +136,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     note: "Aceito pelo FCM não confirma exibição ou leitura no Android.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRemoteAnalyzer({ module: "notificacoes", operation: "push-nativo", authBearer: true }, getHandler);

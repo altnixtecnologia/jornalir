@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import { GET as runPushCron } from "../push/route";
 import { GET as runNativePushCron } from "../native-push/route";
 import { flushSiteRequestTelegram, readSiteRequestTelegramConfig, type SiteRequestRow } from "../../../../lib/notifications/siteRequestTelegram";
+import { reportRemote, withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -152,7 +153,7 @@ async function sendSiteRequestNotices(): Promise<Record<string, unknown>> {
 // Uma única chamada do pg_cron executa os dois processadores isoladamente.
 // Mesmo uma falha na configuração/consulta do Telegram não interrompe o push,
 // e uma falha no push não impede o lembrete Telegram de ser processado.
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== "Bearer " + secret) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -188,7 +189,22 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   } else {
     nativeResult = { enabled: false, status: "unavailable", acceptedByFcm: 0 };
   }
+  // O 200 agregado esconde falhas parciais: registra apenas o que e anormal (Analyzer, sem efeito na resposta).
+  // "enabled:false" (flag desligada) e ociosidade NAO sao incidentes (modo soneca).
+  const tgStatus = Number(telegramResult.status ?? 0);
+  if (tgStatus >= 500 || Number(telegramResult.failed ?? 0) > 0) {
+    await reportRemote({ module: "agenda", operation: "lembretes-telegram", severity: tgStatus === 503 ? "high" : "medium",
+      errorCode: tgStatus ? "telegram_http_" + tgStatus : "telegram_send_failed", message: tgStatus === 503 ? "Telegram ou Supabase nao configurados na Vercel" : "Falha ao enviar lembrete da agenda", context: { http_status: tgStatus || undefined } });
+  }
+  if (pushResult.enabled !== false && Number(pushResult.status ?? 0) >= 500) {
+    await reportRemote({ module: "notificacoes", operation: "push-web", severity: "medium", errorCode: "push_http_" + pushResult.status, message: "Falha no processamento de Web Push" });
+  }
+  if (nativeResult.enabled !== false && Number(nativeResult.status ?? 0) >= 500) {
+    await reportRemote({ module: "notificacoes", operation: "push-nativo", severity: "medium", errorCode: "native_push_http_" + nativeResult.status, message: "Falha no processamento de push nativo" });
+  }
   return NextResponse.json({ ...telegramResult, push: pushResult, nativePush: nativeResult, siteRequests }, {
     headers: { "Cache-Control": "no-store" },
   });
 }
+
+export const GET = withRemoteAnalyzer({ module: "agenda", operation: "lembretes-telegram", routine: "agenda-telegram-reminders", authBearer: true }, getHandler);

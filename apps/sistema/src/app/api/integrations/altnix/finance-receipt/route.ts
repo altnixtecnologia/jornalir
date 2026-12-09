@@ -4,6 +4,7 @@ import { createSupabaseAdminClient } from "../../../../../lib/supabase/admin";
 import { allowedFinanceClient, financeBridgeAuthorized } from "../../../../../lib/integrations/altnixFinanceReadContract";
 import { issueFinanceReceiptLink, parseFinanceReceiptRequest } from "../../../../../lib/integrations/altnixFinanceReceipt";
 import { listReportExcludedReceivableIds } from "../../../../../providers/supabase/receivableReportExclusion.supabase";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ function respond(value: unknown, status = 200): NextResponse {
  *
  * POST { canonicalClientId, receiptId }
  */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (process.env.VERCEL_ENV !== "production" || process.env.JORNALIR_FINANCE_RECEIPT_ENABLED !== "true")
     return respond({ error: "Recibo central não ativado.", code: "receipt_disabled" }, 503);
   const secret = process.env.JORNALIR_FINANCE_BRIDGE_SECRET;
@@ -56,3 +57,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return respond({ error: "Recibo temporariamente indisponível.", code: "unavailable" }, 503);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "integracao-altnix-recibo", reportAnyAuth: true }, postHandler);

@@ -5,6 +5,7 @@ import {
   getEditionAssetBaseUrl,
   isJornalOnlineEnabled,
 } from "../../../../lib/server/editionDeliveryConfig";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,7 +31,7 @@ function normalizeSearch(value: string | null): string {
  * As linhas vêm do Data Cache (tag `pub:editions`); a liberação por data/hora é conferida aqui, a cada requisição.
  * A resposta continua `no-store` no navegador/CDN, então a renovação após o aviso do sistema é imediata.
  */
-export async function GET(request: NextRequest): Promise<Response> {
+async function getHandler(request: NextRequest): Promise<Response> {
   if (!isJornalOnlineEnabled()) return editionDeliveryUnavailableResponse();
   const assetBaseUrl = getEditionAssetBaseUrl();
   if (!assetBaseUrl) return editionDeliveryUnavailableResponse();
@@ -77,3 +78,5 @@ export async function GET(request: NextRequest): Promise<Response> {
     );
   }
 }
+
+export const GET = withRemoteAnalyzer({ module: "entrega-pdf", operation: "lista-edicoes" }, getHandler);

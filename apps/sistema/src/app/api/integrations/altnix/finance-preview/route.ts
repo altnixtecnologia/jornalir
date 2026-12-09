@@ -7,6 +7,7 @@ import {
   canonicalIdOrNull, financeBridgeAuthorized, parseFinanceOffset, projectFinanceSaleServices,
   type JornalFinancePreviewResponse,
 } from "../../../../../lib/integrations/altnixFinanceReadContract";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ function respond(value: unknown, status = 200): NextResponse {
  * Ativação exclusivamente manual: segredo >=32, allowlist de clientes
  * canônicos e flag de leitura na Production (três travas independentes).
  */
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (process.env.VERCEL_ENV !== "production"
     || process.env.JORNALIR_FINANCE_BRIDGE_READ_ENABLED !== "true") {
     return respond({ error: "Conciliação financeira não ativada." }, 503);
@@ -202,3 +203,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return respond({ error: "Conciliação temporariamente indisponível." }, 503);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "financeiro", operation: "integracao-altnix-previa", reportAnyAuth: true }, postHandler);

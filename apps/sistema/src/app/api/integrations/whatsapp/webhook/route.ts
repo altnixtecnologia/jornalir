@@ -2,6 +2,7 @@ import "server-only";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "../../../../../lib/supabase/admin";
 import { MAX_WEBHOOK_BYTES, parseDeliveryEvents, verifyMetaSignature, webhookChallenge } from "../../../../../lib/notifications/whatsappWebhook";
+import { withRemoteAnalyzer } from "../../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     : NextResponse.json({ error: "Não autorizado." }, { status: 403, headers });
 }
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   if (!enabled()) return NextResponse.json({ error: "Indisponível." }, { status: 404, headers });
   const raw = await request.text();
   if (raw.length > MAX_WEBHOOK_BYTES) return NextResponse.json({ error: "Muito extenso." }, { status: 413, headers });
@@ -49,3 +50,5 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
   return NextResponse.json({ ok: true, processed: events.length, applied }, { status: 200, headers });
 }
+
+export const POST = withRemoteAnalyzer({ module: "notificacoes", operation: "webhook-whatsapp", reportAnyAuth: true }, postHandler);

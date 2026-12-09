@@ -1,5 +1,6 @@
 import { handleEditionAssetRequest } from "../../../../../../lib/server/editionAssetProxy";
 import { editionDeliveryUnavailableResponse, isLegacyEditionProxyEnabled } from "../../../../../../lib/server/editionDeliveryConfig";
+import { withRemoteAnalyzer } from "../../../../../../lib/analyzer/remote-client";
 
 // SDK da AWS (R2) não roda no runtime Edge da Vercel; precisa do Node.
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(request: Request, { params }: RouteParams): Promise<Response> {
+async function getHandler(request: Request, { params }: RouteParams): Promise<Response> {
   if (!isLegacyEditionProxyEnabled()) return editionDeliveryUnavailableResponse();
   const { id } = await params;
   const url = new URL(request.url);
@@ -37,3 +38,5 @@ export async function HEAD(request: Request, { params }: RouteParams): Promise<R
     download: false,
   });
 }
+
+export const GET = withRemoteAnalyzer({ module: "entrega-pdf", operation: "pdf-edicao" }, getHandler);

@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { runEditionMateriasWorkUnit } from "../../../../lib/editorial/editionMateriasWorker";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,7 +32,7 @@ export const maxDuration = 60;
  * (`runEditionMateriasWorkUnit`/CHUNK_SIZE) — nunca uma edição inteira de
  * uma vez, para nunca se aproximar do timeout da função serverless.
  */
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== "Bearer " + secret) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
@@ -80,3 +81,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   return NextResponse.json({ processed: results.length, results }, { headers: { "Cache-Control": "no-store" } });
 }
+
+export const GET = withRemoteAnalyzer({ module: "publicacao", operation: "edicao-materias", authBearer: true }, getHandler);

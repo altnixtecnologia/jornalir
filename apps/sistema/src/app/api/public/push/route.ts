@@ -3,6 +3,7 @@ import { createHash, createHmac } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { corsOrigin, corsHeaders, corsJson as json } from "../../../../lib/publicApi/cors";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const key = process.env.PUSH_VAPID_PUBLIC_KEY || "";
   return json({ configured: Boolean(key), publicKey: key }, 200, origin);
 }
-export async function POST(request: NextRequest): Promise<NextResponse> {
+async function postHandler(request: NextRequest): Promise<NextResponse> {
   const origin = corsOrigin(request);
   if (!origin) return NextResponse.json({ error: "Origem não permitida" }, { status: 403 });
   const rateSecret = process.env.CRON_SECRET;
@@ -113,3 +114,5 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return json({ error: "Não foi possível desativar" }, 400, origin);
   }
 }
+
+export const POST = withRemoteAnalyzer({ module: "notificacoes", operation: "push-inscricao" }, postHandler);

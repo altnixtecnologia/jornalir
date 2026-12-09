@@ -1,3 +1,4 @@
+import { observe } from "./analyzer.mjs";
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27,55}$/i;
 const ASSET = /^\/editions\/([0-9a-f-]+)\/(pdf|cover)$/i;
 const ADMIN_ASSET = /^\/admin\/editions\/([0-9a-f-]+)\/pdf$/i;
@@ -278,4 +279,8 @@ export async function handleRequest(request, env) {
   return deliver(request, env);
 }
 
-export default { fetch: handleRequest };
+export default {
+  async fetch(request, env, ctx) {
+    return observe(request, env, ctx, await handleRequest(request, env));
+  },
+};

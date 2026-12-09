@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "../../../../lib/supabase/admin";
 import { isNfseArchiveEnabled, isNfseDeliveryEnabled, runNfseDeliveryBatch } from "../../../../lib/nfse/deliveryWorker";
 import { archivePendingNfseNotes } from "../../../../lib/nfse/archiveNfseDocuments";
+import { withRemoteAnalyzer } from "../../../../lib/analyzer/remote-client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ export const maxDuration = 60;
  * 1) Arquivamento no R2 das NFS-e autorizadas ainda sem documentos: independe do e-mail (basta R2 + liberação fiscal + NFSE_ARCHIVE_ENABLED).
  * 2) Entrega por e-mail: só se o serviço de e-mail estiver configurado. Falha de e-mail NUNCA impede o arquivamento.
  */
-export async function GET(request: NextRequest): Promise<NextResponse> {
+async function getHandler(request: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({error:"Não autorizado"},{status:401});
@@ -35,3 +36,5 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({archive, error:"Falha ao processar fila de entrega fiscal."},{status:500});
   }
 }
+
+export const GET = withRemoteAnalyzer({ module: "financeiro", operation: "entrega-nfse", authBearer: true }, getHandler);
