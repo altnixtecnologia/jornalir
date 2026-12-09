@@ -12,7 +12,16 @@ async function hmacHex(secret, text) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function classify(status, pathname) {
+// 503 ESPERADO: chave de entrega desligada de proposito (DELIVERY_ENABLED / ADMIN_DELIVERY_ENABLED != "true") nao e falha.
+// Ja 503 de protecao/autorizacao indisponivel ou nao configurada continua registrado.
+function killSwitchOff(pathname, env) {
+  if (!env) return false;
+  const key = pathname.startsWith("/admin/") ? env.ADMIN_DELIVERY_ENABLED : env.DELIVERY_ENABLED;
+  return String(key ?? "false").toLowerCase() !== "true";
+}
+
+export function classify(status, pathname, env) {
+  if (status === 503 && killSwitchOff(pathname, env)) return null;
   if (status >= 500) return { severity: "high", errorCode: "http_" + status, message: "Entrega de PDF respondeu " + status, operation: pathname.startsWith("/admin/") ? "pdf-admin" : "pdf-publico" };
   if ((status === 401 || status === 403) && pathname.startsWith("/admin/")) return { severity: "medium", errorCode: "admin_capability_rejected", message: "Capacidade administrativa recusada (segredo divergente entre IR Controle e Worker?)", operation: "pdf-admin" };
   return null;
@@ -41,7 +50,7 @@ export async function reportWorkerIssue(env, issue, now = Date.now()) {
 
 export function observe(request, env, ctx, response) {
   try {
-    const issue = classify(response.status, new URL(request.url).pathname);
+    const issue = classify(response.status, new URL(request.url).pathname, env);
     if (issue) ctx?.waitUntil?.(reportWorkerIssue(env, issue));
   } catch { /* observar nunca altera a resposta */ }
   return response;

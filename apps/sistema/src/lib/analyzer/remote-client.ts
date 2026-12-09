@@ -78,6 +78,18 @@ export async function reportRemoteUsage(metric: string, value: number, limit?: n
   try { if (process.env.ANALYZER_INGEST_URL) await post({ kind: "usage", metric, value, ...(limit ? { limit } : {}) }); } catch { /* nunca propaga */ }
 }
 
+// 503 ESPERADO: funcionalidade intencionalmente desativada/nao autorizada (ex.: ponte financeira desligada).
+// Nao e falha: nao gera incidente nem conta como rotina com erro. 503 de indisponibilidade real ("temporariamente
+// indisponivel", erro de consulta) continua registrado. Le o corpo so em respostas 503 (clone; resposta intacta).
+const EXPECTED_DISABLED = /n[aã]o ativad|desativad|n[aã]o autorizad|_disabled\b/i;
+async function isExpectedDisabled(response: Response): Promise<boolean> {
+  try {
+    if (response.status !== 503) return false;
+    const body = await response.clone().json().catch(() => null) as { error?: unknown; code?: unknown } | null;
+    return EXPECTED_DISABLED.test(String(body?.error ?? "") + " " + String(body?.code ?? ""));
+  } catch { return false; }
+}
+
 export type RemoteWrapOptions = { module: string; operation: string; routine?: string; okEveryMs?: number; authBearer?: boolean; reportAnyAuth?: boolean };
 // Observa a resposta sem altera-la: 5xx/excecao => incidente; 401 com Bearer => credencial divergente; 2xx => rotina ok.
 export function withRemoteAnalyzer<A extends unknown[], R extends Response>(opts: RemoteWrapOptions, handler: (request: any, ...rest: A) => Promise<R>): (request: any, ...rest: A) => Promise<R> {
@@ -91,7 +103,8 @@ export function withRemoteAnalyzer<A extends unknown[], R extends Response>(opts
     }
     try {
       const s = response.status;
-      if (s >= 500) { await reportRemote({ module: opts.module, operation: opts.operation, severity: "high", errorCode: "http_" + s, message: "Resposta " + s, context: { http_status: s } }); if (opts.routine) await reportRemoteRoutine(opts.routine, false, "http_" + s); }
+      if (s === 503 && await isExpectedDisabled(response)) { /* desativado de proposito: nao e falha */ }
+      else if (s >= 500) { await reportRemote({ module: opts.module, operation: opts.operation, severity: "high", errorCode: "http_" + s, message: "Resposta " + s, context: { http_status: s } }); if (opts.routine) await reportRemoteRoutine(opts.routine, false, "http_" + s); }
       else if (s === 401 && opts.authBearer && request?.headers?.get?.("authorization")) { await reportRemote({ module: opts.module, operation: opts.operation, severity: "high", errorCode: "auth_bearer_rejected", message: "Credencial Bearer recusada (segredo divergente entre chamador e Vercel)", context: { http_status: 401 } }); if (opts.routine) await reportRemoteRoutine(opts.routine, false, "http_401"); }
       else if (s === 401 && opts.reportAnyAuth) await reportRemote({ module: opts.module, operation: opts.operation, severity: "medium", errorCode: "auth_rejected", message: "Autenticacao recusada", context: { http_status: 401 } });
       else if (s < 400 && opts.routine) await reportRemoteRoutine(opts.routine, true, undefined, opts.okEveryMs);

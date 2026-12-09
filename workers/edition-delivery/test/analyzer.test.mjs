@@ -45,3 +45,12 @@ test("falha do Analyzer nunca altera nem atrasa a resposta", async () => {
   } finally { globalThis.fetch = original; }
   assert.equal(typeof worker.fetch, "function");
 });
+
+test("503 por chave de entrega desligada de proposito nao e incidente; 503 real continua", () => {
+  assert.equal(classify(503, "/editions/x/pdf", { DELIVERY_ENABLED: "false" }), null);
+  assert.equal(classify(503, "/editions/x/pdf", {}), null);
+  assert.equal(classify(503, "/admin/editions/x/pdf", { ADMIN_DELIVERY_ENABLED: "false", DELIVERY_ENABLED: "true" }), null);
+  assert.equal(classify(503, "/editions/x/pdf", { DELIVERY_ENABLED: "true" }).errorCode, "http_503");
+  assert.equal(classify(503, "/admin/editions/x/pdf", { ADMIN_DELIVERY_ENABLED: "true" }).operation, "pdf-admin");
+  assert.equal(classify(500, "/editions/x/pdf", { DELIVERY_ENABLED: "false" }).errorCode, "http_500");
+});

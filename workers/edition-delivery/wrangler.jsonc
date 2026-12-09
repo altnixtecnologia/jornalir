@@ -23,6 +23,7 @@
     "ALLOWED_ORIGINS": "https://jornalir.vercel.app,https://jornalir-one.vercel.app,https://controle.altnix.com.br,https://jornalir-sistema-phi.vercel.app",
     "MAX_RANGE_BYTES": "2097152",
     "ADMIN_TOKEN_MAX_TTL_SECONDS": "3600",
-    "SUPABASE_URL": "https://iqnzrpdccecgalqboeyf.supabase.co"
+    "SUPABASE_URL": "https://iqnzrpdccecgalqboeyf.supabase.co",
+    "ANALYZER_INGEST_URL": "https://painel.altnix.com.br/api/analyzer/ingest"
   }
 }
