@@ -732,3 +732,25 @@ opcionalmente, incluir no cofre `sistema.env.dpapi`.
   `ETag`/`Accept-Ranges`; página `/jornal-online` 200. Rota admin do IR sem sessão: 403.
 - **Pendente (exige pessoa):** login real de staff em `controle.altnix.com.br` abrindo o PDF de uma edição (não há credencial de teste no
   ambiente); sessão `wrangler` mantida até lá (`wrangler logout` depois); teste negativo de edição retirada/agendada com PDF no R2 (sem caso real).
+
+## 23. Etapa final (2026-12-09): integrações, Analyzer e consolidação
+
+### 23.1 Integrações (somente leitura, sem cobranças nem mensagens)
+- Asaas (chave local do IR): `GET /v3/finance/balance` 200; webhooks registrados e ativos, sem interrupção, com token de autenticação: `controle.altnix.com.br/api/integrations/asaas/webhook` e `painel.altnix.com.br/api/webhooks/asaas`.
+- WhatsApp Cloud (token e phone id locais do IR): consulta do número 200 (qualidade GREEN).
+- Resend: as chaves locais do IR e do Informativo retornam 403 "API key is suspended". Suspensão no provedor; não é corrigível por restauração local. Depende do proprietário (painel do Resend / nova chave).
+- Variáveis sensíveis do IR existem na Vercel (Asaas, WhatsApp, Resend webhook, bridge). Valores não são legíveis, então não foram sobrescritos às cegas. Flags de sincronização/escrita entre sistemas seguem `false`.
+- Informativo não tem origem local para credenciais Asaas: não foram presumidas.
+
+### 23.2 Analyzer
+- Central publicada no Informativo (`dpl_3m74bZQA6nPSweWE8CXZ7Sim5XDC`), migration `20261209120000` aplicada, 4 segredos de ingestão cadastrados, coletores externos desligados, orçamento 10/min, 300/dia, 2 alertas/h, 8/dia.
+- Clientes remotos (IR, Portal, Platform, Worker) ainda NÃO integrados: um por vez, após validar a central.
+
+### 23.3 Commits locais (nenhum push)
+- Informativo: `fix/manifest-auth-diag-20261209` (cd7d1692), `fix/moldura-fidelidade-20261209` (123a5a1a), `feat/altnix-analyzer-20261209` (27f4f3c5, contém as duas anteriores).
+- IR: `incident/p0-fast-origin-transfer-20261208` (8bb1034a, Worker, entrega direta, docs). Restam ~95 arquivos modificados/novos de outros módulos (pré-cadastro, social, push, agenda) não commitados, deliberadamente fora deste commit.
+
+### 23.4 Plano de sincronização com o GitHub (NÃO executado)
+1. Informativo: `feat/altnix-analyzer-20261209` está 7 commits à frente de `origin/main`; o `dev/main-novastar-20261127` está ahead 3/behind 59. Enviar a branch do Analyzer como branch própria (`git push origin feat/altnix-analyzer-20261209`) e abrir PR; sem force push nem rebase.
+2. IR: enviar `incident/p0-fast-origin-transfer-20261208` como branch própria e abrir PR; resolver os arquivos de outros módulos em commits separados antes.
+3. Nenhum push dispara deploy (builds automáticos ignorados). Worktrees e demais branches preservados.
