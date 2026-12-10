@@ -763,3 +763,9 @@ opcionalmente, incluir no cofre `sistema.env.dpapi`.
 
 ## 25. Publicação do Analyzer no IR Controle e Portal (09/12/2026)
 Aplicado por sobreposição sobre o código em produção (que contém trabalho fora das branches). IR Controle: `jornalir-sistema-pkvjmhow8-jornal-ir.vercel.app` (anterior `...ehxb76qv6...`). Portal: `jornalir-p11asdcpz-jornal-ir.vercel.app` (anterior `...ph7az74g5...`), com a consulta legada ao Drive oculta nas páginas (`NEXT_PUBLIC_JORNAL_LEGACY_DRIVE=1` religa; rota e acervo preservados). Clientes do Analyzer ativos nos dois (`ANALYZER_INGEST_URL`, `ANALYZER_SYSTEM`, `ANALYZER_INGEST_SECRET`). Platform e Worker não publicados. Ver `docs/PACOTE-FINAL-20261210.md` no repositório do Informativo.
+
+## Etapa 10/12 — consolidação, Asaas, agenda (estado)
+- GitHub: `origin/main` do Informativo (9a8427f5) e do IR (9a2ae7b0) são ancestrais das branches de consolidação; fast-forward sem force push. Sem workflows com gatilho em `main`; `deploymentEnabled=false` na Vercel. Push à main AGUARDA execução/confirmação do proprietário (bloqueado pelo classificador do Claude Code; varredura de segredos no diff do IR: nenhum segredo real).
+- Asaas: credenciais do Informativo mantidas na Vercel; financeiro legado do tenant principal congelado (`jornalir_legacy_finance_allowed=false`). Não reativar.
+- Agenda Telegram (IR Supabase iqnzrpdccecgalqboeyf): job pg_cron `agenda-telegram-reminders` ATIVO a cada minuto, mas a função `invoke_agenda_telegram_cron()` só aciona a Vercel se houver lembrete/despacho/push pendente (modo soneca). Última chamada ao worker em 09/12 11:05 UTC retornou 401. `AGENDA_TELEGRAM_BOT_TOKEN` no `.env.local` do IR foi esvaziado (backup local ignorado pelo Git) aguardando novo token do BotFather.
+- Banco Informativo: disco 2 GB, banco 1.354 MB, backups diários (7), sem PITR; pg_repack NÃO instalado; compactação NÃO executada.
