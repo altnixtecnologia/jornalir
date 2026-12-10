@@ -769,3 +769,9 @@ Aplicado por sobreposição sobre o código em produção (que contém trabalho 
 - Asaas: credenciais do Informativo mantidas na Vercel; financeiro legado do tenant principal congelado (`jornalir_legacy_finance_allowed=false`). Não reativar.
 - Agenda Telegram (IR Supabase iqnzrpdccecgalqboeyf): job pg_cron `agenda-telegram-reminders` ATIVO a cada minuto, mas a função `invoke_agenda_telegram_cron()` só aciona a Vercel se houver lembrete/despacho/push pendente (modo soneca). Última chamada ao worker em 09/12 11:05 UTC retornou 401. `AGENDA_TELEGRAM_BOT_TOKEN` no `.env.local` do IR foi esvaziado (backup local ignorado pelo Git) aguardando novo token do BotFather.
 - Banco Informativo: disco 2 GB, banco 1.354 MB, backups diários (7), sem PITR; pg_repack NÃO instalado; compactação NÃO executada.
+
+## 09/12/2026 — Token do Telegram da agenda renovado
+- Token antigo revogado no BotFather (getMe = 401). Novo token validado (bot `jornal_ir_agenda_bot`, administrador no supergrupo "Jornal IR | Agenda e Pauta").
+- Cofre DPAPI `sistema.env.dpapi` atualizado (backup `.bak`). `AGENDA_TELEGRAM_BOT_TOKEN` cadastrada como sensível em `jornalir-sistema` (produção); antes ausente, o que gerava 503 "Telegram não configurado".
+- `CRON_SECRET` local == Vercel (rota responde 200 com o segredo local, 401 sem). Correspondência com o Vault do Supabase (`agenda_telegram_cron_secret`) NÃO verificável por leitura (permissão de decrypt); será confirmada na primeira execução real do cron (net._http_response deve mostrar 200).
+- Deploy único `dpl_89vCJVFyMEkaDdBKTLCQnFdzcbnu` (jornalir-sistema-6wyrcg4f0) promovido. Smoke: agenda-telegram 200 com segredo, sem 503; push nativo `enabled:true`; 2 dispositivos. Gates e modo soneca inalterados (job pg_cron continua só chamando a Vercel com trabalho pendente). Bot dos painéis/Analyzer não alterado.
