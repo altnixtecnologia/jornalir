@@ -10,7 +10,7 @@ Nunca imprime valores. NÃO apaga nem altera os cofres DPAPI existentes.
   pwsh scripts\cofre-portatil.ps1 -Restaurar -Entrada <arquivo.enc>         # recria cofres DPAPI NESTE usuário
   pwsh scripts\cofre-portatil.ps1 -AutoTeste                                # ida e volta com dados fictícios
 
-Por padrão exporta só worker-edicoes (ADMIN_DELIVERY_SECRET e SUPABASE_ANON_KEY). -IncluirTodos soma também
+Por padrão exporta worker-edicoes (ADMIN_DELIVERY_SECRET e SUPABASE_ANON_KEY) e, se existirem, analyzer-coletores e analyzer-ingest (Analyzer). -IncluirTodos soma também
 portal.env.dpapi e sistema.env.dpapi (os 34 segredos de IR Controle/Portal do backup de 25/11).
 Guarde o .enc FORA do PC (pendrive/cofre de senhas) e a senha mestra SEPARADA do arquivo.
 #>
@@ -69,6 +69,8 @@ if ($AutoTeste) {
 if ($Exportar) {
   $cofres = [ordered]@{ 'worker-edicoes' = (Ler-CofreDpapi "$Dir\worker-edicoes.env.dpapi") }
   if ($IncluirTodos) { foreach ($n in 'portal', 'sistema') { $cofres[$n] = Ler-CofreDpapi "$Dir\$n.env.dpapi" } }
+  # Cofres do Analyzer (coletores e ingestao): entram sempre que existirem; nao dependem de -IncluirTodos.
+  foreach ($n in 'analyzer-coletores', 'analyzer-ingest') { if (Test-Path "$Dir\$n.env.dpapi") { $cofres[$n] = Ler-CofreDpapi "$Dir\$n.env.dpapi" } }
   $senha = Ler-Senha 'Senha mestra (mín. 16 caracteres)' -Confirmar
   if (-not $Saida) { $Saida = Join-Path ([Environment]::GetFolderPath('Desktop')) ("jornalir-cofre-portatil-{0}.enc" -f (Get-Date -Format 'yyyyMMdd')) }
   if (Test-Path $Saida) { throw "Já existe $Saida; escolha outro nome (nada é sobrescrito)." }
