@@ -111,9 +111,12 @@ export function FlipbookReader({ pdfUrl, title, zoomPercent }: FlipbookReaderPro
           url: pdfUrl,
           // Mitigação GHSA-wgrm-67xf-hhpq (pdfjs-dist 3.x): sem avaliação dinâmica de fontes.
           isEvalSupported: false,
-          disableAutoFetch: false,
-          disableStream: false,
-          rangeChunkSize: 262144,
+          // O documento não é antecipado inteiro. PDF.js pede somente os
+          // blocos necessários às páginas que o leitor realmente abriu.
+          disableAutoFetch: true,
+          disableStream: true,
+          disableRange: false,
+          rangeChunkSize: 524288,
         });
         loadingTask=task;
         loaded = await task.promise;

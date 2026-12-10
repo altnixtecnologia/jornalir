@@ -6,7 +6,7 @@ import { notify } from "../../lib/feedback/notify";
 import { confirmDialog } from "../../lib/feedback/confirmStore";
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
 import {
-  cancelSocialShare,
+  advanceSocialShare, cancelSocialShare,
   requestSocialShare,
   retrySocialShare,
   type SocialActionResult,
@@ -175,6 +175,13 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
     });
   }
 
+  /** Antecipar (05/12/2026): o programado passa a "agora" com o mesmo texto; nada novo é criado. */
+  async function advance(row: SocialPublicationRow): Promise<void> {
+    const ok = await confirmDialog({ title: "Compartilhar agora no Facebook?", description: "O compartilhamento programado é antecipado para agora, com o texto já salvo.", confirmLabel: "Compartilhar agora" });
+    if (!ok) return;
+    startTransition(async () => { handleResult(await advanceSocialShare(row.id, article.id, "facebook")); });
+  }
+
   async function cancel(row: SocialPublicationRow): Promise<void> {
     const ok = await confirmDialog({ title: "Cancelar o compartilhamento programado?", confirmLabel: "Cancelar agendamento", cancelLabel: "Manter", destructive: true });
     if (!ok) return;
@@ -298,6 +305,9 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
                 {pending ? "Enviando…" : primaryLabel}
               </button>
             ) : null}
+            {editingScheduled && active && canShare && active.mode === "scheduled" && article.status === "published" ? (
+              <button type="button" className="secondary-link" disabled={pending} onClick={() => void advance(active)}>Compartilhar agora</button>
+            ) : null}
             {editingScheduled && active && canShare ? (
               <button type="button" className="secondary-link" disabled={pending} onClick={() => void cancel(active)}>Cancelar agendamento</button>
             ) : null}
@@ -408,7 +418,7 @@ export function SocialSharePanel(props: SocialSharePanelProps): JSX.Element {
       </SocialNetworkModal>
       {instagram ? (
         <SocialNetworkModal open={open === "instagram"} onClose={() => setOpen(null)} network="instagram" title="Postar no Instagram">
-          <InstagramSharePanel article={{ id: article.id, status: article.status }} data={instagram} canShare={instagram.canShare} inModal />
+          <InstagramSharePanel article={{ id: article.id, status: article.status, scheduled_at: article.scheduledAt ?? null }} data={instagram} canShare={instagram.canShare} inModal />
         </SocialNetworkModal>
       ) : null}
     </section>

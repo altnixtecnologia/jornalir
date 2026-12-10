@@ -9387,3 +9387,15 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .ig-pick-item.is-unavailable label { cursor: not-allowed; }
 .ig-pick-item input { position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; margin: 0; accent-color: #c13584; }
 .ig-pick-number { position: absolute; left: 3px; bottom: 3px; font-size: 10px; font-weight: 700; background: rgba(22, 24, 29, .72); color: #fff; border-radius: 3px; padding: 0 4px; line-height: 16px; }
+
+/* Pré-cadastro público (06/12/2026): uma coluna no celular, duas a partir de 640 px; sem rolagem horizontal. */
+.pre-cadastro-page { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; box-sizing: border-box; }
+.pre-cadastro-page h1 { font-size: 1.4rem; margin: 0 0 16px; }
+.pre-cadastro-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 16px; }
+.pre-cadastro-grid input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; }
+.pre-cadastro-form .form-action-primary { width: 100%; min-height: 48px; }
+.pre-cadastro-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+@media (min-width: 640px) {
+  .pre-cadastro-grid { grid-template-columns: 1fr 1fr; }
+  .pre-cadastro-form .form-action-primary { width: auto; }
+}

@@ -119,7 +119,8 @@ export async function loadInstagramPanelData(client: SupabaseClient, articleId: 
     return { history: [], integration: { installed: true, enabled: true, credentials: false, storage: false }, canShare: true };
   }
   const [historyResult, settingsResult, permission] = await Promise.all([
-    client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS)
+    // preview: seleção de fotos gravada no pedido (só ids), para editar um programado sem perder a escolha anterior.
+    client.from("social_publications").select(SOCIAL_PUBLICATION_COLUMNS + ",preview")
       .eq("article_id", articleId).eq("network", "instagram").order("created_at", { ascending: false }).limit(50),
     client.from("social_publication_settings").select("instagram_enabled").maybeSingle(),
     client.rpc("staff_can_module_action", { p_module: "editorial", p_action: "instagram_publicar" }),

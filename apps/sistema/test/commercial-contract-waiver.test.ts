@@ -35,7 +35,8 @@ test("migration é nova e local: nada a aplicar em produção por este teste e s
 });
 test("ações de servidor: permissão de revisão, confirmação, justificativa e RPC (sem UPDATE direto)",()=>{
  const actions=read("../src/app/sistema/publicidade/vendas/[id]/contract-waiver-actions.ts");
- assert.equal((actions.match(/checkModuleAction\("publicidade", "contratos_revisar"\)/g)||[]).length,2);
+ assert.equal((actions.match(/checkModuleAction\("publicidade", "contratos_revisar"\)/g)||[]).length,3);
+ assert.match(actions,/rpc\("commercial_mark_legacy_contract"/);
  assert.match(actions,/rpc\("commercial_waive_contract"/);
  assert.match(actions,/rpc\("commercial_restore_contract_formalization"/);
  assert.doesNotMatch(actions,/\.update\(/);
@@ -57,7 +58,7 @@ test("painel: exige justificativa e confirmação, preserva contrato emitido/apr
  const page=read("../src/app/sistema/publicidade/vendas/[id]/page.tsx");
  assert.match(page,/<CommercialContractWaiverPanel/);
  assert.match(page,/code === "42703"/);
- assert.match(page,/waived=\{waived\}/);
+ assert.match(page,/waived=\{waived( \|\| legacy)?\}/);
 });
 test("consulta do Informativo: formalização é aditiva e tolerante à migration ausente",()=>{
  const route=read("../src/app/api/integrations/altnix/finance-preview/route.ts");
@@ -88,4 +89,16 @@ test("ficha do cliente no Jornal IR mostra a dispensa (não 'Em preparação') e
 test("renovação segue textual por serviço (sem motor automático): a dispensa não cria cron nem automação",()=>{
  assert.doesNotMatch(migration,/cron\.|pg_cron|schedule|trigger_invoke|http_post/i);
  assert.match(read("../src/lib/contracts/contractComposition.ts"),/Sem renovação automática; depende de novo ajuste entre as partes/);
+});
+test("contrato já existente (antigo): sem novo contrato, sem isenção financeira e preservando as demais opções",()=>{
+ const sql=read("../../../supabase/migrations/20261215110000_commercial_legacy_contract.sql");
+ assert.match(sql,/formalization in \('formal', 'waived', 'legacy'\)/);
+ assert.match(sql,/create or replace function public\.commercial_mark_legacy_contract/);
+ assert.doesNotMatch(sql,/\b(receivables|payment_charges|subscriptions|client_credits)\b[^;]*\b(update|insert|delete)\b/i);
+ const panel=read("../src/features/comercial/CommercialContractWaiverPanel.tsx");
+ assert.match(panel,/Contrato já existente \(antigo\)/);
+ assert.match(panel,/Dispensar contrato \(exceção\)/);
+ const page=read("../src/app/sistema/publicidade/vendas/[id]/page.tsx");
+ assert.match(page,/waived=\{waived \|\| legacy\}/);
+ assert.match(page,/!waived && !legacy && /);
 });

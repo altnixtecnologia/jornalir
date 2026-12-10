@@ -2,6 +2,22 @@
 
 **LEIA ANTES DE QUALQUER ANÁLISE, EDIÇÃO OU COMMIT:**
 
+## P0 permanente — transferência de arquivos (08/12/2026)
+
+- PDFs, capas, vídeos, imagens e outros arquivos pesados não podem atravessar Vercel Functions quando o armazenamento
+  puder entregá-los diretamente. A Vercel serve autorização/metadados pequenos; o dispositivo processa e o R2 entrega.
+- Jornal Online: bucket R2 privado + autorização por edição efetivamente liberada; URLs opacas do Worker, Range/ETag,
+  PDF.js sob demanda, acervo paginado e nenhum PDF usado como capa. Proxy Vercel pesado é contingência explícita,
+  desligada por padrão. Preservar retirada: item inativo/agendado não entrega bytes.
+- Toda mudança que possa aumentar transferência exige medição local com serviços simulados, origem/destino dos bytes e
+  separação entre fato, inferência e hipótese. Proibido teste de carga, rolagem integral automatizada ou varredura em
+  produção. Monitorar Vercel e R2 antes do limite, sem polling pesado novo.
+- Interruptores independentes: `JORNAL_ONLINE_ENABLED` no portal e `DELIVERY_ENABLED` no Worker. Não desligar os demais
+  módulos do portal para conter apenas o Jornal Online. Referência: `docs/INCIDENTE-P0-FAST-ORIGIN-TRANSFER-20261208.md`.
+- Avaliação de consumo é sempre ponta a ponta: Vercel, Supabase, Cloudflare, GitHub, Meta e qualquer outro fornecedor
+  envolvido. Contabilizar transferência, processamento, armazenamento, operações, requisições, automações e custo,
+  inclusive cotas compartilhadas. Teste funcional verde não conclui otimização sem medição e orçamento operacional.
+
 1. `docs/ACORDOS-E-FONTE-DA-VERDADE.md` (decisões do usuário, UX aprovada, limites e definição de pronto).
 2. `docs/STATUS-E-HANDOFF.md` (estado dos lotes, commits locais e tarefas abertas).
 3. `docs/AUDITORIA-GERAL-REQUISITOS-E-PENDENCIAS-2026-10-17.md` (varredura das conversas, critérios de aceite e pendências por módulo).
@@ -150,3 +166,21 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
 - **Exceções justificadas (aprovadas pelo proprietário, mantidas como estão):** Financeiro/Asaas; WhatsApp automático; Instagram/Facebook; publicações programadas e liberação de edições; renovação de tokens; rotação local de anúncios; TV da Pauta a 15 s (60 s com a aba oculta). Funcionam por periodicidade ou integração própria por serem mais simples, confiáveis ou exigidos pelo serviço externo; mudar qualquer uma exige nova aprovação individual. Não aplicar D5 nem unificar os 4 crons sem decisão específica.
 - **Medir antes e depois**, separando medido de estimado, e processamento, transferência, consultas e custo comprovado.
 - Referência: `docs/REVISAO-ARQUITETURAL-EVENTOS-20261204.md`.
+
+## Diretriz definitiva (2026-12-06): desenvolvimento local, publicação agrupada e controle permanente de consumo
+
+- **Desenvolver e consolidar localmente** todas as melhorias antes de publicar. Agrupar alterações em uma frente local
+  de integração; publicar **por projeto** (IR Controle, portal) em lotes decididos pelo proprietário. Deploy por
+  alteração individual só em **urgência autorizada**.
+- **Reaproveitar** testes, builds, auditorias e medições já aprovados: repetir só o que a alteração ou a integração
+  realmente modificou, e agrupar as verificações finais de cada lote. Sem builds ou auditorias repetitivos.
+- **Navegador e dispositivo primeiro** e **eventos reais em vez de consultas constantes**, quando adequado (ver as
+  diretrizes de 04/12/2026; prazos de cache são mecanismo de recuperação, não atraso intencional).
+- **Monitorar** CPU, memória, invocações de função, transferência de dados, Realtime (conexões, WAL, `list_changes`) e
+  consumo do GitHub (Actions, armazenamento) — com retratos antes/depois de cada publicação, separando medido de estimado.
+- **Antes de cada publicação:** conferir os limites disponíveis dos planos (Vercel, Supabase, R2, GitHub) e o consumo
+  atual; registrar no relatório.
+- **Sem custo novo sem autorização:** nenhum serviço, plano, cron, conexão permanente ou recurso pago adicional sem
+  decisão explícita do proprietário.
+- Código presente na consolidação **não significa ativação**: recursos experimentais entram desligados (variável
+  ausente, interruptor no banco, job inativo) e só são ligados por decisão separada.

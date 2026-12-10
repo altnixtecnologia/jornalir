@@ -36,8 +36,10 @@ function RolesBadges({ client }: { client: Client }): JSX.Element {
  * pro CSS/visual; a lógica real depende de um ajuste no provider, fora do
  * escopo desta tarefa.
  */
-export function ClientesList({clients, sortHrefs, sortBy, sortDir}:{
+export function ClientesList({clients, sortHrefs, sortBy, sortDir, preRegistrationLabels = {}}:{
   clients:Client[];
+  /** Pré-cadastros em aberto (id → rótulo do estágio). Vazio sem a migration 20261215100000. */
+  preRegistrationLabels?:Record<string,string>;
   sortHrefs:Record<ClientAdminSortKey,string>;
   sortBy?:ClientAdminSortKey;
   sortDir:"asc"|"desc";
@@ -85,6 +87,7 @@ export function ClientesList({clients, sortHrefs, sortBy, sortDir}:{
                   <span className={`status-pill status-pill--${client.status === "active" ? "published" : "archived"}`}>
                     {client.status === "active" ? "Ativo" : "Inativo"}
                   </span>
+                  {preRegistrationLabels[client.id] ? <span className="status-pill status-pill--draft">{preRegistrationLabels[client.id]}</span> : null}
                 </td>
               </tr>
             ))}
@@ -101,6 +104,7 @@ export function ClientesList({clients, sortHrefs, sortBy, sortDir}:{
                 <span className={`status-pill status-pill--${client.status === "active" ? "published" : "archived"}`}>
                   {client.status === "active" ? "Ativo" : "Inativo"}
                 </span>
+                {preRegistrationLabels[client.id] ? <span className="status-pill status-pill--draft">{preRegistrationLabels[client.id]}</span> : null}
               </div>
               <span className="materia-card-meta">{CLIENT_KIND_LABELS[client.kind]} · {formatDoc(client)}</span>
               <span className="materia-card-meta">{client.email || client.phonePrimary || client.whatsapp || "—"}</span>

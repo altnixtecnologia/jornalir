@@ -1,0 +1,128 @@
+// Pré-cadastro (06/12/2026): regras compartilhadas entre a tela da equipe, a página pública e os testes.
+// Migration: supabase/migrations/20261215100000_client_pre_registration.sql (o banco repete todas as validações).
+import { isValidCnpj, isValidCpf, normalizeBrazilWhatsappNumber, normalizeCnpj, onlyDigits } from "@ir/core";
+
+export const PRE_REGISTRATION_STAGES = ["pre_cadastro", "aguardando_preenchimento", "aguardando_conferencia", "completo"] as const;
+export type PreRegistrationStage = (typeof PRE_REGISTRATION_STAGES)[number];
+export const PRE_REGISTRATION_STAGE_LABELS: Record<PreRegistrationStage, string> = {
+  pre_cadastro: "Pré-cadastro",
+  aguardando_preenchimento: "Aguardando preenchimento",
+  aguardando_conferencia: "Aguardando conferência",
+  completo: "Cadastro completo",
+};
+export function isPreRegistrationStage(value: unknown): value is PreRegistrationStage {
+  return typeof value === "string" && (PRE_REGISTRATION_STAGES as readonly string[]).includes(value);
+}
+
+/** Mesmo domínio já usado no link de complementação (CompletionLinkControl). */
+export const PRE_REGISTRATION_PUBLIC_ORIGIN = "https://controle.altnix.com.br";
+export const PRE_REGISTRATION_LINK_HOURS = 72;
+export function preRegistrationUrl(token: string): string {
+  return new URL(`/pre-cadastro/${token}`, PRE_REGISTRATION_PUBLIC_ORIGIN).href;
+}
+
+/** Template Meta do pré-cadastro (06/12/2026), identidade do Jornal IR. A prévia do modal usa exatamente este corpo. */
+export const PRE_REGISTRATION_TEMPLATE_NAME = "pre_cadastro_link_ir";
+export const PRE_REGISTRATION_TEMPLATE_ENV = "WHATSAPP_TEMPLATE_PRE_REGISTRATION";
+export function preRegistrationTemplateBody(link: string): string {
+  return `Olá! Recebemos o seu pedido de cadastro. Para preencher os seus dados com segurança, use o link individual: ${link} `
+    + `O link vale por ${PRE_REGISTRATION_LINK_HOURS} horas e pode ser usado uma única vez. `
+    + "Se não reconhece este pedido, desconsidere esta mensagem. Jornal Informativo Regional.";
+}
+
+/** WhatsApp exibido no modal: (48) 99999-9999. */
+export function formatPreRegistrationWhatsapp(value: string | null | undefined): string | null {
+  const national = normalizeBrazilWhatsappNumber(value ?? "");
+  if (!national) return null;
+  return national.length === 11 ? `(${national.slice(0, 2)}) ${national.slice(2, 7)}-${national.slice(7)}` : `(${national.slice(0, 2)}) ${national.slice(2, 6)}-${national.slice(6)}`;
+}
+
+export type PreRegistrationSendStatus = "accepted" | "failed" | "uncertain" | "sending";
+export const PRE_REGISTRATION_SEND_LABELS: Record<PreRegistrationSendStatus, string> = {
+  accepted: "Enviado (aceito pela Meta)",
+  failed: "Falhou (mensagem recusada)",
+  uncertain: "Resultado incerto",
+  sending: "Envio em andamento",
+};
+
+/** Campos que o cliente pode informar. Nada comercial: empresa responsável, planos, serviços, valores,
+ * descontos, vencimentos e condições comerciais ficam exclusivamente com a equipe interna. */
+export const PRE_REGISTRATION_FIELDS = [
+  "kind", "full_name", "company_name", "trade_name", "cpf", "cnpj", "birth_date", "founding_date", "responsible_name",
+  "email", "phone_primary", "whatsapp", "address_zip", "address_street", "address_number", "address_complement",
+  "address_neighborhood", "address_city", "address_state",
+] as const;
+export type PreRegistrationField = (typeof PRE_REGISTRATION_FIELDS)[number];
+export type PreRegistrationData = Partial<Record<PreRegistrationField, string>>;
+
+const UF = /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/;
+const COMPANY_ONLY: PreRegistrationField[] = ["company_name", "trade_name", "cnpj", "founding_date", "responsible_name"];
+const INDIVIDUAL_ONLY: PreRegistrationField[] = ["full_name", "cpf", "birth_date"];
+
+function pastDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value && date.getTime() <= Date.now();
+}
+
+/** Normaliza e valida os dados (mesmas regras do banco, mais dígitos verificadores de CPF/CNPJ). */
+export function validatePreRegistrationData(raw: unknown): { data: PreRegistrationData } | { error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: "Dados inválidos." };
+  const input = raw as Record<string, unknown>;
+  const out: PreRegistrationData = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!(PRE_REGISTRATION_FIELDS as readonly string[]).includes(key)) return { error: "Campo não permitido." };
+    if (value === null || value === undefined) continue;
+    if (typeof value !== "string") return { error: "Campo inválido." };
+    const clean = value.trim();
+    if (!clean) continue;
+    // eslint-disable-next-line no-control-regex
+    if (clean.length > 200 || /[\u0000-\u001f\u007f]/.test(clean)) return { error: "Campo inválido." };
+    out[key as PreRegistrationField] = clean;
+  }
+  if (out.kind === "individual") {
+    if (COMPANY_ONLY.some((key) => out[key])) return { error: "Pessoa física não possui dados de empresa." };
+    if (!out.full_name || out.full_name.length < 3) return { error: "Informe o nome completo." };
+    if (!isValidCpf(out.cpf)) return { error: "Informe um CPF válido." };
+    out.cpf = onlyDigits(out.cpf);
+    if (out.birth_date && !pastDate(out.birth_date)) return { error: "Data de nascimento inválida." };
+  } else if (out.kind === "company") {
+    if (INDIVIDUAL_ONLY.some((key) => out[key])) return { error: "Empresa não possui dados de pessoa física." };
+    if (!out.company_name || out.company_name.length < 2) return { error: "Informe a razão social." };
+    if (!isValidCnpj(out.cnpj)) return { error: "Informe um CNPJ válido." };
+    out.cnpj = normalizeCnpj(out.cnpj);
+    if (out.founding_date && !pastDate(out.founding_date)) return { error: "Data de fundação inválida." };
+  } else {
+    return { error: "Informe se o cadastro é de pessoa física ou empresa." };
+  }
+  if (!out.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) return { error: "Informe um e-mail válido." };
+  out.email = out.email.toLowerCase();
+  for (const key of ["phone_primary", "whatsapp"] as const) {
+    if (!out[key]) continue;
+    const national = normalizeBrazilWhatsappNumber(out[key]!);
+    if (!national) return { error: key === "whatsapp" ? "WhatsApp inválido." : "Telefone inválido." };
+    out[key] = national;
+  }
+  if (out.address_zip) {
+    const zip = onlyDigits(out.address_zip);
+    if (zip.length !== 8) return { error: "CEP inválido." };
+    out.address_zip = zip;
+  }
+  if (out.address_state) {
+    out.address_state = out.address_state.toUpperCase();
+    if (!UF.test(out.address_state)) return { error: "UF inválida." };
+  }
+  return { data: out };
+}
+
+/** Dados do formulário de criação (equipe). */
+export function validatePreRegistrationDraft(input: { name: string; whatsapp: string; notes?: string }):
+  { name: string; whatsapp: string; notes: string | null } | { error: string } {
+  const name = (input.name ?? "").trim();
+  if (name.length < 2 || name.length > 160) return { error: "Informe o nome ou uma identificação provisória (2 a 160 caracteres)." };
+  const whatsapp = normalizeBrazilWhatsappNumber(input.whatsapp ?? "");
+  if (!whatsapp) return { error: "Informe um WhatsApp válido com DDD." };
+  const notes = (input.notes ?? "").trim();
+  if (notes.length > 2000) return { error: "Observações internas: até 2000 caracteres." };
+  return { name, whatsapp, notes: notes || null };
+}

@@ -1,4 +1,4 @@
-# Jornal IR — relação única de pendências (atualizada em 06/12/2026)
+# Jornal IR — relação única de pendências (atualizada em 06/12/2026, entrada 86)
 
 Fonte única para o que falta. O detalhe técnico fica nos documentos citados; o andamento fica em `STATUS-E-HANDOFF.md`.
 Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de publicação · **[L]** trabalho local.
@@ -18,14 +18,27 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 | Item | Situação |
 |---|---|
 | IR Controle (consolidação) | **[A]** pronto (`integracao/consolidacao-20261206`); sequência e rollback em `CONSOLIDACAO-EXECUCAO-20261206.md` §6 |
-| Portal (cache, galerias, publicidades, Jornal Online) | **[A]** depois do IR Controle; obrigatório × opcional em §9 do mesmo documento |
-| Dispositivos de notificação | **[A]** branch `feat/dispositivos-push-20261205` (sem migration) |
-| Agendamento das redes | **[A]** branch `feat/agendamento-redes-20261205` + migration local `20261210100000` (aplicar antes do deploy) |
-| Login, inatividade 15 min, continuar de onde parou | **[A]** branch `feat/login-sessoes-consumo-20261206` (sem commit) + migration local da TV `20261211100000`; depois, encerramento geral das sessões (roteiro pronto) |
+| Portal (cache, galerias, publicidades, Jornal Online) | **[A]** no lote; variáveis `PORTAL_REVALIDATE_*` (configuração) e Vault + `20261207100000` (opcional) em `PRONTIDAO-PORTAL-20261206.md` |
+| **Lote local consolidado (84)** | **[A]** `integracao/lote-local-20261206` (sem commit): dispositivos, agendamento, D5, campainha + Agenda/TV, ajustes de cache do portal. Ordem e rollback em `CONSOLIDACAO-LOCAL-LOTE-20261206.md` §4 e §7 |
+| Dispositivos de notificação | **[A]** no lote (sem migration) |
+| Agendamento das redes | **[A]** no lote + migration `20261210100000` (aplicar antes do deploy) |
+| Login, inatividade 15 min, continuar de onde parou | **Publicado (83)** com a TV 24 h `20261211100000`. Pendente: homologação autenticada H1–H14 **[P]**; encerramento geral das sessões **[A]** (opcional) |
 | Conflito de versão `20261210100000` | **Resolvido localmente (81):** campainha renumerada para `20261212100000` (worktree da campainha, sem commit). Reservadas: 11 TV 24 h, 13 D5, 14 Agenda/TV Broadcast |
 | D5 retenção do pg_cron | **[A]** branch `feat/d5-retencao-cron-20261206`, migration `20261213100000` (job desativado; simulação antes de ativar) |
-| Agenda/Pauta TV por Broadcast | **[A]** worktree da campainha, migration `20261214100000`; piloto separado do login, variável `NEXT_PUBLIC_AGENDA_SIGNAL_MODE` |
+| Agenda/Pauta TV por Broadcast | **[A]** no lote, migration `20261214100000` (nasce **desligada**, como a `20261212100000`); piloto = variável + `update agenda_signal_control set enabled = true` |
+| Pré-cadastro, envio oficial, contrato antigo, páginas públicas | **[A]** integração `integracao-final-20261206` (sem commit); migrations `20261215100000` → `101000` → `110000`; Informativo antes. Ver `FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md` |
+| Cadastro único no Informativo | **[A]** worktree `informativo-cadastro-unico-20261206` (sem commit); migration `20261215140000`; publicar antes do Jornal IR |
+| Rotina financeira só com trabalho | **[A]** migration `20261215120000` (inclui recibos sem aviso e filas pendentes; job ativo em produção hoje chama a Vercel sem trabalho) |
 | Facebook fora da homologação (programar/ao publicar) | **[P]** decisão de ativar `facebook_enabled` e o job; depende do domínio definitivo |
+
+## Assinatura eletrônica e WhatsApp (06/12/2026)
+
+| Item | Situação |
+|---|---|
+| Código por e-mail do assinante | **[P]** Supabase Auth: incluir `{{ .Token }}` no modelo Magic Link e configurar SMTP próprio (hoje 2 e-mails/h) |
+| Verificação do documento | **[P]** Vercel: `SIGNATURE_VERIFICATION_SECRET` (≥ 32) e `SIGNATURE_VERIFICATION_BASE_URL` (HTTPS); sem elas a assinatura não finaliza |
+| Templates Meta | **[P]** tabela única em `operacao/whatsapp-templates-meta-pacote-submissao-20261128.md` §8 (inclui `pre_cadastro_link_ir`) |
+| Documento antigo sem âncora | **[P]** aceitar folha complementar quando o contratante não assina primeiro, ou planejar marcação futura |
 
 ## Notificações
 
@@ -49,7 +62,7 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 
 | Item | Situação |
 |---|---|
-| PDFs retirados e invalidação de cache | **[L]** definir: rota `/api/revalidar` (evento `editions`) e cabeçalhos dos PDFs (`max-age=3600`). Retirada = invalidar a lista e o PDF |
+| PDFs retirados e invalidação de cache | **Resolvido no lote (84):** PDF `private, max-age=300, must-revalidate`; retirada = 404 `no-store` sem chamada ao R2; arquivos históricos preservados; 304 mantido |
 | Domínio definitivo do portal e R2 | **[P]** DNS/domínio oficial (`NEXT_PUBLIC_SITE_URL`, Open Graph do Facebook, `PORTAL_REVALIDATE_URL`); domínio público do R2. Sem alterações até a decisão |
 | Ciclo de vida do R2 `social-temp/` (2 dias) | **[P]** regra no painel da Cloudflare (recomendação de 03/12) |
 | Token antigo da Vercel (`VERCEL_TOKEN`, variável do usuário) | Mantido, conforme pedido. Nada depende dele. **[P]** decidir se revoga; a guarda bloqueia o uso no projeto oficial |

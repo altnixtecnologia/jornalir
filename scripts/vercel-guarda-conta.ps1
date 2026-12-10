@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Guarda contra publicação na conta Vercel errada (Jornal IR, 05/12/2026). Executar ANTES de qualquer comando
+  Guarda contra publicação na conta Vercel errada (IR Controle, 08/12/2026). Executar ANTES de qualquer comando
   vercel (pull/build/deploy/promote/env). Somente leitura: não publica, não altera nada, não imprime credenciais.
 
 .DESCRIPTION
@@ -8,26 +8,25 @@
     1. VERCEL_TOKEN presente no processo. O CLI dá prioridade a essa variável sobre a sessão oficial; a variável de
        usuário do Windows (HKCU\Environment) aponta para a CONTA ANTIGA (conferido em 05/12: vê só o time antigo e
        recebe 403 no projeto oficial). Remover apenas da sessão: Remove-Item Env:VERCEL_TOKEN
-    2. Sessão do CLI (auth.json do host) ausente, expirada ou sem acesso ao time oficial.
-    3. Projeto pedido não é um dos dois oficiais ou não é acessível no time oficial.
-    4. Vínculo .vercel/project.json da pasta atual (se existir) aponta para outro time/projeto.
+    2. Sessão dedicada do CLI ausente, expirada ou sem acesso ao time jornal-ir.
+    3. Projeto pedido não é o IR Controle novo ou não é acessível no time jornal-ir.
+    4. Vínculo apps/sistema/.vercel/project.json aponta para outro time/projeto.
   Os pedidos à API usam o token da sessão do CLI apenas em memória.
 
 .PARAMETER ProjectId
-  prj_feFmo15MHIg709l6QFW27LLnJhpU (IR Controle) ou prj_wtPXmg99fnQXUeu49HsPaBZZiKHV (Portal).
+  prj_siNVSSDJgk6AFmaKYj3zIBKZLwyL (IR Controle na nova conta).
 
 .EXAMPLE
   Remove-Item Env:VERCEL_TOKEN -ErrorAction SilentlyContinue
-  pwsh scripts/vercel-guarda-conta.ps1 -ProjectId prj_feFmo15MHIg709l6QFW27LLnJhpU
+  pwsh scripts/vercel-guarda-conta.ps1 -ProjectId prj_siNVSSDJgk6AFmaKYj3zIBKZLwyL
 #>
 param([Parameter(Mandatory = $true)][string]$ProjectId)
 $ErrorActionPreference = "Stop"
 
-$OfficialTeam = "team_ZOEjrZL5CvliWPx1SWvMYykJ"
-$OfficialScope = "suportealtnix-5004"
+$OfficialTeam = "team_bpaPIfHb9HxbYrmPIpGlr9kx"
+$OfficialScope = "jornal-ir"
 $Projects = @{
-  "prj_feFmo15MHIg709l6QFW27LLnJhpU" = @{ name = "jornalir-sistema"; root = "apps/sistema"; label = "IR Controle (controle.altnix.com.br)" }
-  "prj_wtPXmg99fnQXUeu49HsPaBZZiKHV" = @{ name = "jornalir"; root = "apps/site"; label = "Portal" }
+  "prj_siNVSSDJgk6AFmaKYj3zIBKZLwyL" = @{ name = "jornalir-sistema"; root = "apps/sistema"; label = "IR Controle" }
 }
 $failures = New-Object System.Collections.Generic.List[string]
 
@@ -38,19 +37,25 @@ if ([Environment]::GetEnvironmentVariable("VERCEL_TOKEN", "User")) {
 }
 
 # 3. Projeto pedido
-if (-not $Projects.ContainsKey($ProjectId)) { $failures.Add("Projeto $ProjectId não é um dos projetos oficiais do Jornal IR.") }
+if (-not $Projects.ContainsKey($ProjectId)) { $failures.Add("Projeto $ProjectId não é o IR Controle autorizado na equipe jornal-ir.") }
 
-# 4. Vínculo local da pasta atual
-$link = Join-Path (Get-Location) ".vercel\project.json"
-if (Test-Path -LiteralPath $link) {
+# 4. Vínculo local do IR Controle
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$link = if ($Projects.ContainsKey($ProjectId)) {
+  Join-Path $repoRoot "$($Projects[$ProjectId].root)\.vercel\project.json"
+} else { $null }
+if ($link -and (Test-Path -LiteralPath $link)) {
   $j = Get-Content -LiteralPath $link -Raw | ConvertFrom-Json
   if ($j.orgId -ne $OfficialTeam -or $j.projectId -ne $ProjectId) {
     $failures.Add("Vínculo local $link aponta para $($j.projectId)/$($j.orgId), diferente do pedido.")
   }
+} elseif ($link) {
+  $failures.Add("Vínculo local ausente: $link")
 }
 
-# 2. Sessão oficial do CLI
-$auth = Join-Path $env:APPDATA "com.vercel.cli\Data\auth.json"
+# 2. Sessão dedicada da nova conta (não usar nem alterar os logins anteriores)
+$globalConfig = Join-Path $env:USERPROFILE ".vercel-jornal-ir"
+$auth = Join-Path $globalConfig "auth.json"
 $token = $null
 $expiresAt = 0
 if (Test-Path -LiteralPath $auth) {
@@ -90,5 +95,5 @@ if ($failures.Count -gt 0) {
   $failures | ForEach-Object { Write-Host " - $_" }
   exit 1
 }
-Write-Host "OK — conta oficial ($OfficialScope), projeto $($Projects[$ProjectId].label) $ProjectId. Usar sempre --scope $OfficialScope."
+Write-Host "OK — equipe $OfficialScope ($OfficialTeam), projeto $($Projects[$ProjectId].label) $ProjectId. Usar sempre --scope $OfficialScope --global-config $globalConfig."
 exit 0

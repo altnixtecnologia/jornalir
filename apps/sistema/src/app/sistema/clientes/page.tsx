@@ -4,6 +4,7 @@ import { PaginatedNav } from "../../../features/editorial/PaginatedNav";
 import { ClientesList } from "../../../features/clientes/ClientesList";
 import { CadastroPageSizeSelect } from "../../../features/clientes/CadastroPageSizeSelect";
 import { createSupabaseServerClient } from "../../../lib/supabase/server";
+import { isPreRegistrationStage, PRE_REGISTRATION_STAGE_LABELS } from "../../../lib/clientes/preRegistration";
 import { listClientsAdminPageSupabase, type ClientAdminSortKey } from "../../../providers/supabase/clientRepository.supabase";
 
 const FILTERS_FORM_ID = "cadastros-filtros";
@@ -40,6 +41,16 @@ export default async function ClientesPage(
     role, sortBy, sortDir,
   });
 
+  // Pré-cadastros em aberto da página atual (uma leitura por abertura; sem a migration, a lista segue como antes).
+  const pageIds = result.clients.map((client) => client.id);
+  const { data: openPreRegistrations } = pageIds.length
+    ? await supabase.from("client_pre_registrations").select("client_id,stage").in("client_id", pageIds).neq("stage", "completo")
+    : { data: [] };
+  const preRegistrationLabels: Record<string, string> = {};
+  for (const row of (openPreRegistrations ?? []) as Array<{ client_id: string; stage: string }>) {
+    if (isPreRegistrationStage(row.stage)) preRegistrationLabels[row.client_id] = PRE_REGISTRATION_STAGE_LABELS[row.stage];
+  }
+
   const from = result.total === 0 ? 0 : (result.page - 1) * result.pageSize + 1;
   const to = Math.min(result.page * result.pageSize, result.total);
   const sortHref = (column: ClientAdminSortKey): string => {
@@ -68,9 +79,14 @@ export default async function ClientesPage(
             Cadastro central de pessoas e empresas — base para assinaturas, financeiro e publicidade.
           </p>
         </div>
-        <Link className="cadastros-btn-primary" href="/sistema/clientes/novo">
-          + Novo cadastro
-        </Link>
+        <div className="materias-toolbar-actions">
+          <Link className="cadastros-btn-secondary" href="/sistema/clientes/pre-cadastro">
+            + Pré-cadastro
+          </Link>
+          <Link className="cadastros-btn-primary" href="/sistema/clientes/novo">
+            + Novo cadastro
+          </Link>
+        </div>
       </header>
 
       <form id={FILTERS_FORM_ID} className="cadastros-filters-bar" method="get" action="/sistema/clientes">
@@ -113,7 +129,7 @@ export default async function ClientesPage(
         <CadastroPageSizeSelect formId={FILTERS_FORM_ID} value={result.pageSize} />
       </div>
 
-      <ClientesList clients={result.clients} sortHrefs={sortHrefs} sortBy={sortBy} sortDir={sortDir} />
+      <ClientesList clients={result.clients} sortHrefs={sortHrefs} sortBy={sortBy} sortDir={sortDir} preRegistrationLabels={preRegistrationLabels} />
 
       <div className="cadastros-table-controls">
         <PaginatedNav

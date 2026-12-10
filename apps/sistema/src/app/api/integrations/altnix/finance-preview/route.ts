@@ -159,7 +159,7 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
       let packageResult=await packageQuery("id,commercial_sale_id,document_mode,status,formalization");
       if(packageResult.error?.code==="42703") packageResult=await packageQuery("id,commercial_sale_id,document_mode,status");
       const {error: packageError,count: packageCount}=packageResult;
-      const packages=(packageResult.data??[]) as unknown as Array<{id:string;commercial_sale_id:string;document_mode:"combined"|"separate";status:"draft"|"pending_legal_review"|"legal_approved";formalization?:"formal"|"waived"}>;
+      const packages=(packageResult.data??[]) as unknown as Array<{id:string;commercial_sale_id:string;document_mode:"combined"|"separate";status:"draft"|"pending_legal_review"|"legal_approved";formalization?:"formal"|"waived"|"legacy"}>;
       if(packageError||packageCount===null) return respond({error:"Consulta temporariamente indisponível."},503);
       contractsComplete=contractsComplete && packageCount===packages.length;
       const packageIds=packages.map(p=>p.id);

@@ -62,6 +62,9 @@ export function pushTestMessage(outcome: PushTestOutcome): { ok: boolean; title:
     case "expired":
       return { ok: false, title: "Inscrição expirada", text: "O serviço de push informou que a inscrição deste dispositivo não vale mais. Ative as notificações neste dispositivo novamente." };
     case "rejected":
+      if (outcome.httpStatus === 401 || outcome.httpStatus === 403) {
+        return { ok: false, title: "Inscrição inválida", text: "O serviço de push recusou a inscrição deste dispositivo (chave de envio diferente). Use \"Recadastrar este dispositivo\"." };
+      }
       return { ok: false, title: "Teste recusado", text: "O serviço de push recusou o envio (HTTP " + outcome.httpStatus + "). Tente novamente mais tarde." };
     case "rate_limited":
       return { ok: false, title: "Aguarde para repetir", text: "Um teste já foi enviado há pouco. Tente de novo em " + outcome.retryAfterSeconds + " s." };

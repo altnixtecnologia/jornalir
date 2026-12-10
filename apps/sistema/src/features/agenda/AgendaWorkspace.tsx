@@ -52,6 +52,7 @@ import { movePautaCardIds,togglePautaOpenId } from "./pautaCardOrdering";
 import { EditorialWorkflowPanel } from "./EditorialWorkflowPanel";
 import { PautaTvControl } from "../pauta-tv/PautaTvControl";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
+import { AGENDA_SYNC_TABLES, openAgendaSync, type AgendaSync } from "../../lib/notifications/agendaSignals";
 import { notify } from "../../lib/feedback/notify";
 import { confirmDialog } from "../../lib/feedback/confirmStore";
 
@@ -648,21 +649,18 @@ export function AgendaWorkspace({ data, initialView, basePath }: AgendaWorkspace
     };
     // 04/12/2026 (D1): com a aba oculta os eventos já eram ignorados; após 10 min oculta a assinatura é solta (cada
     // assinatura mantém o Supabase lendo o WAL) e, ao voltar, reconecta e reconcilia pelo callback abaixo.
-    let channel: ReturnType<typeof realtimeClient.channel> | null = null;
+    // 06/12/2026: canal aberto por openAgendaSync — modo atual (postgres_changes nas mesmas 8 tabelas) ou, no piloto,
+    // Broadcast privado `staff-agenda` com volta automática ao modo atual (migration 20261214100000).
+    let sync: AgendaSync | null = null;
     let pausedHidden = false;
     let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     const connect = () => {
-      if (channel) return;
-      channel = realtimeClient.channel("agenda-equipe-" + data.currentUserId)
-        .on("postgres_changes", { event: "*", schema: "public", table: "agenda_events" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "agenda_event_assignees" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "weekly_pauta_items" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "pauta_week_overrides" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverages" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_members" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_member_transfers" }, scheduleRefresh)
-        .on("postgres_changes", { event: "*", schema: "public", table: "event_coverage_transfers" }, scheduleRefresh)
-        .subscribe((status) => {
+      if (sync) return;
+      sync = openAgendaSync(realtimeClient, {
+        legacyName: "agenda-equipe-" + data.currentUserId,
+        legacyTables: AGENDA_SYNC_TABLES,
+        onChange: scheduleRefresh,
+        onStatus: (status) => {
           if (status === "SUBSCRIBED") {
             setRealtimeState("online");
             // Reconciliar alteracoes perdidas durante uma desconexao (ou a pausa da aba oculta), sem polling continuo.
@@ -672,13 +670,14 @@ export function AgendaWorkspace({ data, initialView, basePath }: AgendaWorkspace
           // Pausa intencional (aba oculta): não mostrar "offline".
           if (pausedHidden) return;
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") setRealtimeState("offline");
-        });
+        },
+      });
     };
     const disconnect = () => {
-      if (!channel) return;
-      const old = channel;
-      channel = null;
-      void realtimeClient.removeChannel(old);
+      if (!sync) return;
+      const old = sync;
+      sync = null;
+      old.stop();
     };
     connect();
     // Ao voltar a aba, verificar novamente com o mesmo limite de 1 minuto.

@@ -199,3 +199,15 @@ export async function sendWhatsappSignatureInviteTemplate(input: {
     input.invitationLink,
   ]);
 }
+
+/** Pré-cadastro (06/12/2026): template próprio, aprovado na Meta antes de habilitar (`pre_cadastro_link_ir`). */
+export function isWhatsappPreRegistrationTemplateConfigured(): boolean {
+  return isWhatsappCloudConfigured() && Boolean(process.env.WHATSAPP_TEMPLATE_PRE_REGISTRATION?.trim());
+}
+
+export async function sendWhatsappPreRegistrationTemplate(input: { toPhone: string; link: string }): Promise<WhatsappBillingTemplateResult> {
+  const template = (process.env.WHATSAPP_TEMPLATE_PRE_REGISTRATION ?? "").trim();
+  if (!template) throw new Error("Configure primeiro o template de pré-cadastro aprovado na Meta.");
+  // Variável única, na ordem aprovada: {{1}} link individual. Sem nome: a identificação provisória é interna.
+  return sendTemplate(input.toPhone, template, [input.link]);
+}

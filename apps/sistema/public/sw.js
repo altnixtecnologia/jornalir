@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
   if (target.origin !== self.location.origin || !target.pathname.startsWith("/sistema")) return;
   const isAgenda = payload.kind === "agenda";
   const silent = payload.silent === true;
-  event.waitUntil(self.registration.showNotification(title, {
+  const shown = self.registration.showNotification(title, {
     body,
     icon: "/icons/icon-ir-192.png",
     badge: "/icons/icon-ir-192.png",
@@ -22,7 +22,15 @@ self.addEventListener("push", (event) => {
     data: { href: target.pathname + target.search },
     // Vibração depende de navegador e configurações do sistema.
     vibrate: silent ? undefined : isAgenda ? [250, 120, 250] : [140],
-  }));
+  });
+  // Campainha (04/12/2026): avisa as abas abertas do sistema para atualizar o sininho na hora (só o tipo, sem texto).
+  // Falha aqui nunca impede a notificação acima.
+  const relay = self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+    for (const client of clients) {
+      if (client.url.startsWith(self.location.origin + "/sistema")) client.postMessage({ type: "ir-push", kind: typeof payload.kind === "string" ? payload.kind.slice(0,20) : "" });
+    }
+  }).catch(() => undefined);
+  event.waitUntil(Promise.all([shown, relay]));
 });
 
 self.addEventListener("notificationclick", (event) => {

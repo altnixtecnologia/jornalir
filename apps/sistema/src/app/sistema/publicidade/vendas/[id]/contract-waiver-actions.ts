@@ -72,3 +72,33 @@ export async function restoreCommercialContractFormalizationAction(
     return { ok: true, packageId: pkg };
   } catch (error) { return { error: toError(error) }; }
 }
+
+/**
+ * "Contrato já existente (antigo)": reconhece contrato assinado anteriormente. Não emite documento nem pede nova
+ * assinatura; observações internas opcionais. Venda, serviços e obrigações financeiras continuam iguais (não é
+ * comodato, cortesia, permuta nem isenção). Anexar o documento antigo é opcional, pelo registro de contratos externos.
+ */
+export async function markLegacyContractAction(
+  packageId: string, saleId: string, notes: string, confirmed: boolean,
+): Promise<Result> {
+  const denied = await checkModuleAction("publicidade", "contratos_revisar");
+  if (denied) return { error: denied };
+  if (confirmed !== true) return { error: "Confirme que o cliente já possui contrato assinado anteriormente." };
+  const clean = notes.trim();
+  if (clean.length > 1000) return { error: "Observações internas: até 1000 caracteres." };
+  try {
+    const supabase = createSupabaseServerClient();
+    const actor = await getAuditContext(supabase);
+    const sale = requireId(saleId), pkg = requireId(packageId);
+    const { error } = await supabase.rpc("commercial_mark_legacy_contract", { p_package: pkg, p_notes: clean || null, p_confirm: true });
+    if (error) throw new Error(error.code === "42883" ? "Opção ainda não disponível neste ambiente (migration pendente)." : error.message);
+    try {
+      await recordAuditEventSupabase(supabase, {
+        userId: actor.actorId, entityType: "commercial_contract_package", entityId: pkg,
+        action: "mark_legacy_contract", metadata: { saleId: sale, hasNotes: Boolean(clean) },
+      });
+    } catch (auditError) { console.error("Auditoria complementar indisponível:", toError(auditError)); }
+    revalidatePath("/sistema/publicidade/vendas/" + sale);
+    return { ok: true, packageId: pkg };
+  } catch (error) { return { error: toError(error) }; }
+}

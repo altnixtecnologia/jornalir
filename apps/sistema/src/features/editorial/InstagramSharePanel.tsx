@@ -4,7 +4,10 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { notify } from "../../lib/feedback/notify";
 import { confirmDialog } from "../../lib/feedback/confirmStore";
-import { requestInstagramShare, retryInstagramShare } from "../../app/sistema/editorial/materias/instagramActions";
+import { cancelInstagramShare, requestInstagramShare, retryInstagramShare } from "../../app/sistema/editorial/materias/instagramActions";
+import { advanceSocialShare } from "../../app/sistema/editorial/materias/socialActions";
+import { fromDatetimeLocalValue, toDatetimeLocalValue } from "../../lib/datetimeLocal";
+import { canChangeScheduled, isScheduledForLater, shouldWatchSocialRow, validateSocialSchedule, type SocialWhen } from "../../lib/social/socialSchedule";
 import type { SocialActionResult } from "../../app/sistema/editorial/materias/socialActions";
 import { formatSocialDateTime } from "../../lib/social/socialPublicationState";
 import { INSTAGRAM_CAPTION_MAX } from "../../lib/social/instagramCaption";
@@ -16,7 +19,7 @@ import { useInstagramShareWatch, type InstagramWatchResult } from "./useInstagra
 export interface InstagramPanelData {
   photos: InstagramPhoto[];
   autoCaption: { caption: string; truncated: boolean };
-  history: (SocialPublicationRow & { requested_by_name?: string | null })[];
+  history: (SocialPublicationRow & { requested_by_name?: string | null; preview?: { selectedMediaIds?: unknown } | null })[];
   integration: { installed: boolean; enabled: boolean; credentials: boolean; storage: boolean };
   /** Permissão “Publicar no Instagram” (editorial/instagram_publicar), conferida no servidor. */
   canShare: boolean;
@@ -37,7 +40,7 @@ function newKey(): string {
  * de 20 fotos). A prévia usa as fotos originais com o mesmo encaixe dos quadros — nenhuma imagem é processada ao navegar.
  */
 export function InstagramSharePanel({ article, data, canShare, inModal = false }: {
-  article: { id: string; status: string };
+  article: { id: string; status: string; scheduled_at?: string | null };
   data: InstagramPanelData;
   canShare: boolean;
   /** Dentro do modal "Postar no Instagram": o título já está no cabeçalho do modal. */
@@ -45,11 +48,22 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
 }): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [caption, setCaption] = useState(data.autoCaption.caption);
+  // Pedido programado ainda não iniciado: a tela abre em modo de edição DELE (legenda, fotos e horário gravados).
+  const scheduledActive = data.history.find((row) => canChangeScheduled(row)) ?? null;
+  const [caption, setCaption] = useState(scheduledActive ? scheduledActive.message : data.autoCaption.caption);
+  const [when, setWhen] = useState<SocialWhen>(scheduledActive || article.status === "scheduled" ? "scheduled" : "manual");
+  const [scheduledFor, setScheduledFor] = useState(toDatetimeLocalValue(scheduledActive?.scheduled_for ?? undefined));
   const [requestKey, setRequestKey] = useState(newKey);
   // Seleção das fotos (capa obrigatória; inicialmente as 40 primeiras). A prévia e os quadros seguem a seleção; a ordem
   // é sempre a da matéria.
-  const [selected, setSelected] = useState<string[]>(() => defaultInstagramSelection(data.photos));
+  const [selected, setSelected] = useState<string[]>(() => {
+    const saved = scheduledActive?.preview?.selectedMediaIds;
+    if (Array.isArray(saved)) {
+      const valid = saved.filter((id): id is string => typeof id === "string" && data.photos.some((photo) => photo.mediaId === id));
+      if (valid.length && !("error" in applyInstagramSelection(data.photos, valid))) return valid;
+    }
+    return defaultInstagramSelection(data.photos);
+  });
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const chosen = useMemo(() => data.photos.filter((photo) => selectedSet.has(photo.mediaId)), [data.photos, selectedSet]);
   const plan = useMemo(() => planInstagramSlides(chosen), [chosen]);
@@ -65,10 +79,12 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
   const active = data.history.find((row) => row.status === "scheduled" || row.status === "processing" || row.status === "uncertain") ?? null;
   const lastShared = data.history.find((row) => row.status === "published") ?? null;
   const published = article.status === "published";
+  const schedulable = published || article.status === "scheduled";
   const { integration } = data;
   // Pedido em andamento (aberto agora ou ao carregar a página): acompanhado até concluir, sem esperar na requisição.
+  // Programado para depois: NÃO acompanha (nenhuma leitura periódica); o vigia do banco dispara na hora.
   const [watchId, setWatchId] = useState<string | null>(
-    active && (active.status === "scheduled" || active.status === "processing") ? active.id : null,
+    active && shouldWatchSocialRow(active, Date.now()) ? active.id : null,
   );
   const { live, expired } = useInstagramShareWatch(watchId, (row: InstagramWatchResult) => {
     if (row.status === "published") notify.success("Publicada no Instagram.");
@@ -83,10 +99,14 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     : !integration.enabled ? "Compartilhamento no Instagram ainda não liberado."
     : !integration.credentials ? "Conta do Instagram ainda não configurada no servidor."
     : !integration.storage ? "Armazenamento temporário das imagens não configurado no servidor."
-    : !published ? "Só é possível compartilhar no Instagram depois que a matéria estiver publicada."
+    : !schedulable ? "Só é possível compartilhar no Instagram uma matéria publicada ou com publicação programada."
     : !data.photos.length ? "A matéria não tem fotografias: o Instagram exige ao menos uma imagem."
     : null;
-  const blocked = Boolean(notReady) || !canShare || running || active?.status === "processing" || active?.status === "uncertain";
+  const blocked = Boolean(notReady) || !canShare || running || active?.status === "processing" || active?.status === "uncertain"
+    || (Boolean(active) && active?.status === "scheduled" && !scheduledActive);
+  /** "Agora" exige a matéria no ar; só desabilita o envio (o operador ainda pode escolher data e horário). */
+  const nowUnavailable = !published && when === "manual";
+  const laterRow = scheduledActive && isScheduledForLater(scheduledActive, Date.now()) ? scheduledActive : null;
 
   function handle(result: SocialActionResult): void {
     if (result.ok) {
@@ -106,7 +126,19 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
 
   async function share(confirmRepublish = false): Promise<void> {
     if (selectionError) { notify.error("Instagram: seleção de fotos", selectionError); return; }
-    if (!confirmRepublish) {
+    const iso = when === "scheduled" ? fromDatetimeLocalValue(scheduledFor) : undefined;
+    if (when === "scheduled") {
+      const scheduleError = validateSocialSchedule(iso, Date.now(), article.status === "scheduled" ? article.scheduled_at : null);
+      if (scheduleError) { notify.error("Instagram: horário", scheduleError); return; }
+    }
+    if (!confirmRepublish && when === "scheduled") {
+      const ok = await confirmDialog({
+        title: scheduledActive ? "Salvar o agendamento do Instagram?" : "Programar no Instagram?",
+        description: `Publicação REAL no perfil oficial em ${formatSocialDateTime(iso)}: ${describeInstagramPlan(plan)}${caption.trim() ? ", com a legenda mostrada" : ", sem legenda"}. As imagens são geradas na hora; até lá é possível editar, antecipar ou cancelar.`,
+        confirmLabel: scheduledActive ? "Salvar" : "Programar",
+      });
+      if (!ok) return;
+    } else if (!confirmRepublish) {
       const ok = await confirmDialog({
         title: "Compartilhar agora no Instagram?",
         description: `Publicação REAL no perfil oficial: ${describeInstagramPlan(plan)}${caption.trim() ? ", com a legenda mostrada" : ", sem legenda"}.`,
@@ -117,7 +149,7 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     startTransition(async () => {
       let result: SocialActionResult;
       try {
-        result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, selectedMediaIds: chosen.map((photo) => photo.mediaId) });
+        result = await requestInstagramShare({ articleId: article.id, caption, requestKey, confirmRepublish, selectedMediaIds: chosen.map((photo) => photo.mediaId), mode: when, scheduledFor: iso });
       } catch {
         unreachable();
         return;
@@ -132,6 +164,30 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
         return;
       }
       handle(result);
+    });
+  }
+
+  async function advance(row: SocialPublicationRow): Promise<void> {
+    const ok = await confirmDialog({
+      title: "Publicar agora no Instagram?",
+      description: "O compartilhamento programado é antecipado para agora, com a legenda e as fotos já salvas. Publicação REAL no perfil oficial.",
+      confirmLabel: "Publicar agora",
+    });
+    if (!ok) return;
+    startTransition(async () => {
+      try { handle(await advanceSocialShare(row.id, article.id, "instagram")); } catch { unreachable(); }
+    });
+  }
+
+  async function cancelScheduled(row: SocialPublicationRow): Promise<void> {
+    const ok = await confirmDialog({ title: "Cancelar o compartilhamento programado?", confirmLabel: "Cancelar agendamento", cancelLabel: "Manter", destructive: true });
+    if (!ok) return;
+    startTransition(async () => {
+      try {
+        const result = await cancelInstagramShare(row.id, article.id);
+        if (result.ok) { notify.success(result.message); setWhen("manual"); setRequestKey(newKey()); router.refresh(); }
+        else notify.error("Instagram: agendamento não cancelado", result.error);
+      } catch { unreachable(); }
     });
   }
 
@@ -155,7 +211,7 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
     <div className={inModal ? "ig-share ig-share--modal" : "ig-share"}>
       <div className="social-share-head">
         {inModal ? <span /> : <h3>Instagram</h3>}
-        <span className={`ig-state ig-state--${(live ?? latest)?.status ?? "none"}`}>{(live ?? latest) ? INSTAGRAM_STATUS_TEXT[(live ?? latest)!.status] : "Não compartilhada"}</span>
+        <span className={`ig-state ig-state--${(live ?? latest)?.status ?? "none"}`}>{laterRow && !live ? "Programada" : (live ?? latest) ? INSTAGRAM_STATUS_TEXT[(live ?? latest)!.status] : "Não compartilhada"}</span>
       </div>
       {running ? (
         <p className="ig-progress" role="status" aria-live="polite">
@@ -165,7 +221,19 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
         </p>
       ) : null}
       {expired ? <p className="social-share-notice" role="status">O compartilhamento continua em processamento. Atualize a página mais tarde para ver o resultado.</p> : null}
+      {laterRow ? (
+        <div className="social-share-outcome" role="status">
+          <span>Programada para {formatSocialDateTime(laterRow.scheduled_for)}{article.status !== "published" ? " (somente depois de a matéria entrar no ar)" : ""}. Edite abaixo e salve, ou:</span>
+          {canShare ? (
+            <span className="ig-pick-actions">
+              <button type="button" className="secondary-link" disabled={pending || !published} title={published ? undefined : "A matéria ainda não está no ar"} onClick={() => void advance(laterRow)}>Publicar agora</button>
+              <button type="button" className="secondary-link" disabled={pending} onClick={() => void cancelScheduled(laterRow)}>Cancelar agendamento</button>
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
+      {!notReady && nowUnavailable ? <p className="social-share-notice" role="status">A matéria ainda não está no ar: escolha “Em data e horário” (depois da publicação dela).</p> : null}
       {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar no Instagram”. Peça a um administrador para liberá-la em Usuários.</p> : null}
       {latest?.status === "published" && latest.external_url ? (
         <a className="secondary-link" href={latest.external_url} target="_blank" rel="noopener noreferrer">Abrir publicação no Instagram ↗</a>
@@ -254,9 +322,20 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
         <p className="helper-text">Quadros 1080 × 1350 (4:5), JPEG, gerados só ao compartilhar. Fotos inteiras sobre fundo branco, sem cortes, textos ou filtros; os arquivos do portal não mudam.</p>
       </div>
 
+      <fieldset className="form-field" disabled={blocked || pending}>
+        <legend className="field-label">Quando publicar</legend>
+        <label><input type="radio" name="ig-when" checked={when === "manual"} disabled={!published} onChange={() => setWhen("manual")} /> Agora</label>
+        <label><input type="radio" name="ig-when" checked={when === "scheduled"} onChange={() => setWhen("scheduled")} /> Em data e horário</label>
+        {when === "scheduled" ? (
+          <input type="datetime-local" aria-label="Data e hora da publicação no Instagram" value={scheduledFor}
+            min={toDatetimeLocalValue(new Date(Date.now() + 3 * 60_000).toISOString())} onChange={(event) => setScheduledFor(event.target.value)} />
+        ) : null}
+        <p className="helper-text">Legenda e fotos ficam guardadas no pedido; as imagens e o envio à Meta acontecem só na hora marcada.</p>
+      </fieldset>
+
       <div className="social-share-actions">
-        <button type="button" className="cadastros-btn-primary" disabled={blocked || pending || Boolean(selectionError)} onClick={() => void share()}>
-          {pending ? "Enviando…" : lastShared ? "Compartilhar novamente" : "Compartilhar agora"}
+        <button type="button" className="cadastros-btn-primary" disabled={blocked || pending || nowUnavailable || Boolean(selectionError)} onClick={() => void share()}>
+          {pending ? "Enviando…" : when === "scheduled" ? (scheduledActive ? "Salvar alterações" : "Programar") : lastShared ? "Compartilhar novamente" : "Compartilhar agora"}
         </button>
       </div>
 

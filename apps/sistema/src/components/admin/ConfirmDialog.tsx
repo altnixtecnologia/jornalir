@@ -23,6 +23,7 @@ export function ConfirmDialog({
   confirmLabel = "Confirmar",
   cancelLabel = "Cancelar",
   destructive = true,
+  busy = false,
   onConfirm,
   onCancel,
 }: {
@@ -32,6 +33,8 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Ação em andamento: botões travados e Escape/fundo não fecham (evita duplo envio). Opcional; padrão falso. */
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }): JSX.Element {
@@ -55,21 +58,21 @@ export function ConfirmDialog({
       aria-labelledby="ir-confirm-title"
       onCancel={(event) => {
         event.preventDefault();
-        onCancel();
+        if (!busy) onCancel();
       }}
       onClick={(event) => {
         // Clique no fundo = cancelar. Ignorado logo após abrir: o 2º clique de um duplo clique (ou toque repetido) no
         // botão que abriu a confirmação cai no fundo e a fechava sozinho, como se o usuário escolhesse "cancelar".
-        if (event.target === ref.current && performance.now() - openedAtRef.current > BACKDROP_CLICK_GUARD_MS) onCancel();
+        if (!busy && event.target === ref.current && performance.now() - openedAtRef.current > BACKDROP_CLICK_GUARD_MS) onCancel();
       }}
     >
       <h2 id="ir-confirm-title">{title}</h2>
       <div className="ir-confirm-body">{description}</div>
       <div className="ir-confirm-actions">
-        <button type="button" onClick={onCancel}>
+        <button type="button" onClick={onCancel} disabled={busy}>
           {cancelLabel}
         </button>
-        <button type="button" className={destructive ? "form-action-danger" : "form-action-primary"} onClick={onConfirm} autoFocus>
+        <button type="button" className={destructive ? "form-action-danger" : "form-action-primary"} onClick={onConfirm} disabled={busy} aria-busy={busy || undefined} autoFocus>
           {confirmLabel}
         </button>
       </div>

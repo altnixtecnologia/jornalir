@@ -1,5 +1,17 @@
 # Orientações permanentes para assistentes de código — Jornal IR
 
+## P0 permanente — controle de transferência (08/12/2026)
+
+- Ler `docs/INCIDENTE-P0-FAST-ORIGIN-TRANSFER-20261208.md` antes de tocar portal, Jornal Online, R2, PDF.js, PWA ou app.
+- Arquivo pesado: armazenamento → dispositivo; Vercel só autorização/metadados. Exceção exige causa, medição e aprovação.
+- Nunca testar carga/rolagem integral contra produção. Usar Supabase/R2 simulados e registrar requisições, bytes e destino.
+- Preservar bucket privado, liberação/retirada por edição, Range/ETag, paginação, prefetch desligado e kill switch isolado.
+- Não afirmar causa do incidente sem telemetria que a comprove; separar causas arquiteturais, contribuições conhecidas e
+  hipóteses. Sem deploy, push, DNS, migration, conta, plano ou cobrança por inferência deste documento.
+- Toda revisão de consumo deve abranger Vercel, Supabase, Cloudflare, GitHub, Meta e demais fornecedores, somando dados,
+  CPU/processamento, armazenamento, operações, requisições, automações e custos. Funcionalidade aprovada não basta:
+  registrar medição e risco financeiro antes de declarar a otimização concluída.
+
 Ler, antes de qualquer edição:
 - `docs/ACORDOS-E-FONTE-DA-VERDADE.md`
 - `docs/STATUS-E-HANDOFF.md`
@@ -127,3 +139,21 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
 - **Exceções justificadas (aprovadas pelo proprietário, mantidas como estão):** Financeiro/Asaas; WhatsApp automático; Instagram/Facebook; publicações programadas e liberação de edições; renovação de tokens; rotação local de anúncios; TV da Pauta a 15 s (60 s com a aba oculta). Funcionam por periodicidade ou integração própria por serem mais simples, confiáveis ou exigidos pelo serviço externo; mudar qualquer uma exige nova aprovação individual. Não aplicar D5 nem unificar os 4 crons sem decisão específica.
 - **Medir antes e depois**, separando medido de estimado, e processamento, transferência, consultas e custo comprovado.
 - Referência: `docs/REVISAO-ARQUITETURAL-EVENTOS-20261204.md`.
+
+## Diretriz definitiva (2026-12-06): desenvolvimento local, publicação agrupada e controle permanente de consumo
+
+- **Desenvolver e consolidar localmente** todas as melhorias antes de publicar. Agrupar alterações em uma frente local
+  de integração; publicar **por projeto** (IR Controle, portal) em lotes decididos pelo proprietário. Deploy por
+  alteração individual só em **urgência autorizada**.
+- **Reaproveitar** testes, builds, auditorias e medições já aprovados: repetir só o que a alteração ou a integração
+  realmente modificou, e agrupar as verificações finais de cada lote. Sem builds ou auditorias repetitivos.
+- **Navegador e dispositivo primeiro** e **eventos reais em vez de consultas constantes**, quando adequado (ver as
+  diretrizes de 04/12/2026; prazos de cache são mecanismo de recuperação, não atraso intencional).
+- **Monitorar** CPU, memória, invocações de função, transferência de dados, Realtime (conexões, WAL, `list_changes`) e
+  consumo do GitHub (Actions, armazenamento) — com retratos antes/depois de cada publicação, separando medido de estimado.
+- **Antes de cada publicação:** conferir os limites disponíveis dos planos (Vercel, Supabase, R2, GitHub) e o consumo
+  atual; registrar no relatório.
+- **Sem custo novo sem autorização:** nenhum serviço, plano, cron, conexão permanente ou recurso pago adicional sem
+  decisão explícita do proprietário.
+- Código presente na consolidação **não significa ativação**: recursos experimentais entram desligados (variável
+  ausente, interruptor no banco, job inativo) e só são ligados por decisão separada.

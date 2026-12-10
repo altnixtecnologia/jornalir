@@ -131,7 +131,7 @@ function currency(value: unknown): string {
 }
 
 export function CommercialContractPreparationPanel({
-  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, contractorConfigured = false, termsReview = null, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
+  saleId, clientId, saleStatus, defaultMode, preferredTemplateId, pkg, canPrepare, canReview, waived = false, legacy = false, contractorConfigured = false, termsReview = null, templateOptions, templateAssignments, issuedDocuments, reviewEvents, loadError,
 }: {
   saleId: string;
   clientId: string;
@@ -144,6 +144,8 @@ export function CommercialContractPreparationPanel({
   canReview: boolean;
   /** Formalização dispensada: sem revisão jurídica nem emissão de documento (ver painel de formalização). */
   waived?: boolean;
+  /** Contrato já existente (antigo): sem novo contrato/assinatura; obrigações financeiras inalteradas. */
+  legacy?: boolean;
   /** Há Dados da empresa cadastrados (Configurações): a CONTRATADA é preenchida automaticamente. */
   contractorConfigured?: boolean;
   /** Revisão das condições (multa, juros, suspensão, cancelamento, foro...); null quando indisponível. */
@@ -234,7 +236,7 @@ export function CommercialContractPreparationPanel({
       ) : (
         <div className="inline-form">
           <p>
-            <strong>{waived ? "Formalização dispensada (sem documento formal)" : pkg.status === "draft" ? "Rascunho em preparação" : pkg.status === "legal_approved" ? "Conferência jurídica aprovada" : "Aguardando revisão jurídica"}</strong>
+            <strong>{legacy ? "Contrato já existente (antigo) — sem novo contrato" : waived ? "Formalização dispensada (sem documento formal)" : pkg.status === "draft" ? "Rascunho em preparação" : pkg.status === "legal_approved" ? "Conferência jurídica aprovada" : "Aguardando revisão jurídica"}</strong>
             {" · "}
             {modeNames[pkg.document_mode]}
           </p>

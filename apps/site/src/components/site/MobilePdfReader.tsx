@@ -18,7 +18,7 @@ function MobilePdfPage({
 }): JSX.Element {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [nearViewport, setNearViewport] = useState(index < 2);
+  const [nearViewport, setNearViewport] = useState(index === 0);
   const [aspectRatio, setAspectRatio] = useState(1.414);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ function MobilePdfPage({
         setNearViewport(entry.isIntersecting);
         if (entry.intersectionRatio >= 0.35) onVisible(index + 1);
       },
-      { rootMargin: "900px 0px", threshold: [0, 0.35, 0.7] },
+      { rootMargin: "320px 0px", threshold: [0, 0.35, 0.7] },
     );
     observer.observe(element);
     return () => observer.disconnect();
@@ -311,9 +311,12 @@ export function MobilePdfReader({ pdfUrl, title, fullscreen = false }: { pdfUrl:
           url: pdfUrl,
           // Mitigação GHSA-wgrm-67xf-hhpq (pdfjs-dist 3.x): sem avaliação dinâmica de fontes.
           isEvalSupported: false,
-          disableAutoFetch: false,
-          disableStream: false,
-          rangeChunkSize: 262144,
+          // Sem streaming/auto-fetch: o WebView recebe somente os blocos
+          // exigidos pelas páginas próximas da área visível.
+          disableAutoFetch: true,
+          disableStream: true,
+          disableRange: false,
+          rangeChunkSize: 524288,
         });
         loadingTask=task;
         loaded = await task.promise;

@@ -102,8 +102,8 @@ function coloredStyle(rect: NormalizedRect, color: string): CSSProperties {
   };
 }
 
-function editionPdfUrl(editionId: string): string {
-  return `/api/sistema/jornal-online/editions/${encodeURIComponent(editionId)}/pdf`;
+function editionPdfUrlEndpoint(editionId: string): string {
+  return `/api/sistema/jornal-online/editions/${encodeURIComponent(editionId)}/pdf?intent=url`;
 }
 
 /**
@@ -260,21 +260,22 @@ export function PdfVisualCaptureModal({ edition, onClose }: Props): JSX.Element 
     setBusy(true);
     setMessage("Carregando o PDF oficial desta edição…");
     try {
-      const url = editionPdfUrl(edition.id);
-      // HEAD primeiro: confirma sessão/permissão/existência com uma
-      // mensagem clara ANTES de o pdf.js começar a baixar o arquivo.
-      const probe = await fetch(url, { method: "HEAD" });
-      if (!probe.ok) {
-        let reason = `Não foi possível abrir o PDF desta edição (HTTP ${probe.status}).`;
-        try {
-          const body = (await (await fetch(url)).json()) as { error?: string };
-          if (body?.error) reason = body.error;
-        } catch {
-          // mantém a mensagem genérica
-        }
-        throw new Error(reason);
+      // A função autenticada devolve somente uma URL temporária. PDF.js lê
+      // Range diretamente do Worker/R2; nenhum byte do PDF cruza a Vercel.
+      const urlResponse = await fetch(editionPdfUrlEndpoint(edition.id), { cache: "no-store" });
+      const urlResult = (await urlResponse.json().catch(() => null)) as { url?: string; error?: string } | null;
+      if (!urlResponse.ok || !urlResult?.url) {
+        throw new Error(urlResult?.error ?? `Não foi possível abrir o PDF desta edição (HTTP ${urlResponse.status}).`);
       }
-      const next = await getDocument({ url, withCredentials: true, isEvalSupported: false }).promise;
+      const next = await getDocument({
+        url: urlResult.url,
+        withCredentials: false,
+        isEvalSupported: false,
+        disableAutoFetch: true,
+        disableStream: true,
+        disableRange: false,
+        rangeChunkSize: 512 * 1024,
+      }).promise;
       const old = pdfRef.current;
       pdfRef.current = next;
       setPdf(next);

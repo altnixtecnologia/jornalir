@@ -65,10 +65,12 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
     : contractWide;
   const pkgRow = contractResult.data as unknown as {
     id: string; document_mode: string; status: string;
-    formalization?: "formal" | "waived"; waived_by?: string | null; waived_at?: string | null; waiver_reason?: string | null;
+    formalization?: "formal" | "waived" | "legacy"; waived_by?: string | null; waived_at?: string | null; waiver_reason?: string | null;
   } | null;
   const pkg = pkgRow;
   const waived = pkgRow?.formalization === "waived";
+  // Contrato já existente (antigo): também não gera novo contrato nem nova assinatura; cobranças seguem normais.
+  const legacy = pkgRow?.formalization === "legacy";
   const termsResult = pkg
     ? await supabase.from("commercial_contract_services")
       .select("id,item_ordinal,source_snapshot,service_channel,service_title,starts_on,ends_on,service_location,service_scope,execution_conditions")
@@ -100,7 +102,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
     ? await loadContractorProfile(supabase, todayInSaoPauloISO()).then(profile => profile.configured, () => false)
     : false;
   // Etapa de revisão das condições: leitura estreita (padrões + condições acordadas); nada é gravado nem enviado.
-  const termsReview = pkg && !waived && (canReview.data === true || canPrepare.data === true) && !contractLoadError
+  const termsReview = pkg && !waived && !legacy && (canReview.data === true || canPrepare.data === true) && !contractLoadError
     ? await loadCommercialTermsReview(supabase, {
       packageId: pkg.id, mode: pkg.document_mode as "combined" | "separate",
       sale: { id: sale.id, contractorRepresentativeId: sale.contractorRepresentativeId, description: sale.description,
@@ -210,7 +212,8 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         } : null}
         canPrepare={canPrepare.data === true}
         canReview={canReview.data === true}
-        waived={waived}
+        waived={waived || legacy}
+        legacy={legacy}
         contractorConfigured={contractorConfigured}
         termsReview={termsReview}
         issuedDocuments={(issuedDocumentsResult?.data ?? []).filter(doc=>!doc.addendum_id)}
@@ -232,7 +235,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
         <CommercialContractWaiverPanel
           saleId={sale.id}
           packageId={pkg.id}
-          formalization={waived ? "waived" : "formal"}
+          formalization={pkgRow?.formalization === "legacy" ? "legacy" : waived ? "waived" : "formal"}
           packageStatus={pkg.status as "draft" | "pending_legal_review" | "legal_approved"}
           waivedAt={pkgRow?.waived_at ?? null}
           waivedByName={pkgRow?.waived_by ? actorName(pkgRow.waived_by) : null}
@@ -241,7 +244,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
           canReview={canReview.data === true}
           services={(formalizationResult?.data ?? []) as ServiceFormalizationView[]}
           events={(waiverEventsResult?.data ?? []).map((event) => ({
-            id: event.id as string, event_type: event.event_type as "waived" | "restored", reason: event.reason as string,
+            id: event.id as string, event_type: event.event_type as WaiverEventView["event_type"], reason: event.reason as string,
             occurred_at: event.occurred_at as string, actor_name: actorName(event.actor_id as string),
           })) as WaiverEventView[]}
         />

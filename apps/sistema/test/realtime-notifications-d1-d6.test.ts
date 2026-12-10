@@ -66,7 +66,8 @@ test("liderança: navegador sem Web Locks mantém o comportamento anterior (toda
 
 test("sininho: Realtime só na aba líder, estado compartilhado, consultas redundantes cortadas, aba esquecida desliga", () => {
   const bell = read("../src/components/admin/AdminNotificationBell.tsx");
-  assert.match(bell, /createTabLeadership\("ir-admin-bell-leader", lead\)/);
+  // Campainha (04/12): trava por usuário (outra sessão no mesmo navegador não divide a liderança).
+  assert.match(bell, /createTabLeadership\(`ir-admin-bell-leader:\$\{userId\}`, lead\)/);
   assert.match(bell, /new BroadcastChannel\("ir-admin-bell-v1"\)/);
   // contador e avisos chegam às outras abas sem consulta; aba nova pede o estado ao líder
   assert.match(bell, /post\(\{ t: "state", count: total\(\) \}\)/);

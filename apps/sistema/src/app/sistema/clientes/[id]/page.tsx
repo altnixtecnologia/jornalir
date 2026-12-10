@@ -8,6 +8,8 @@ import { isRestrictedSefinEnvironment, restrictedSefinEnvironmentFromServer } fr
 import { DigitalExportControl } from "../../../../features/clientes/DigitalExportControl";
 import { FamilyAndRelatedPersonsControl } from "../../../../features/clientes/FamilyAndRelatedPersonsControl";
 import { CompletionLinkControl } from "../../../../features/clientes/CompletionLinkControl";
+import { ClientPreRegistrationPanel, type ClientPreRegistrationView } from "../../../../features/clientes/ClientPreRegistrationPanel";
+import { isPreRegistrationStage, type PreRegistrationData, type PreRegistrationSendStatus } from "../../../../lib/clientes/preRegistration";
 import { getClientService } from "../../../../composition/clientes";
 import { getSubscriptionService } from "../../../../composition/assinaturas";
 import { getContractService, getReceivableService, getClientCreditService } from "../../../../composition/financeiro";
@@ -100,6 +102,43 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
   }));
   const familyConfirmedEmpty = Boolean((clientFlagsRow as { family_members_confirmed_empty?: boolean } | null)?.family_members_confirmed_empty);
 
+  // Pré-cadastro (migration 20261215100000). Sem a tabela (42P01) ou sem registro, a ficha segue como antes.
+  const { data: preRegistrationRow } = await supabase.from("client_pre_registrations")
+    .select("stage,internal_notes,submitted_data,submitted_at,duplicate_client_id").eq("client_id", client.id).maybeSingle();
+  const preRegistrationOpen = Boolean(preRegistrationRow && isPreRegistrationStage(preRegistrationRow.stage) && preRegistrationRow.stage !== "completo");
+  let preRegistrationView: ClientPreRegistrationView | null = null;
+  let canEditPreRegistration = false;
+  if (preRegistrationOpen && preRegistrationRow) {
+    const [{ data: activeLink }, { data: duplicateRow }, { data: canEditClients }, { data: lastSendRow }] = await Promise.all([
+      supabase.from("client_completion_tokens").select("expires_at").eq("client_id", client.id)
+        .eq("purpose", "pre_registration").eq("status", "pending").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      preRegistrationRow.duplicate_client_id
+        ? supabase.from("clients").select("id,internal_reference,full_name,company_name").eq("id", preRegistrationRow.duplicate_client_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabase.rpc("staff_can_module_action", { p_module: "clientes", p_action: "clientes_editar" }),
+      // Último envio pela API oficial (migration 20261215101000; sem a coluna, a consulta falha e nada é exibido).
+      supabase.from("client_completion_tokens").select("whatsapp_status,whatsapp_attempted_at").eq("client_id", client.id)
+        .eq("purpose", "pre_registration").not("whatsapp_status", "is", null)
+        .order("whatsapp_attempted_at", { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    const lastSend = lastSendRow as { whatsapp_status?: string; whatsapp_attempted_at?: string } | null;
+    canEditPreRegistration = canEditClients === true;
+    const duplicate = duplicateRow as { id: string; internal_reference: string; full_name: string | null; company_name: string | null } | null;
+    preRegistrationView = {
+      clientId: client.id,
+      stage: preRegistrationRow.stage as ClientPreRegistrationView["stage"],
+      provisionalName: client.fullName ?? client.companyName ?? "",
+      whatsapp: client.whatsapp ?? null,
+      internalNotes: (preRegistrationRow.internal_notes as string | null) ?? null,
+      submittedData: (preRegistrationRow.submitted_data as PreRegistrationData | null) ?? null,
+      submittedAt: (preRegistrationRow.submitted_at as string | null) ?? null,
+      linkExpiresAt: (activeLink as { expires_at?: string } | null)?.expires_at ?? null,
+      lastSend: lastSend?.whatsapp_status && lastSend.whatsapp_attempted_at && ["accepted", "failed", "uncertain", "sending"].includes(lastSend.whatsapp_status)
+        ? { status: lastSend.whatsapp_status as PreRegistrationSendStatus, at: lastSend.whatsapp_attempted_at } : null,
+      duplicate: duplicate ? { id: duplicate.id, label: `${duplicate.internal_reference} · ${duplicate.full_name ?? duplicate.company_name ?? ""}` } : null,
+    };
+  }
+
   const { data: canApproveDigital } = await supabase.rpc("is_active_admin_or_owner");
   const { data: exportPermission } = canApproveDigital === true
     ? await supabase.from("client_digital_export_permissions").select("enabled")
@@ -111,7 +150,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
       .eq("client_id", client.id).maybeSingle()
     : { data: null };
   // "formalization" vem da migration 20261130100000; sem ela (42703) tudo segue como "formal".
-  type CommercialPackageRow = {id:string;commercial_sale_id:string;status:string;document_mode:string;approved_at:string|null;formalization?:"formal"|"waived";waived_at?:string|null};
+  type CommercialPackageRow = {id:string;commercial_sale_id:string;status:string;document_mode:string;approved_at:string|null;formalization?:"formal"|"waived"|"legacy";waived_at?:string|null};
   const packagesWide = canSeeCommercialContracts
     ? await supabase.from("commercial_contract_packages")
       .select("id,commercial_sale_id,status,document_mode,approved_at,formalization,waived_at")
@@ -157,6 +196,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
         description={CLIENT_KIND_LABELS[client.kind]}
         action={
           <div className="materias-toolbar-actions">
+            {!preRegistrationOpen ? (<>
             <Link className="secondary-link" href={`/sistema/publicidade/contratacao?clientId=${client.id}`}>
               Nova contratação
             </Link>
@@ -174,6 +214,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
                 Nova NFS-e
               </Link>
             ) : null}
+            </>) : null}
             <Link className="form-action-primary" href={`/sistema/clientes/${client.id}/editar`}>
               Editar
             </Link>
@@ -181,7 +222,9 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
         }
       />
 
-      <section className="form-section form-section--first">
+      {preRegistrationView ? <ClientPreRegistrationPanel view={preRegistrationView} canEdit={canEditPreRegistration} /> : null}
+
+      <section className={`form-section${preRegistrationView ? "" : " form-section--first"}`}>
         <h2>Dados principais</h2>
         <div className="form-grid">
           <Field label="Status" value={client.status === "active" ? "Ativo" : "Inativo"} />
@@ -247,7 +290,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
         )}
       </section>
 
-      {canApproveDigital === true ? (
+      {canApproveDigital === true && !preRegistrationOpen ? (
         <DigitalExportControl clientId={client.id}
           initiallyEnabled={exportPermission?.enabled === true}
           initiallyPlatformEnabled={platformPermission?.enabled === true}
@@ -262,11 +305,14 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
         relatedPersons={relatedPersons}
       />
 
-      <CompletionLinkControl
-        clientId={client.id}
-        hasWhatsapp={Boolean(client.whatsapp?.trim())}
-        hasEmail={Boolean(client.email?.trim())}
-      />
+      {/* Com pré-cadastro aberto, o link de complementação revogaria o link do pré-cadastro (um ativo por cliente). */}
+      {!preRegistrationOpen ? (
+        <CompletionLinkControl
+          clientId={client.id}
+          hasWhatsapp={Boolean(client.whatsapp?.trim())}
+          hasEmail={Boolean(client.email?.trim())}
+        />
+      ) : null}
 
       <section className="form-section">
         <h2>Observações</h2>
@@ -337,7 +383,9 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
                     <strong>Venda comercial · {pkg.document_mode === "combined"
                       ? "Documento único" : "Documentos por serviço"}</strong>
                     <p className="helper-text">
-                      Situação: {pkg.formalization === "waived"
+                      Situação: {pkg.formalization === "legacy"
+                        ? `Contrato já existente (antigo)${pkg.waived_at ? " registrado em " + new Date(pkg.waived_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""} (sem novo documento; serviços e financeiro normais)`
+                        : pkg.formalization === "waived"
                         ? `Formalização dispensada${pkg.waived_at ? " em " + new Date(pkg.waived_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""} (sem documento formal)`
                         : pkg.status === "legal_approved"
                         ? "Conferência jurídica aprovada"

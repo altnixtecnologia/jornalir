@@ -4,8 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { calculateTvPagination, msUntilExpiry, tvAspectParam, tvPautaMinRowPx, type TvPautaAspect, type TvPautaSnapshot } from "./tvModel";
+import { openAgendaSync } from "../../lib/notifications/agendaSignals";
 import styles from "./PautaTvBoard.module.css";
 import { IdleSessionGuard } from "../../components/session/IdleSessionGuard";
+
+/** Tabelas que a TV com sessão da equipe assina no modo atual (as mesmas de antes de 06/12/2026). */
+const TV_STAFF_SYNC_TABLES=["weekly_pauta_items","agenda_events","agenda_event_assignees","event_coverages","event_coverage_members","event_coverage_member_transfers","pauta_week_overrides"] as const;
 
 /**
  * TV em modo dispositivo (04/12/2026, D3): 15 s entre consultas (antes 5 s). Desativação manual chega em até 15 s;
@@ -164,19 +168,17 @@ export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
         if(!stopped)router.refresh();
       },700);
     };
-    const channel=client.channel("tv-pauta-"+activeSnapshot.weekStart)
-      .on("postgres_changes",{event:"*",schema:"public",table:"weekly_pauta_items"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"agenda_events"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"agenda_event_assignees"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"event_coverages"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"event_coverage_members"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"event_coverage_member_transfers"},refresh)
-      .on("postgres_changes",{event:"*",schema:"public",table:"pauta_week_overrides"},refresh)
-      .subscribe(status=>{
+    // 06/12/2026: mesmas 7 tabelas no modo atual; no piloto, Broadcast privado `staff-agenda` com volta automática.
+    const sync=openAgendaSync(client,{
+      legacyName:"tv-pauta-"+activeSnapshot.weekStart,
+      legacyTables:TV_STAFF_SYNC_TABLES,
+      onChange:refresh,
+      onStatus:status=>{
         if(stopped)return;
         setConnected(status==="SUBSCRIBED");
         if(status==="SUBSCRIBED")refresh();
-      });
+      },
+    });
     const poll=setInterval(()=>{if(!stopped)router.refresh();},60000);
     const onOnline=()=>{setConnected(true);refresh();};
     const onOffline=()=>setConnected(false);
@@ -188,7 +190,7 @@ export function PautaTvBoard({snapshot,deviceMode=false,aspect="9:16"}:{
       clearInterval(poll);
       window.removeEventListener("online",onOnline);
       window.removeEventListener("offline",onOffline);
-      void client.removeChannel(channel);
+      sync.stop();
     };
   },[router,activeSnapshot.weekStart,deviceMode,halted]);
 

@@ -5,13 +5,20 @@ import { useEffect, useMemo, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "../../lib/supabase/browser";
 import { createTabLeadership } from "../../lib/browser/tabLeadership";
+import { useAuth } from "../../lib/auth/AuthProvider";
+import {
+  BELL_EXACT_LIMIT, BELL_TOAST_FETCH_MAX, BellSignalState, ChannelHealth, bellTopics, createCoalescer, parseBellSignal,
+  resolveBellSignalMode, BELL_PILOT_STORAGE_KEY, BELL_FALLBACK_STORAGE_KEY, BELL_FALLBACK_AFTER_REFUSAL_MS,
+  BELL_FALLBACK_AFTER_CONTROL_OFF_MS, BELL_RECOUNT_JITTER_MS, fallbackActive, type ParsedSignal,
+} from "../../lib/notifications/bellSignals";
 
 type BellToast = { title: string; message: string; href?: string };
-type BellMessage =
+type BellMessage = (
   | { t: "state"; count: number }
   | { t: "toast"; toast: BellToast; at: number }
   | { t: "hello" }
-  | { t: "leader-hidden" };
+  | { t: "leader-hidden" }
+) & { u?: string };
 
 /**
  * Sininho da equipe — otimização de 04/12/2026 (D1/D2), preservando todos os avisos:
@@ -28,6 +35,16 @@ type BellMessage =
  * - Aviso visual que chega com a aba oculta fica guardado e aparece quando o funcionário voltar (antes sumia sem ser
  *   visto após 8 s).
  * - Sem Web Locks/BroadcastChannel (navegador antigo): cada aba trabalha sozinha, como antes.
+ *
+ * Campainha experimental (04/12/2026, NEXT_PUBLIC_BELL_SIGNAL_MODE=broadcast, ou =pilot só nos navegadores com a opção
+ * local `ir:bell-signal-mode=broadcast`; sem a variável = modo acima, que é também o desligamento emergencial): a aba líder entra em 2 canais PRIVADOS do Broadcast do banco (`staff-bell` e
+ * `staff-user:<id>`, autorizados por RLS) em vez de `postgres_changes`. Os avisos trazem só ids e transições: o
+ * contador muda sem consulta; o texto do aviso visual é lido sob RLS; convites recontam só os da pessoa (agrupados em
+ * 1 s); o push da equipe recebido pelo service worker também dispara essa recontagem. Sem consulta de 30 s enquanto
+ * os canais estão ativos; contagem completa de segurança a cada 5 min mantida. Canal recusado 3 vezes seguidas →
+ * volta à consulta completa de 30 s e tenta de novo no próximo ciclo de segurança ou ao voltar à aba.
+ * Identidade: trava e mensagens entre abas são por usuário (outra sessão no mesmo navegador nunca recebe o contador
+ * de outra pessoa); trocar de usuário ou sair encerra canais e zera o contador.
  */
 export const BELL_FALLBACK_POLL_MS = 30_000;
 export const BELL_SAFETY_FULL_REFRESH_MS = 5 * 60_000;
@@ -35,16 +52,30 @@ export const BELL_HIDDEN_REALTIME_GRACE_MS = 10 * 60_000;
 const BELL_TOAST_MS = 8_000;
 const BELL_PENDING_TOAST_MAX_AGE_MS = 10 * 60_000;
 
+function readLocal(key: string): string | null {
+  try { return window.localStorage.getItem(key); } catch { return null; /* armazenamento bloqueado */ }
+}
+function currentBellSignalMode(): ReturnType<typeof resolveBellSignalMode> {
+  // Recusa/desligamento recente: fica no modo D1/D2 até o prazo (sem martelar entradas em canal).
+  if (fallbackActive(readLocal(BELL_FALLBACK_STORAGE_KEY))) return "postgres_changes";
+  return resolveBellSignalMode(process.env.NEXT_PUBLIC_BELL_SIGNAL_MODE, readLocal(BELL_PILOT_STORAGE_KEY));
+}
+
 export function AdminNotificationBell(): JSX.Element {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
+  const { profile } = useAuth();
+  const uid = profile?.id ?? null;
   const [count, setCount] = useState(0);
   const [toast, setToast] = useState<BellToast | null>(null);
 
   useEffect(() => {
+    // Sem sessão (ou saindo): nenhum canal, nenhuma consulta, contador zerado.
+    if (!uid) { setCount(0); setToast(null); return; }
+    const userId: string = uid;
     let cancelled = false;
     const bus = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ir-admin-bell-v1") : null;
     const post = (message: BellMessage) => {
-      try { bus?.postMessage(message); } catch { /* aba fechando */ }
+      try { bus?.postMessage({ ...message, u: userId }); } catch { /* aba fechando */ }
     };
     const visible = () => document.visibilityState === "visible";
 
@@ -63,8 +94,8 @@ export function AdminNotificationBell(): JSX.Element {
 
     let publishState: (() => void) | null = null;
 
-    /** Trabalho da aba líder. Devolve a limpeza (executada ao perder a liderança ou desmontar). */
-    function lead(): () => void {
+    /** Trabalho da aba líder (modo atual, D1/D2). Devolve a limpeza (executada ao perder a liderança ou desmontar). */
+    function leadPostgresChanges(): () => void {
       let active = true;
       // ALT-AUD-001: o id do usuário é resolvido UMA vez por liderança (nunca getUser() a cada atualização).
       let mineResolved = false;
@@ -209,12 +240,234 @@ export function AdminNotificationBell(): JSX.Element {
       };
     }
 
-    const leadership = createTabLeadership("ir-admin-bell-leader", lead);
+    /** Trabalho da aba líder na campainha experimental (Broadcast privado). */
+    function leadBroadcast(): () => void {
+      let active = true;
+      const state = new BellSignalState();
+      const health = new ChannelHealth();
+      let channels: RealtimeChannel[] = [];
+      const subscribed = new Set<string>();
+      let lastFullAt = 0;
+      let gaveUpAt = 0;
+      let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
+      let refreshing = false;
+      let duringRefresh: ParsedSignal[] = [];
+
+      publishState = () => { applyCount(state.total()); post({ t: "state", count: state.total() }); };
+
+      function today(): string {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+        }).formatToParts(new Date());
+        const local = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+        return [local.year, local.month, local.day].join("-");
+      }
+      /** Convites pendentes da própria pessoa para reuniões gerais futuras (mesma regra do modo atual). */
+      async function ownPending(): Promise<number | null> {
+        const invitations = await client.from("agenda_event_invitees")
+          .select("event_id").eq("profile_id", userId).eq("status", "pending")
+          .order("invited_at", { ascending: false }).limit(50);
+        if (invitations.error) return null;
+        const ids = [...new Set((invitations.data ?? []).map((item) => item.event_id as string))];
+        if (ids.length === 0) return 0;
+        const meetings = await client.from("agenda_events")
+          .select("id", { count: "exact", head: true })
+          .in("id", ids).eq("status", "scheduled")
+          .eq("event_kind", "general").gte("event_date", today());
+        return meetings.error ? null : (meetings.count ?? 0);
+      }
+
+      async function refreshAll(): Promise<void> {
+        // Foco e visibilidade disparam juntos: uma recontagem em andamento basta (a próxima fica agendada).
+        if (refreshing) { recount.schedule(); return; }
+        lastFullAt = Date.now();
+        refreshing = true;
+        duringRefresh = [];
+        try {
+          // Ids (até 500) junto com a contagem: torna repetições e corridas com avisos inofensivas.
+          const [notifications, requests, own] = await Promise.all([
+            client.from("admin_notifications").select("id", { count: "exact" }).is("read_at", null).limit(BELL_EXACT_LIMIT),
+            client.from("site_interest_requests").select("id", { count: "exact" }).is("attended_at", null).limit(BELL_EXACT_LIMIT),
+            ownPending(),
+          ]);
+          if (!active) return;
+          if (!notifications.error) state.notifications.reset(notifications.count ?? 0, (notifications.data ?? []).map((r) => r.id as string));
+          if (!requests.error) state.requests.reset(requests.count ?? 0, (requests.data ?? []).map((r) => r.id as string));
+          if (own !== null) state.own = own;
+          // Avisos que chegaram durante a consulta: reaplicados (operações idempotentes sobre os conjuntos).
+          for (const signal of duringRefresh) state.apply(signal, { replay: true });
+        } finally {
+          refreshing = false;
+          duringRefresh = [];
+        }
+        publishState?.();
+      }
+      async function refreshInvitations(): Promise<void> {
+        const own = await ownPending();
+        if (!active || own === null) return;
+        state.own = own;
+        publishState?.();
+      }
+      const invites = createCoalescer(() => { if (active) void refreshInvitations(); });
+      // Avisos novos próximos (ex.: vários em 300 ms) viram UMA leitura do texto.
+      let toastIds: string[] = [];
+      const toasts = createCoalescer(() => { const ids = toastIds; toastIds = []; if (active && ids.length) void toastFor(ids); }, 300);
+      const recount = createCoalescer(() => { if (active) void refreshAll(); }, 1_000, BELL_RECOUNT_JITTER_MS);
+
+      async function toastFor(ids: string[]): Promise<void> {
+        if (ids.length > BELL_TOAST_FETCH_MAX) {
+          const next = { title: "Novos avisos", message: `${ids.length} novos avisos administrativos.`, href: "/sistema/notificacoes" };
+          const at = Date.now();
+          showToast(next, at);
+          post({ t: "toast", toast: next, at });
+          return;
+        }
+        // Conteúdo lido sob RLS: permissão revogada durante a conexão não recebe o texto.
+        const { data } = await client.from("admin_notifications").select("id,title,message,href").in("id", ids);
+        if (!active) return;
+        for (const row of data ?? []) {
+          if (!row.title || !row.message) continue;
+          const next = { title: row.title as string, message: row.message as string, href: (row.href as string | null) ?? undefined };
+          const at = Date.now();
+          showToast(next, at);
+          post({ t: "toast", toast: next, at });
+        }
+      }
+
+      function onSignal(event: string, payload: unknown): void {
+        if (!active) return;
+        const signal = parseBellSignal(event, payload);
+        const result = state.apply(signal);
+        if (result.duplicate) return;
+        if (result.disable) { fallbackToLegacy(BELL_FALLBACK_AFTER_CONTROL_OFF_MS); return; }
+        if (refreshing && signal.type === "delta") duringRefresh.push(signal);
+        if (result.recount) recount.schedule();
+        if (result.invites) invites.schedule();
+        if (result.changed) publishState?.();
+        if (result.newNotificationIds.length) { toastIds.push(...result.newNotificationIds); toasts.schedule(); }
+      }
+
+      const realtimeUp = () => channels.length > 0 && subscribed.size === channels.length;
+      const onStatus = (name: string) => (status: string) => {
+        if (!active) return;
+        if (status === "SUBSCRIBED") {
+          health.ok();
+          const reconnect = subscribed.size === 0 && lastFullAt > 0;
+          subscribed.add(name);
+          // Entrega é "no máximo uma vez": ao (re)conectar, reconciliar o que possa ter sido perdido.
+          if (reconnect && realtimeUp()) recount.schedule();
+          return;
+        }
+        subscribed.delete(name);
+        if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && health.fail()) {
+          // Canal recusado 3 vezes (desligamento emergencial, sem permissão, migration ausente, limite do Realtime):
+          // não insistir; volta ao modo D1/D2 por 30 min.
+          gaveUpAt = Date.now();
+          disconnect();
+          fallbackToLegacy(BELL_FALLBACK_AFTER_REFUSAL_MS);
+        }
+      }
+      async function connect(): Promise<void> {
+        if (channels.length || (gaveUpAt && Date.now() - gaveUpAt < BELL_SAFETY_FULL_REFRESH_MS)) return;
+        gaveUpAt = 0;
+        health.reset();
+        // Canal privado exige o JWT atual no Realtime (renovado depois automaticamente pelo SDK).
+        try { await client.realtime.setAuth(); } catch { /* segue: a entrada falha e cai na consulta */ }
+        if (!active || channels.length) return;
+        const topics = bellTopics(userId);
+        const listen = (topic: string, name: string) => client
+          .channel(topic, { config: { private: true } })
+          .on("broadcast", { event: "*" }, (message: { event: string; payload: unknown }) => onSignal(message.event, message.payload))
+          .subscribe(onStatus(name));
+        channels = [listen(topics.shared, "shared"), listen(topics.personal, "personal")];
+      }
+      function disconnect(): void {
+        const old = channels;
+        channels = [];
+        subscribed.clear();
+        for (const channel of old) void client.removeChannel(channel);
+      }
+
+      // Push da equipe recebido pelo service worker (convites/agenda): segundo caminho, sem conexão própria.
+      const onServiceWorkerMessage = (event: MessageEvent) => {
+        const data = event.data as { type?: string } | null;
+        if (data?.type === "ir-push") invites.schedule();
+      };
+      const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+      sw?.addEventListener("message", onServiceWorkerMessage);
+
+      const timer = window.setInterval(() => {
+        if (!visible()) return;
+        if (!realtimeUp()) { void connect(); void refreshAll(); }
+        else if (Date.now() - lastFullAt >= BELL_SAFETY_FULL_REFRESH_MS) void refreshAll();
+        // Canais ativos: nenhuma consulta periódica além da contagem de segurança (convites chegam por aviso).
+      }, BELL_FALLBACK_POLL_MS);
+
+      function armHiddenTimer(): void {
+        if (hiddenTimer) clearTimeout(hiddenTimer);
+        hiddenTimer = setTimeout(() => { if (!visible()) disconnect(); }, BELL_HIDDEN_REALTIME_GRACE_MS);
+      }
+      function onVisibility(): void {
+        if (visible()) {
+          if (hiddenTimer) { clearTimeout(hiddenTimer); hiddenTimer = undefined; }
+          gaveUpAt = 0;
+          void connect();
+          void refreshAll();
+        } else {
+          post({ t: "leader-hidden" });
+          armHiddenTimer();
+        }
+      }
+      function onFocus(): void {
+        void refreshAll();
+      }
+      window.addEventListener("focus", onFocus);
+      document.addEventListener("visibilitychange", onVisibility);
+
+      void connect();
+      void refreshAll();
+      if (!visible()) armHiddenTimer();
+
+      return () => {
+        active = false;
+        publishState = null;
+        invites.cancel();
+        recount.cancel();
+        toasts.cancel();
+        window.clearInterval(timer);
+        if (hiddenTimer) clearTimeout(hiddenTimer);
+        sw?.removeEventListener("message", onServiceWorkerMessage);
+        window.removeEventListener("focus", onFocus);
+        document.removeEventListener("visibilitychange", onVisibility);
+        disconnect();
+      };
+    }
+
+    // O modo é decidido a cada início de liderança (uma aba que assume depois respeita um desligamento recente).
+    const lead = () => (currentBellSignalMode() === "broadcast" ? leadBroadcast() : leadPostgresChanges());
+    let leadership = createTabLeadership(`ir-admin-bell-leader:${userId}`, lead);
+    let fallbackPending = false;
+    /** Volta este navegador ao modo D1/D2 por `forMs` e reinicia a liderança (outras abas leem o mesmo prazo). */
+    function fallbackToLegacy(forMs: number): void {
+      try { window.localStorage.setItem(BELL_FALLBACK_STORAGE_KEY, String(Date.now() + forMs)); } catch { /* bloqueado */ }
+      if (fallbackPending || cancelled) return;
+      fallbackPending = true;
+      // Fora da pilha do callback do canal: solta a liderança atual e pede de novo (já no modo D1/D2).
+      setTimeout(() => {
+        fallbackPending = false;
+        if (cancelled) return;
+        leadership.dispose();
+        leadership = createTabLeadership(`ir-admin-bell-leader:${userId}`, lead);
+        if (visible()) leadership.claim();
+      }, 0);
+    }
 
     if (bus) {
       bus.onmessage = (event: MessageEvent<BellMessage>) => {
         const message = event.data;
         if (!message || typeof message !== "object") return;
+        // Mensagens de outra sessão/usuário no mesmo navegador são ignoradas.
+        if (message.u !== userId) return;
         if (message.t === "state" && typeof message.count === "number") applyCount(message.count);
         else if (message.t === "toast" && message.toast) showToast(message.toast, message.at);
         else if (message.t === "hello") publishState?.();
@@ -236,12 +489,15 @@ export function AdminNotificationBell(): JSX.Element {
 
     return () => {
       cancelled = true;
+      // Troca de usuário/saída: o contador e o aviso da sessão anterior não ficam na tela.
+      setCount(0);
+      setToast(null);
       document.removeEventListener("visibilitychange", onTabVisible);
       if (toastTimer) clearTimeout(toastTimer);
       leadership.dispose();
       bus?.close();
     };
-  }, [client]);
+  }, [client, uid]);
 
   return (
     <>

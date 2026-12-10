@@ -127,6 +127,28 @@ export async function cancelSocialShare(id: string, articleId: string): Promise<
   return { ok: true, message: "Agendamento cancelado." };
 }
 
+/**
+ * Antecipar um compartilhamento programado (05/12/2026): passa a "agora" sem mudar texto ou fotos. Facebook: rodada
+ * imediata depois da resposta (mesmo disparo do "Compartilhar agora"). Instagram: o gatilho do banco aciona o worker;
+ * devolve o id para a tela acompanhar até concluir.
+ */
+export async function advanceSocialShare(id: string, articleId: string, network: "facebook" | "instagram"): Promise<SocialActionResult> {
+  const permission = await checkModuleAction("editorial", network === "instagram" ? "instagram_publicar" : "facebook_publicar");
+  if (permission) return { ok: false, error: permission };
+  if (!UUID.test(id) || !UUID.test(articleId) || (network !== "facebook" && network !== "instagram")) return { ok: false, error: "Requisição inválida." };
+  const { error } = await createSupabaseServerClient().rpc("advance_social_publication", { p_id: id });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, notInstalled: true, error: "Antecipar ainda não foi instalado no banco (migration pendente)." };
+    return rpcFailure(error);
+  }
+  revalidate(articleId);
+  if (network === "facebook") {
+    kickSocialPublicationsAfterResponse();
+    return { ok: true, message: "Compartilhamento antecipado: enviado para processamento." };
+  }
+  return { ok: true, message: "Compartilhamento antecipado. A situação aparece aqui ao concluir.", publicationId: id };
+}
+
 export async function retrySocialShare(id: string, articleId: string, confirmNotPublished = false): Promise<SocialActionResult> {
   const permission = await checkModuleAction("editorial", "facebook_publicar");
   if (permission) return { ok: false, error: permission };

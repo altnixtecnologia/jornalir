@@ -41,9 +41,11 @@ test("rota /api/revalidar: segredo mínimo, comparação em tempo constante, tam
   assert.match(route, /export function GET\(\)[\s\S]*status: 405/);
 });
 
-test("navegação pública: menu vazio por falha nunca vai para o cache compartilhado", () => {
+test("navegação pública: menu vazio por falha nunca vai para o cache compartilhado; CDN só pelo ISR (evento apaga)", () => {
   const route = read("../src/app/api/public/navegacao/route.ts");
-  assert.match(route, /s-maxage=300/);
+  assert.match(route, /export const revalidate = 300;/);
+  assert.match(route, /"Cache-Control": "public, max-age=60"/);
+  assert.doesNotMatch(route, /s-maxage|stale-while-revalidate/, "cópia no CDN por cabeçalho não seria apagada pelo evento");
   assert.match(route, /status: 503[\s\S]*no-store|no-store[\s\S]*status: 503/);
 });
 

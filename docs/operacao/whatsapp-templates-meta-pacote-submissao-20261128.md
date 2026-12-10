@@ -54,3 +54,39 @@ Variável: `{{1}}` nome → `Maria`.
 - **Idempotência e reenvio:** tabela de despachos com `customer_notification_enqueue/claim/mark_call_started/finish` (migration `20261127170000`), um despacho por evento/obrigação/marco e tentativas limitadas (coberto pela suíte `whatsapp-notification-module`).
 - **Gatilho de atraso:** marcos em `WHATSAPP_OVERDUE_REMINDER_DAYS` (padrão 1, até 3 valores de 1 a 60); vencimento próximo em `WHATSAPP_DUE_SOON_DAYS` (padrão 3).
 - **Pré-requisito do proprietário antes de ligar:** classificar os registros de teste (a flag `…TEST_CLASSIFICATION_DONE` só deve ir a `true` depois).
+
+## 7. `pre_cadastro_link_ir` (acrescentado em 06/12/2026; nada submetido)
+
+Envio do link individual do pré-cadastro, só por ação confirmada da equipe (modal "Enviar cadastro"). Mesma conta e mesmo
+número do Jornal IR (`WHATSAPP_PHONE_NUMBER_ID` do projeto `jornalir-sistema`) e mesma assinatura dos demais
+("Jornal Informativo Regional."). Sem marca Altnix. Categoria **UTILITY**, idioma **pt_BR**, sem botões, sem cabeçalho e sem rodapé.
+
+Corpo (texto exato de `preRegistrationTemplateBody`):
+> Olá! Recebemos o seu pedido de cadastro. Para preencher os seus dados com segurança, use o link individual: {{1}} O link vale por 72 horas e pode ser usado uma única vez. Se não reconhece este pedido, desconsidere esta mensagem. Jornal Informativo Regional.
+
+Variável / exemplo: `{{1}}` link → `https://controle.altnix.com.br/pre-cadastro/3f9a…` (64 caracteres hexadecimais).
+Não leva nome: a identificação provisória é interna e nunca vai ao cliente.
+Ao aprovar, configurar `WHATSAPP_TEMPLATE_PRE_REGISTRATION=pre_cadastro_link_ir`. Sem a variável, o botão informa
+"template aguardando aprovação" e nada é enviado.
+
+## 8. Configuração única dos templates pendentes (atualizada em 06/12/2026)
+
+Ainda **nenhuma** destas variáveis está configurada em produção (último registro: STATUS do projeto). Ativação, quando decidida,
+depende também das chaves já existentes (chave mestra das notificações, data de início, `WHATSAPP_ACCESS_TOKEN`/`WHATSAPP_TOKEN` e
+`WHATSAPP_PHONE_NUMBER_ID`).
+
+| Template (nome a submeter) | Uso | Variável de ambiente |
+|---|---|---|
+| `nova_cobranca_ir` | nova obrigação | `WHATSAPP_TEMPLATE_NEW_OBLIGATION` |
+| `lembrete_vencimento_ir` | vencimento próximo | `WHATSAPP_TEMPLATE_DUE_SOON` |
+| `cobranca_em_atraso_ir` | atraso | `WHATSAPP_TEMPLATE_OVERDUE` |
+| `aviso_suspensao_ir` | véspera da suspensão (proposto em 02/12) | `WHATSAPP_TEMPLATE_SUSPENSION_NOTICE` |
+| `recibo_disponivel_ir` | recibo disponível | `WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE` |
+| `servico_suspenso_ir` | suspensão efetiva | `WHATSAPP_TEMPLATE_SERVICE_SUSPENDED` |
+| `servico_restabelecido_ir` | restabelecimento | `WHATSAPP_TEMPLATE_SERVICE_RESTORED` |
+| `pre_cadastro_link_ir` | link do pré-cadastro (manual, confirmado) | `WHATSAPP_TEMPLATE_PRE_REGISTRATION` |
+| (a definir) convite de assinatura | link de assinatura de contrato | `WHATSAPP_SIGNATURE_INVITE_TEMPLATE` |
+| (a definir) aviso de vencimento de Assinaturas | mês/ano de vencimento | `WHATSAPP_DUE_REMINDER_TEMPLATE` |
+
+Já aprovados e em uso (não mexer): `fatura_disponivel` (`WHATSAPP_BILLING_TEMPLATE`), `confirmacao_pagamento_ir`
+(`WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE`) e os demais listados no início deste documento.

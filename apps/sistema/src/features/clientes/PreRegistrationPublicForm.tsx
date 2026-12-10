@@ -1,0 +1,101 @@
+"use client";
+
+// Pré-cadastro (06/12/2026) — formulário do próprio cliente. Só dados cadastrais: empresa responsável, planos,
+// serviços, valores, descontos, vencimentos e condições comerciais não existem aqui (definidos pela equipe).
+import { useState, useTransition } from "react";
+import { submitPreRegistrationAction } from "../../app/pre-cadastro/actions";
+import { validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
+
+type Kind = "individual" | "company";
+interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; autoComplete?: string; placeholder?: string }
+
+const FIELDS: FieldDef[] = [
+  { key: "full_name", label: "Nome completo", kind: "individual", required: true, autoComplete: "name" },
+  { key: "cpf", label: "CPF", kind: "individual", required: true, inputMode: "numeric", placeholder: "000.000.000-00" },
+  { key: "birth_date", label: "Data de nascimento", kind: "individual", type: "date", autoComplete: "bday" },
+  { key: "company_name", label: "Razão social", kind: "company", required: true, autoComplete: "organization" },
+  { key: "trade_name", label: "Nome fantasia", kind: "company" },
+  { key: "cnpj", label: "CNPJ", kind: "company", required: true, placeholder: "00.000.000/0000-00" },
+  { key: "founding_date", label: "Data de fundação", kind: "company", type: "date" },
+  { key: "responsible_name", label: "Nome do responsável", kind: "company", autoComplete: "name" },
+  { key: "email", label: "E-mail", required: true, type: "email", inputMode: "email", autoComplete: "email" },
+  { key: "whatsapp", label: "WhatsApp", inputMode: "tel", autoComplete: "tel", placeholder: "(48) 99999-9999" },
+  { key: "phone_primary", label: "Outro telefone", inputMode: "tel", autoComplete: "tel" },
+  { key: "address_zip", label: "CEP", inputMode: "numeric", autoComplete: "postal-code", placeholder: "00000-000" },
+  { key: "address_street", label: "Rua", autoComplete: "address-line1" },
+  { key: "address_number", label: "Número" },
+  { key: "address_complement", label: "Complemento", autoComplete: "address-line2" },
+  { key: "address_neighborhood", label: "Bairro" },
+  { key: "address_city", label: "Cidade", autoComplete: "address-level2" },
+  { key: "address_state", label: "UF", autoComplete: "address-level1", placeholder: "SC" },
+];
+
+export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Element {
+  const [pending, start] = useTransition();
+  const [kind, setKind] = useState<Kind>("individual");
+  const [values, setValues] = useState<PreRegistrationData>({});
+  const [website, setWebsite] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  function submit(event: React.FormEvent): void {
+    event.preventDefault();
+    const data: PreRegistrationData = { kind };
+    for (const field of FIELDS) {
+      if (field.kind && field.kind !== kind) continue;
+      const value = values[field.key];
+      if (value && value.trim()) data[field.key] = value.trim();
+    }
+    const checked = validatePreRegistrationData(data);
+    if ("error" in checked) { setError(checked.error); return; }
+    setError(null);
+    start(async () => {
+      const result = await submitPreRegistrationAction(token, { ...checked.data, website });
+      if ("error" in result) { setError(result.error); return; }
+      setDone(true);
+    });
+  }
+
+  if (done) {
+    return (
+      <section className="form-section" role="status">
+        <h2>Cadastro enviado</h2>
+        <p>Obrigado! A equipe do Informativo Regional vai conferir os dados e entrará em contato se precisar.</p>
+      </section>
+    );
+  }
+
+  return (
+    <form className="form-section pre-cadastro-form" onSubmit={submit} noValidate>
+      <p className="helper-text">
+        Preencha os seus dados cadastrais. Depois do envio, a nossa equipe confere as informações. Este link é individual,
+        vale por 72 horas e pode ser usado uma única vez.
+      </p>
+      <div className="cadastro-segmented" role="group" aria-label="Tipo de cadastro">
+        <button type="button" className={`cadastro-segmented-btn${kind === "individual" ? " is-active" : ""}`} aria-pressed={kind === "individual"}
+          disabled={pending} onClick={() => setKind("individual")}>Pessoa física</button>
+        <button type="button" className={`cadastro-segmented-btn${kind === "company" ? " is-active" : ""}`} aria-pressed={kind === "company"}
+          disabled={pending} onClick={() => setKind("company")}>Empresa</button>
+      </div>
+      <div className="pre-cadastro-grid">
+        {FIELDS.filter((field) => !field.kind || field.kind === kind).map((field) => (
+          <label key={field.key} className="form-field">
+            <span className="field-label">{field.label}{field.required ? " *" : ""}</span>
+            <input type={field.type ?? "text"} inputMode={field.inputMode} autoComplete={field.autoComplete ?? "off"}
+              placeholder={field.placeholder} required={field.required} maxLength={200} disabled={pending}
+              value={values[field.key] ?? ""} onChange={(e) => setValues({ ...values, [field.key]: e.target.value })} />
+          </label>
+        ))}
+      </div>
+      {/* Campo-isca: invisível para pessoas, não deve ser preenchido. */}
+      <label className="pre-cadastro-hp" aria-hidden="true">
+        Site<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+      </label>
+      {error ? <p role="alert" className="form-error">{error}</p> : null}
+      <div className="form-actions">
+        <button type="submit" className="form-action-primary" disabled={pending}>{pending ? "Enviando..." : "Enviar cadastro"}</button>
+      </div>
+      <p className="helper-text">Os dados são usados somente para o seu cadastro no Informativo Regional.</p>
+    </form>
+  );
+}

@@ -22,7 +22,8 @@ test("servidor: cada rede exige a própria permissão (Server Actions e dados do
   const fb = read("../src/app/sistema/editorial/materias/socialActions.ts");
   const ig = read("../src/app/sistema/editorial/materias/instagramActions.ts");
   assert.equal((fb.match(/checkModuleAction\("editorial", "facebook_publicar"\)/g) ?? []).length, 3);
-  assert.equal((ig.match(/checkModuleAction\("editorial", "instagram_publicar"\)/g) ?? []).length, 2);
+  // 05/12/2026: + cancelInstagramShare (agendamento). advanceSocialShare escolhe a permissão pela rede.
+  assert.equal((ig.match(/checkModuleAction\("editorial", "instagram_publicar"\)/g) ?? []).length, 3);
   assert.doesNotMatch(fb + ig, /materias_publicar/);
   const panel = read("../src/lib/social/socialPanelData.server.ts");
   assert.match(panel, /p_action: "facebook_publicar"/);
