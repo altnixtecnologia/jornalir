@@ -5,10 +5,10 @@ import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { archiveNfseDocuments, archivePendingNfseNotes, type ArchiveDeps } from "../src/lib/nfse/archiveNfseDocuments";
 import { runNfseDeliveryBatch, isNfseArchiveEnabled, type DeliveryWorkerDeps } from "../src/lib/nfse/deliveryWorker";
-import { EmailOutcomeUncertainError, EmailRejectedByProviderError } from "../src/lib/nfse/resendDelivery";
+import { EmailOutcomeUncertainError, EmailRejectedByProviderError } from "../src/lib/nfse/brevoDelivery";
 import { fiscalRecipient, canManuallyResend } from "../src/lib/nfse/deliveryPolicy";
 import { STAFF_MODULE_ACTIONS } from "../src/lib/permissions/staffPermissionsCatalog";
-import { handleResendWebhook } from "../src/lib/nfse/resendWebhookHandler";
+import { handleBrevoWebhook } from "../src/lib/nfse/brevoWebhookHandler";
 
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
@@ -251,7 +251,7 @@ test("mais de 50 notas: claim alcança documentos antigos e não repete as 3 fal
 
 test("arquivamento independe do e-mail: o lote nunca envia nada, e o cron exige só R2 + liberação fiscal", () => {
   const archive = src("lib/nfse/archiveNfseDocuments.ts"); const worker = src("lib/nfse/deliveryWorker.ts"); const cron = src("app/api/cron/nfse-delivery/route.ts");
-  assert.doesNotMatch(archive, /sendFiscalEmail|resendDelivery|isNfseEmailConfigured/);
+  assert.doesNotMatch(archive, /sendFiscalEmail|brevoDelivery|isNfseEmailConfigured/);
   const archGate = worker.slice(worker.indexOf("export function isNfseArchiveEnabled"), worker.indexOf("export function isNfseDeliveryEnabled"));
   assert.match(archGate, /NFSE_AVAILABLE_IN_THIS_RELEASE/); assert.match(archGate, /NFSE_ARCHIVE_ENABLED/); assert.match(archGate, /isNfseR2Configured/);
   assert.doesNotMatch(archGate, /isNfseEmailConfigured/);
@@ -282,11 +282,11 @@ test("entrega: arquiva, envia PDF+XML originais UMA vez e registra aceito com o 
   assert.deepEqual(w.sent[0].attachments.map((a: any) => a.contentType).sort(), ["application/pdf", "application/xml"]);
   assert.ok(w.sent[0].attachments.find((a: any) => a.contentType === "application/xml").bytes.equals(Buffer.from('<NFSe id="n1"/>')));
   const row = w.db.tables.nfse_delivery_attempts[0];
-  assert.equal(row.status, "accepted"); assert.equal(row.provider, "resend"); assert.equal(row.provider_message_id, "re-msg-1");
+  assert.equal(row.status, "accepted"); assert.equal(row.provider, "brevo"); assert.equal(row.provider_message_id, "re-msg-1");
   assert.match(row.response_summary, /ainda não confirmada/); assert.equal(row.delivered_at, undefined);
   assert.equal(assetsOf(w.db, "n1").length, 3);
 });
-test("fluxo integrado: XML e PDF no R2 -> e-mail aceito -> webhook Resend assinado -> entregue -> bounce sem regressao", async () => {
+test("fluxo integrado: XML e PDF no R2 -> e-mail aceito -> webhook Brevo autenticado -> entregue -> bounce sem regressao", async () => {
   const w = workerSetup();
   const out = await runNfseDeliveryBatch(w.admin, w.deps);
   assert.deepEqual(out.outcomes, ["accepted"]);
@@ -294,30 +294,23 @@ test("fluxo integrado: XML e PDF no R2 -> e-mail aceito -> webhook Resend assina
   assert.equal(assetsOf(w.db, "n1").length, 3);
   assert.equal(w.db.tables.nfse_delivery_attempts[0].status, "accepted");
 
-  const secret = "whsec_" + Buffer.from("segredo-local-para-assinatura-de-teste").toString("base64");
+  const secret = "segredo-local-brevo-de-teste";
   const nowMs = Date.UTC(2026, 10, 15, 15, 0, 0);
-  const ts = String(Math.floor(nowMs / 1000));
   const webhook = async (kind: string) => {
-    const rawBody = JSON.stringify({ type: kind, created_at: new Date(nowMs).toISOString(), data: { email_id: "re-msg-1", to: ["cliente@exemplo.test"] } });
-    const id = "msg-" + kind.replace(/\./g, "-");
-    const signature = "v1," + createHmac("sha256", Buffer.from(secret.slice(6), "base64"))
-      .update(id + "." + ts + "." + rawBody).digest("base64");
-    return handleResendWebhook({
-      rawBody, headers: { id, timestamp: ts, signature }, secret,
-      getAdmin: () => w.admin, nowMs,
-    });
+    const rawBody = JSON.stringify({ event: kind, email: "cliente@exemplo.test", "message-id": "re-msg-1", ts_event: Math.floor(nowMs / 1000) });
+    return handleBrevoWebhook({ rawBody, authorization: "Bearer " + secret, secret, getAdmin: () => w.admin, nowMs });
   };
 
-  assert.equal((await webhook("email.delivered")).status, 200);
+  assert.equal((await webhook("delivered")).status, 200);
   const row = w.db.tables.nfse_delivery_attempts[0];
   assert.equal(row.status, "delivered");
   assert.ok(row.delivered_at);
   const firstDeliveredAt = row.delivered_at;
-  assert.equal((await webhook("email.delivered")).status, 200, "webhook repetido e idempotente");
+  assert.equal((await webhook("delivered")).status, 200, "webhook repetido e idempotente");
   assert.equal(row.delivered_at, firstDeliveredAt);
-  assert.equal((await webhook("email.bounced")).status, 200);
+  assert.equal((await webhook("hard_bounce")).status, 200);
   assert.equal(row.status, "bounced", "bounce tardio prevalece sobre entregue");
-  assert.equal((await webhook("email.delivered")).status, 200);
+  assert.equal((await webhook("delivered")).status, 200);
   assert.equal(row.status, "bounced", "entrega tardia nao reverte devolucao");
   assert.equal((await runNfseDeliveryBatch(w.admin, w.deps)).processed, 0, "webhook nunca dispara reenvio");
   assert.equal(w.sent.length, 1);

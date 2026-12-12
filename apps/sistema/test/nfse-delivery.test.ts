@@ -46,7 +46,7 @@ test("webhook Resend/Svix: somente assinatura valida e janela temporal correta",
 });
 test("entrega nunca libera emissão oficial ou e-mail apenas por variável",()=>{
   const worker=src("lib/nfse/deliveryWorker.ts");
-  const provider=src("lib/nfse/resendDelivery.ts");
+  const provider=src("lib/nfse/brevoDelivery.ts");
   const api=src("app/api/cron/nfse-delivery/route.ts");
   const confirm=src("app/api/webhooks/nfse-email/route.ts");
   const actions=src("app/sistema/nfse/notas/[id]/delivery-actions.ts");
@@ -55,7 +55,8 @@ test("entrega nunca libera emissão oficial ou e-mail apenas por variável",()=>
   assert.match(worker,/process\.env\.NFSE_DELIVERY_ENABLED === "true"/);
   assert.match(worker,/\.eq\("status","queued"\)/);
   assert.match(worker,/\.eq\("id",row\.id\)\.eq\("status","queued"\)/);
-  assert.match(provider,/Idempotency-Key/);
+  assert.match(provider,/sendBrevoEmail/);
+  assert.doesNotMatch(provider,/api\.resend\.com/);
   assert.match(api,/authorization/);
   assert.match(confirm,/handleResendWebhook/);
   assert.match(src("lib/nfse/resendWebhookHandler.ts"),/verifyResendWebhook/);

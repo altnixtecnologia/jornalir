@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { createSupabaseAdminClient } from "../supabase/admin";
 import { getVerificationUrl } from "./publicVerification";
+import { parseSender, sendBrevoEmail } from "../email/brevo";
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
 type Modality = "institutional" | "commercial";
@@ -126,9 +127,10 @@ async function finalPdfBytes(admin: Admin, document: FinalDocument): Promise<Buf
 }
 
 async function sendFinalEmail(admin: Admin, job: SignatureDeliveryJob): Promise<string> {
-  const apiKey = process.env.SIGNATURE_EMAIL_API_KEY?.trim();
-  const from = process.env.SIGNATURE_EMAIL_FROM?.trim();
-  if (!apiKey || !from) throw new DefiniteDeliveryError("Provedor de e-mail de assinatura não configurado.");
+  // Provedor: BREVO (Resend suspenso em 2026-12; sem fallback). Remetente existente preservado (SIGNATURE_EMAIL_FROM).
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  const sender = parseSender(process.env.SIGNATURE_EMAIL_FROM, "Informativo Regional");
+  if (!apiKey || !sender) throw new DefiniteDeliveryError("Provedor de e-mail de assinatura não configurado.");
   const record = await finalDocument(admin, job);
   const pdf = await finalPdfBytes(admin, record);
   const url = getVerificationUrl(job.modality, record.verificationInvitationId);
@@ -147,33 +149,25 @@ ${validation}
 <p style="font-size:13px;color:#64748b">Esta mensagem é transacional, referente a um documento já assinado. Não solicita senha, CPF, pagamentos ou novos aceites.</p>
 <p style="font-size:13px;color:#64748b">Informativo Regional</p>
 </td></tr></table></body></html>`;
-  const body = {
-    from,
-    to: [record.email],
+  const result = await sendBrevoEmail({
+    sender,
+    to: [{ email: record.email }],
     subject: "Documento concluído - Informativo Regional",
-    html,
-    attachments: [{ filename: "contrato-assinado.pdf", content: pdf.toString("base64") }],
-  };
-  let response: Response;
-  try {
-    response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-      signal: AbortSignal.timeout(20000),
-    });
-  } catch {
-    throw new UncertainDeliveryError("Resposta do provedor de e-mail não confirmada.");
-  }
-  if (!response.ok) {
-    const message = "E-mail retornou HTTP " + response.status;
-    if (response.status >= 500 || response.status === 429) throw new UncertainDeliveryError(message);
+    htmlContent: html,
+    attachment: [{ name: "contrato-assinado.pdf", content: pdf }],
+    tags: ["assinatura-final"],
+    anonymizeTracking: true,
+  }, { apiKey, timeoutMs: 20_000 });
+  if (!result.ok) {
+    // Timeout/rede, 429 e 5xx: o Brevo PODE ter aceitado => incerto (sem reenvio automatico). Demais: definitivo.
+    const message = "E-mail retornou " + (result.status ? "HTTP " + result.status : result.kind);
+    if (result.kind === "ambiguous" || result.kind === "rate_limited" || result.kind === "temporary") {
+      throw new UncertainDeliveryError(message);
+    }
     throw new DefiniteDeliveryError(message);
   }
-  const json = await response.json().catch(() => null) as { id?: string } | null;
-  if (!json?.id) throw new UncertainDeliveryError("E-mail sem identificador de confirmação.");
-  return json.id;
+  if (!result.messageId) throw new UncertainDeliveryError("E-mail sem identificador de confirmação.");
+  return result.messageId;
 }
 
 async function sendStaffTelegram(job: SignatureDeliveryJob): Promise<string> {

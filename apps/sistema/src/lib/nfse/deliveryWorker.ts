@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { NFSE_AVAILABLE_IN_THIS_RELEASE } from "../release/releasePolicy";
 import { archiveNfseDocuments } from "./archiveNfseDocuments";
 import { readNfseDocument } from "../../providers/r2/nfseDocuments.r2";
-import { sendFiscalEmail, EmailOutcomeUncertainError, EmailRejectedByProviderError, isNfseEmailConfigured } from "./resendDelivery";
+import { sendFiscalEmail, EmailOutcomeUncertainError, EmailRejectedByProviderError, isNfseEmailConfigured, NFSE_EMAIL_PROVIDER } from "./brevoDelivery";
 import { isNfseR2Configured } from "../../providers/r2/nfseDocuments.r2";
 import { createIssuedNoteRepositorySupabase } from "../../providers/supabase/nfseIssuedNoteRepository.supabase";
 
@@ -26,7 +26,7 @@ const defaultDeps: DeliveryWorkerDeps = {
 };
 
 /** Arquivamento exige liberacao fiscal, producao, flag propria e R2;
- *  nao depende da flag de envio nem das credenciais Resend. */
+ *  nao depende da flag de envio nem das credenciais Brevo. */
 export function isNfseArchiveEnabled(): boolean {
   return NFSE_AVAILABLE_IN_THIS_RELEASE &&
     process.env.VERCEL_ENV === "production" &&
@@ -90,7 +90,7 @@ export async function runNfseDeliveryBatch(
         ],
       });
       await settle(admin,row.id,{
-        status:"accepted",provider:"resend",provider_message_id:sent.providerMessageId,
+        status:"accepted",provider:NFSE_EMAIL_PROVIDER,provider_message_id:sent.providerMessageId,
         accepted_at:new Date().toISOString(),
         response_summary:"Provedor aceitou a mensagem; entrega ao destinatário ainda não confirmada.",
       });

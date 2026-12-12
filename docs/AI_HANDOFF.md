@@ -4,6 +4,12 @@ Este arquivo é atualizado ao final de CADA fase a partir da Fase 35. Curto, dir
 
 ---
 
+## Migração Resend -> Brevo (2026-12-12)
+
+Branch `feat/brevo-migracao-20261212` (local, sem push). E-mail fiscal (NFS-e) e entrega final de contratos passam a usar Brevo (`BREVO_API_KEY`, `BREVO_WEBHOOK_SECRET`; remetentes `NFSE_EMAIL_FROM`/`SIGNATURE_EMAIL_FROM`). Novo webhook `/api/webhooks/brevo-email` (Bearer); rota Resend preservada só como histórico. Sem migration. Detalhes, contrato do webhook, ordem de publicação e rollback: `docs/BREVO-MIGRACAO-20261212.md`. O Resend está suspenso: nunca usar como fallback.
+
+---
+
 ## Correção operacional — redeploy verificável do Preview do painel
 
 **HEAD/commit:** `1cff1ab` (branch `feature/painel-editorial-operacional-20260927`, sem alteração de código — só o redeploy)
