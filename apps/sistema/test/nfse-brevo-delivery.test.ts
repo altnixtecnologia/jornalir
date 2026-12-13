@@ -82,8 +82,20 @@ test("8 anexo: extensao fora da lista ou acima do limite => rejeitado localmente
   await rejects(sendFiscalEmail(input({ attachments: [
     { filename: "x.exe", contentType: "application/pdf", bytes: pdf }, { filename: "n.xml", contentType: "application/xml", bytes: xml }] })), EmailRejectedByProviderError);
   await rejects(sendFiscalEmail(input({ attachments: [
-    { filename: "grande.pdf", contentType: "application/pdf", bytes: Buffer.alloc(5 * 1024 * 1024, 1) }, { filename: "n.xml", contentType: "application/xml", bytes: xml }] })), EmailRejectedByProviderError);
+    { filename: "grande.pdf", contentType: "application/pdf", bytes: Buffer.alloc(13 * 1024 * 1024, 1) }, { filename: "n.xml", contentType: "application/xml", bytes: xml }] })), EmailRejectedByProviderError);
   assert.equal(calls.length, 0);
+});
+test("anexos: PDF de 10 MB (limite do contrato) e valido; total acima do limite configuravel e rejeitado; env respeita 1..14 MiB", async () => {
+  const big = Buffer.alloc(10 * 1024 * 1024, 7);
+  await sendFiscalEmail(input({ attachments: [{ filename: "c.pdf", contentType: "application/pdf", bytes: big }, { filename: "n.xml", contentType: "application/xml", bytes: xml }] }));
+  assert.equal(calls.length, 1);
+  await rejects(sendFiscalEmail(input({ attachments: [{ filename: "c.pdf", contentType: "application/pdf", bytes: big }, { filename: "d.pdf", contentType: "application/pdf", bytes: Buffer.alloc(3 * 1024 * 1024, 1) }, { filename: "n.xml", contentType: "application/xml", bytes: xml }] })), EmailRejectedByProviderError);
+  assert.equal(calls.length, 1);
+  const { brevoAttachmentsLimit } = await import("../src/lib/email/brevo");
+  assert.equal(brevoAttachmentsLimit({}), 12 * 1024 * 1024);
+  assert.equal(brevoAttachmentsLimit({ BREVO_MAX_ATTACHMENTS_BYTES: "999999999" }), 14 * 1024 * 1024);
+  assert.equal(brevoAttachmentsLimit({ BREVO_MAX_ATTACHMENTS_BYTES: "10" }), 1024 * 1024);
+  assert.equal(brevoAttachmentsLimit({ BREVO_MAX_ATTACHMENTS_BYTES: "abc" }), 12 * 1024 * 1024);
 });
 test("4/5/6/7 classificacao: 400/401/403/422 = rejeitado; 429/5xx/rede/timeout/JSON ruim/sem id = INCERTO", async () => {
   for (const status of [400, 401, 403, 422]) { reply = async () => new Response("{}", { status }); await rejects(sendFiscalEmail(input()), EmailRejectedByProviderError); }

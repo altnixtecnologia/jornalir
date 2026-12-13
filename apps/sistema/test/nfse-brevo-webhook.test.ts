@@ -149,7 +149,7 @@ test("17 historico Resend preservado: rota/handler antigos continuam, sem envio;
   const oldRoute = src("app/api/webhooks/nfse-email/route.ts");
   assert.match(oldRoute, /handleResendWebhook/);
   const newRoute = src("app/api/webhooks/brevo-email/route.ts");
-  assert.match(newRoute, /handleBrevoWebhook/); assert.match(newRoute, /BREVO_WEBHOOK_SECRET/);
+  assert.match(newRoute, /handleBrevoWebhook/); assert.match(newRoute, /x-altnix-webhook-token/); assert.match(newRoute, /BREVO_WEBHOOK_SECRET/);
   assert.doesNotMatch(newRoute, /searchParams|nextUrl\.search/);
   const handler = src("lib/nfse/brevoWebhookHandler.ts");
   assert.doesNotMatch(handler.split(/\r?\n/).filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join("\n"), /svix|RESEND/i);

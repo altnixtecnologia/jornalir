@@ -6,8 +6,21 @@
 export const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 export const BREVO_DEFAULT_TIMEOUT_MS = 10_000;
 export const BREVO_MAX_RECIPIENTS = 50;
-export const BREVO_MAX_ATTACHMENT_BYTES = 4 * 1024 * 1024;   // conservador: o total nao e documentado pelo Brevo
-export const BREVO_MAX_ATTACHMENTS_TOTAL_BYTES = 8 * 1024 * 1024;
+// Limite oficial do Brevo para e-mail transacional: 20 MB no total (conteudo + anexos) —
+// https://help.brevo.com/hc/pt/articles/4402811730962. Base64 infla ~33% (MIME ~37%), entao o total de
+// anexos BRUTOS padrao e 12 MiB (~16,5 MB codificados + corpo, abaixo de 20 MB). Configuravel por
+// BREVO_MAX_ATTACHMENTS_BYTES (limitado a 1..14 MiB). Anexo individual pode usar todo o total.
+export const BREVO_DEFAULT_ATTACHMENTS_BYTES = 12 * 1024 * 1024;
+export const BREVO_MIN_ATTACHMENTS_BYTES = 1 * 1024 * 1024;
+export const BREVO_MAX_CONFIGURABLE_ATTACHMENTS_BYTES = 14 * 1024 * 1024;
+/** Teto da mensagem codificada (anexos em base64 + HTML + texto + envelope JSON), abaixo dos 20 MB oficiais. */
+export const BREVO_MAX_ENCODED_MESSAGE_BYTES = 19_000_000;
+const ENVELOPE_OVERHEAD_BYTES = 16 * 1024;
+export function brevoAttachmentsLimit(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.BREVO_MAX_ATTACHMENTS_BYTES);
+  if (!Number.isFinite(n) || n <= 0) return BREVO_DEFAULT_ATTACHMENTS_BYTES;
+  return Math.min(BREVO_MAX_CONFIGURABLE_ATTACHMENTS_BYTES, Math.max(BREVO_MIN_ATTACHMENTS_BYTES, Math.floor(n)));
+}
 const ALLOWED_ATTACHMENT_EXTENSIONS = new Set([
   "pdf", "xml", "txt", "csv", "png", "jpg", "jpeg", "gif", "zip", "doc", "docx", "xls", "xlsx", "ics", "html", "htm",
 ]);
@@ -103,17 +116,21 @@ export function buildBrevoPayload(mail: TransactionalEmail): BuiltBrevoPayload {
     if (Object.keys(h).length) body.headers = h;
   }
   if (mail.attachment?.length) {
+    const limit = brevoAttachmentsLimit();
     let total = 0;
     body.attachment = mail.attachment.map((a) => {
       const name = String(a?.name ?? "");
       if (!name || /[\\/\r\n]/.test(name) || !ALLOWED_ATTACHMENT_EXTENSIONS.has(attachmentExtension(name))) fail("attachment_name");
       const bytes = typeof a.content === "string" ? Buffer.byteLength(a.content, "base64") : a.content.byteLength;
-      if (bytes <= 0 || bytes > BREVO_MAX_ATTACHMENT_BYTES) fail("attachment_size");
+      if (bytes <= 0 || bytes > limit) fail("attachment_size");
       total += bytes;
-      if (total > BREVO_MAX_ATTACHMENTS_TOTAL_BYTES) fail("attachment_total");
+      if (total > limit) fail("attachment_total");
       return { name, content: typeof a.content === "string" ? a.content : Buffer.from(a.content).toString("base64") };
     });
   }
+  const encoded = ((body.attachment as { content: string }[] | undefined) ?? []).reduce((n, a) => n + a.content.length, 0)
+    + (mail.htmlContent?.length ?? 0) + (mail.textContent?.length ?? 0) + ENVELOPE_OVERHEAD_BYTES;
+  if (encoded > BREVO_MAX_ENCODED_MESSAGE_BYTES) fail("message_size");
   return body;
 }
 
