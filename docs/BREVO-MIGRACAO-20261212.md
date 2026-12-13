@@ -53,3 +53,20 @@ No painel Brevo (Transactional > Settings > Webhooks) ou via `POST /v3/webhooks`
 
 ## Rollback
 Não usar o Resend. Para conter: desligar `NFSE_DELIVERY_ENABLED` (e/ou `SIGNATURE_DELIVERY_ENABLED`), que já bloqueiam qualquer envio; ou remover `BREVO_API_KEY` (envio vira falha controlada, tentativas ficam `failed`, nada é simulado). O deploy anterior continua disponível na Vercel, mas depende do Resend suspenso e portanto não envia.
+
+## Configuração definitiva do webhook (executar só depois do deploy; nada foi criado)
+As chaves de API (`jornalir-api`) **não têm permissão** de webhooks (HTTP 403 em leitura): criar pelo painel do Brevo (Transactional > Settings > Webhooks) ou com uma chave de gestão separada, a critério do proprietário.
+- URL: `https://controle.altnix.com.br/api/webhooks/brevo-email` (domínio do IR Controle; confirmar que é o de produção do projeto `jornalir-sistema`).
+- Tipo: transactional. Eventos: delivered, hard bounce, soft bounce, blocked, spam, invalid email, deferred, error (request/opened/click dispensáveis).
+- Autenticação: Bearer com o valor de `BREVO_WEBHOOK_SECRET` (cofre `sistema.env.dpapi`). Se o painel/API aceitar cabeçalho customizado, usar `X-Altnix-Webhook-Token` com o mesmo valor.
+- Homologação antes de ligar a entrega fiscal: enviar UM e-mail de teste autorizado (caixa da equipe, fora do fluxo fiscal), conferir no log da Vercel um 200 do handler e que um evento `delivered` real chegou com o cabeçalho esperado. Só então definir `NFSE_DELIVERY_ENABLED=true` (e, para contratos, `SIGNATURE_DELIVERY_ENABLED=true`).
+
+## Sequência de publicação coordenada (nada executado)
+1. Exportar backup portátil com `-IncluirTodos`; backup/consulta dos bancos.
+2. Migrations Informativo (`20261210120000`, `20261211120000`, `20261212120000`); Jornal IR: nenhuma.
+3. Variáveis de servidor na Vercel: Informativo (`BREVO_API_KEY`, `BREVO_EMAIL_FROM`, `BREVO_EMAIL_FROM_NAME`); Jornal IR (`BREVO_API_KEY`, `BREVO_WEBHOOK_SECRET`, `NFSE_EMAIL_FROM`, `SIGNATURE_EMAIL_FROM`; flags de entrega **desligadas**). Sem SMTP na Vercel.
+4. Deploy do Jornal IR (webhook precisa existir no ar) e do Informativo.
+5. SMTP do Supabase: Informativo (trocar Resend por Brevo) e, por decisão, Jornal IR; testar recuperação de senha, convite e OTP em caixa da equipe.
+6. Criar o webhook no Brevo e homologar o callback; só então ligar as flags de entrega fiscal/contratos.
+7. Teste real do link mágico do portal (inspecionar o destino do link) e dos e-mails de Auth.
+8. Homologação do APK 0.2.21/221; limpeza do histórico de testes em procedimento separado.
