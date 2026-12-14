@@ -9,7 +9,7 @@ import { DigitalExportControl } from "../../../../features/clientes/DigitalExpor
 import { FamilyAndRelatedPersonsControl } from "../../../../features/clientes/FamilyAndRelatedPersonsControl";
 import { CompletionLinkControl } from "../../../../features/clientes/CompletionLinkControl";
 import { ClientPreRegistrationPanel, type ClientPreRegistrationView } from "../../../../features/clientes/ClientPreRegistrationPanel";
-import { isPreRegistrationStage, type PreRegistrationData, type PreRegistrationSendStatus } from "../../../../lib/clientes/preRegistration";
+import { formatBrazilPhoneDisplay, isPreRegistrationStage, type PreRegistrationData, type PreRegistrationSendStatus } from "../../../../lib/clientes/preRegistration";
 import { getClientService } from "../../../../composition/clientes";
 import { getSubscriptionService } from "../../../../composition/assinaturas";
 import { getContractService, getReceivableService, getClientCreditService } from "../../../../composition/financeiro";
@@ -253,9 +253,9 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
       <section className="form-section">
         <h2>Contatos</h2>
         <div className="form-grid">
-          <Field label="Telefone principal" value={client.phonePrimary} />
-          <Field label="Telefone secundário" value={client.phoneSecondary} />
-          <Field label="WhatsApp" value={client.whatsapp} />
+          <Field label="Telefone principal" value={formatBrazilPhoneDisplay(client.phonePrimary)} />
+          <Field label="Telefone secundário" value={formatBrazilPhoneDisplay(client.phoneSecondary)} />
+          <Field label="WhatsApp" value={formatBrazilPhoneDisplay(client.whatsapp)} />
           <Field label="E-mail" value={client.email} />
           <Field label="E-mail fiscal" value={client.fiscalEmail || client.email} />
         </div>
@@ -331,6 +331,15 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
           dashboard, só os números essenciais para dar contexto rápido
           na tela do cliente. Publicidade e histórico de relacionamento
           continuam pendentes de fases futuras. */}
+      {preRegistrationOpen ? (
+        <section className="form-section form-section--compact">
+          <h2>Comercial e financeiro</h2>
+          <p className="helper-text">
+            Contratações, serviços, cobranças e resumo financeiro ficam disponíveis depois que o cadastro for concluído.
+            Até lá, nada comercial ou financeiro é criado para este cliente.
+          </p>
+        </section>
+      ) : (<>
       <section className="form-section form-section--compact">
         <h2>Resumo financeiro</h2>
         <div className="form-grid">
@@ -427,6 +436,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
           )}
         </section>
       ) : null}
+      </>)}
     </>
   );
 }

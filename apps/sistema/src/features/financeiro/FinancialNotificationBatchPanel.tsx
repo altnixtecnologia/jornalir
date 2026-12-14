@@ -106,25 +106,32 @@ export function FinancialNotificationBatchPanel({ providerReady, templates }: { 
   return (
     <div className="article-step-layout">
       <section>
-        {!providerReady ? <p className="form-error" role="alert">WhatsApp Cloud API não configurada neste ambiente: o envio está indisponível.</p> : null}
+        {!providerReady ? (
+          <p className="notice-pending" role="status">
+            <strong>Configuração pendente.</strong> O WhatsApp oficial não está configurado neste ambiente; o envio está indisponível até a configuração ser concluída.
+          </p>
+        ) : null}
         {providerReady && template && !template.configured ? (
-          <p className="form-error" role="alert">
-            Template não configurado para este tipo. É necessário um modelo aprovado na Meta (nome sugerido: <strong>{template.proposedName}</strong>); sem ele o envio permanece desligado.
+          <p className="notice-pending" role="status">
+            <strong>Configuração pendente.</strong> Este tipo de mensagem ainda não tem modelo liberado na Meta (nome previsto: <strong>{template.proposedName}</strong>).
+            Enquanto isso, o envio deste tipo permanece desligado; os demais tipos não são afetados.
           </p>
         ) : null}
 
         <div className="filter-bar">
-          <label>Tipo de mensagem
+          <label className="filter-bar__field filter-bar__field--kind"><span className="field-label">Tipo de mensagem</span>
             <select value={kind} onChange={(e) => { setKind(e.target.value as BatchKind); setRows([]); setSelected(new Set()); setResults([]); setBatchId(null); }}>
               {(Object.keys(BATCH_KIND_LABEL) as BatchKind[]).map((k) => <option key={k} value={k}>{BATCH_KIND_LABEL[k]}</option>)}
             </select>
           </label>
-          <label>{kind === "billing" ? "Vencimento de" : kind === "confirmation" ? "Pago de" : "Recibo de"}
+          <label className="filter-bar__field"><span className="field-label">{kind === "billing" ? "Vencimento de" : kind === "confirmation" ? "Pago de" : "Recibo de"}</span>
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </label>
-          <label>até<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-          <label>Cliente ou referência<input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar" /></label>
-          <button type="button" onClick={search_} disabled={pending}>Buscar</button>
+          <label className="filter-bar__field"><span className="field-label">Até</span>
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="filter-bar__field filter-bar__field--search"><span className="field-label">Cliente ou referência</span>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Digite para filtrar" /></label>
+          <button type="button" className="form-action-primary filter-bar__submit" onClick={search_} disabled={pending}>{pending ? "Buscando..." : "Buscar"}</button>
         </div>
         {error ? <p className="form-error" role="alert">{error}</p> : null}
 

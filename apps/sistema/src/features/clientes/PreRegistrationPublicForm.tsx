@@ -4,7 +4,7 @@
 // serviços, valores, descontos, vencimentos e condições comerciais não existem aqui (definidos pela equipe).
 import { useState, useTransition } from "react";
 import { submitPreRegistrationAction } from "../../app/pre-cadastro/actions";
-import { validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
+import { maskBrazilPhoneInput, validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
 
 type Kind = "individual" | "company";
 interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; autoComplete?: string; placeholder?: string }
@@ -20,7 +20,7 @@ const FIELDS: FieldDef[] = [
   { key: "responsible_name", label: "Nome do responsável", kind: "company", autoComplete: "name" },
   { key: "email", label: "E-mail", required: true, type: "email", inputMode: "email", autoComplete: "email" },
   { key: "whatsapp", label: "WhatsApp", inputMode: "tel", autoComplete: "tel", placeholder: "(48) 99999-9999" },
-  { key: "phone_primary", label: "Outro telefone", inputMode: "tel", autoComplete: "tel" },
+  { key: "phone_primary", label: "Outro telefone", inputMode: "tel", autoComplete: "tel", placeholder: "(48) 3333-3333" },
   { key: "address_zip", label: "CEP", inputMode: "numeric", autoComplete: "postal-code", placeholder: "00000-000" },
   { key: "address_street", label: "Rua", autoComplete: "address-line1" },
   { key: "address_number", label: "Número" },
@@ -29,6 +29,8 @@ const FIELDS: FieldDef[] = [
   { key: "address_city", label: "Cidade", autoComplete: "address-level2" },
   { key: "address_state", label: "UF", autoComplete: "address-level1", placeholder: "SC" },
 ];
+
+const isPhoneField = (key: keyof PreRegistrationData): boolean => key === "whatsapp" || key === "phone_primary";
 
 export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Element {
   const [pending, start] = useTransition();
@@ -82,8 +84,9 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
           <label key={field.key} className="form-field">
             <span className="field-label">{field.label}{field.required ? " *" : ""}</span>
             <input type={field.type ?? "text"} inputMode={field.inputMode} autoComplete={field.autoComplete ?? "off"}
-              placeholder={field.placeholder} required={field.required} maxLength={200} disabled={pending}
-              value={values[field.key] ?? ""} onChange={(e) => setValues({ ...values, [field.key]: e.target.value })} />
+              placeholder={field.placeholder} required={field.required} maxLength={isPhoneField(field.key) ? 15 : 200} disabled={pending}
+              value={values[field.key] ?? ""}
+              onChange={(e) => setValues({ ...values, [field.key]: isPhoneField(field.key) ? maskBrazilPhoneInput(e.target.value) : e.target.value })} />
           </label>
         ))}
       </div>

@@ -15,15 +15,14 @@ import {
   isWhatsappPreRegistrationTemplateConfigured, sendWhatsappPreRegistrationTemplate,
 } from "../../../../lib/financeiro/whatsappCloudProvider";
 import { failureKind } from "../../../../lib/notifications/whatsappErrors";
+import { databaseErrorMessage } from "../../../../lib/errors/databaseErrorMessage";
 
 type Result<T = unknown> = { error: string } | ({ ok: true } & T);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Erro de banco/PostgREST -> frase em português (PGRST202 e similares incluídos); diagnóstico só no log do servidor. */
 function dbMessage(error: { code?: string; message?: string } | null | undefined, fallback: string): string {
-  if (!error) return fallback;
-  if (error.code === "42501") return "Seu usuário não tem permissão para esta ação.";
-  if (error.code === "42883" || error.code === "42P01") return "Pré-cadastro ainda não disponível neste ambiente (migration pendente).";
-  return error.message || fallback;
+  return databaseErrorMessage(error, { context: "pre-cadastro", fallback, feature: "O pré-cadastro" });
 }
 
 function detailPath(clientId: string): string {
@@ -106,8 +105,8 @@ export async function sendPreRegistrationWhatsappAction(
     p_client: clientId, p_request: requestId, p_after_uncertain: afterUncertain === true,
   });
   if (begun.error) {
-    if (begun.error.code === "55000") return { error: begun.error.message, code: "uncertain_previous" };
-    if (begun.error.code === "55P03") return { error: begun.error.message, code: "in_progress" };
+    if (begun.error.code === "55000") return { error: dbMessage(begun.error, "O último envio ficou com resultado incerto. Confirme que conferiu com o cliente antes de enviar outro link."), code: "uncertain_previous" };
+    if (begun.error.code === "55P03") return { error: dbMessage(begun.error, "Já existe um envio em andamento para este cliente. Aguarde alguns instantes."), code: "in_progress" };
     return { error: dbMessage(begun.error, "Não foi possível preparar o envio. Nada foi enviado.") };
   }
   const reservation = begun.data as { replay?: boolean; status?: PreRegistrationSendStatus; token_id?: string; token?: string; whatsapp?: string } | null;

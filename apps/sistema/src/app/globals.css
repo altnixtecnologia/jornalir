@@ -9399,3 +9399,34 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
   .pre-cadastro-grid { grid-template-columns: 1fr 1fr; }
   .pre-cadastro-form .form-action-primary { width: auto; }
 }
+
+/* Correções de interface (13/12/2026): ficha/pré-cadastro e Avisos aos clientes. Só layout; sem identidade nova. */
+.pre-registration-panel .pre-registration-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin-top: 12px; align-items: start; }
+.pre-registration-panel .pre-registration-fields .form-field,
+.pre-registration-fields .form-field { margin-top: 0; min-width: 0; }
+.pre-registration-fields input,
+.pre-registration-fields select { max-width: 100%; box-sizing: border-box; }
+.pre-registration-fields__wide { grid-column: 1 / -1; }
+.pre-registration-fields--review { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pre-registration-panel textarea { max-width: 100%; box-sizing: border-box; resize: vertical; }
+.pre-registration-panel .materias-toolbar-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pre-registration-panel .helper-text { margin: 8px 0 0; }
+@media (max-width: 900px) { .pre-registration-fields--review { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .pre-registration-panel .pre-registration-fields,
+  .pre-registration-fields--review { grid-template-columns: minmax(0, 1fr); }
+}
+.pre-cadastro-grid .form-field { margin-top: 0; min-width: 0; }
+.pre-cadastro-page { overflow-wrap: anywhere; }
+
+.filter-bar { display: grid; grid-template-columns: minmax(180px, 1.1fr) repeat(2, minmax(140px, 0.8fr)) minmax(200px, 1.6fr) auto; gap: 12px 14px; align-items: end; margin: 14px 0 16px; }
+.filter-bar__field { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+.filter-bar__field .field-label { margin: 0; }
+.filter-bar__field input,
+.filter-bar__field select { width: 100%; box-sizing: border-box; height: 38px; min-height: 38px; border: 1px solid var(--line); border-radius: 3px; padding: 0 10px; font-size: 13px; font-family: inherit; color: var(--ink); background: #fffefa; }
+.filter-bar__submit { height: 38px; min-height: 38px; align-self: end; white-space: nowrap; }
+@media (max-width: 1100px) { .filter-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } .filter-bar__field--kind, .filter-bar__field--search { grid-column: 1 / -1; } .filter-bar__submit { justify-self: start; } }
+@media (max-width: 560px) { .filter-bar { grid-template-columns: minmax(0, 1fr); } .filter-bar__submit { width: 100%; justify-self: stretch; } }
+.notice-pending { margin: 0 0 14px; padding: 10px 14px; border: 1px solid #e6d9a8; border-left: 4px solid #c9a227; background: #fbf6e3; color: var(--ink); font-size: 13px; line-height: 1.5; border-radius: 3px; }
+.article-step-layout > section { min-width: 0; }
+.article-step-layout .materias-table { width: 100%; }

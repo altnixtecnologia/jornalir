@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { createPreRegistrationAction, sendPreRegistrationWhatsappAction } from "../../app/sistema/clientes/pre-cadastro/actions";
 import { notify } from "../../lib/feedback/notify";
-import { PRE_REGISTRATION_SEND_LABELS, validatePreRegistrationDraft } from "../../lib/clientes/preRegistration";
+import { maskBrazilPhoneInput, PRE_REGISTRATION_SEND_LABELS, validatePreRegistrationDraft } from "../../lib/clientes/preRegistration";
 import { PreRegistrationSendDialog } from "./PreRegistrationSendDialog";
 
 export function PreRegistrationCreateForm(): JSX.Element {
@@ -68,7 +68,7 @@ export function PreRegistrationCreateForm(): JSX.Element {
         de concluir. Empresa responsável, planos, serviços, valores, descontos, vencimentos e condições comerciais continuam
         sendo definidos somente pela equipe.
       </p>
-      <div className="form-grid">
+      <div className="form-grid pre-registration-fields">
         <label className="form-field">
           <span className="field-label">Nome ou identificação provisória</span>
           <input value={name} maxLength={160} required disabled={pending} autoComplete="off"
@@ -76,10 +76,10 @@ export function PreRegistrationCreateForm(): JSX.Element {
         </label>
         <label className="form-field">
           <span className="field-label">WhatsApp</span>
-          <input value={whatsapp} inputMode="tel" required disabled={pending} autoComplete="off"
-            placeholder="(48) 99999-9999" onChange={(e) => setWhatsapp(e.target.value)} />
+          <input value={whatsapp} inputMode="tel" required disabled={pending} autoComplete="off" maxLength={15}
+            placeholder="(48) 99999-9999" onChange={(e) => setWhatsapp(maskBrazilPhoneInput(e.target.value))} />
         </label>
-        <label className="form-field" style={{ gridColumn: "1 / -1" }}>
+        <label className="form-field pre-registration-fields__wide">
           <span className="field-label">Observações internas (opcional)</span>
           <textarea rows={3} maxLength={2000} value={notes} disabled={pending} onChange={(e) => setNotes(e.target.value)} />
           <span className="helper-text">Visíveis somente para a equipe. Nunca aparecem para o cliente.</span>

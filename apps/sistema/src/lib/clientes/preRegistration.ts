@@ -37,7 +37,31 @@ export function formatPreRegistrationWhatsapp(value: string | null | undefined):
   return national.length === 11 ? `(${national.slice(0, 2)}) ${national.slice(2, 7)}-${national.slice(7)}` : `(${national.slice(0, 2)}) ${national.slice(2, 6)}-${national.slice(6)}`;
 }
 
-export type PreRegistrationSendStatus = "accepted" | "failed" | "uncertain" | "sending";
+/**
+ * Máscara de digitação de telefone/WhatsApp brasileiro: `(XX) XXXXX-XXXX` (celular, 11 dígitos) ou `(XX) XXXX-XXXX`
+ * (fixo, 10 dígitos). Aplicada enquanto a pessoa digita ou cola; aceita +55/55 e zero de operadora. É só apresentação:
+ * o que vai ao banco continua sendo o número nacional normalizado (`normalizeBrazilWhatsappNumber`).
+ */
+export function maskBrazilPhoneInput(value: string | null | undefined): string {
+  let digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length > 11 && digits.startsWith("55")) digits = digits.slice(2);
+  digits = digits.replace(/^0+/, "").slice(0, 11);
+  if (!digits) return "";
+  if (digits.length <= 2) return `(${digits}`;
+  if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+  if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
+  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+/** Exibição de contato salvo (dígitos ou já formatado). Valor fora do padrão é mostrado como veio. */
+export function formatBrazilPhoneDisplay(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  if (!raw) return null;
+  const national = normalizeBrazilWhatsappNumber(raw);
+  return national ? maskBrazilPhoneInput(national) : raw;
+}
+
+export type PreRegistrationSendStatus ="accepted" | "failed" | "uncertain" | "sending";
 export const PRE_REGISTRATION_SEND_LABELS: Record<PreRegistrationSendStatus, string> = {
   accepted: "Enviado (aceito pela Meta)",
   failed: "Falhou (mensagem recusada)",

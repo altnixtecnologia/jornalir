@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from "../../../../lib/supabase/admin";
 import { checkFinanceAction } from "../../../../lib/permissions/checkFinanceAction";
 import { getAuditContext } from "../../../../lib/auth/getAuditContext";
 import { listReportExcludedReceivableIds } from "../../../../providers/supabase/receivableReportExclusion.supabase";
+import { databaseErrorMessage } from "../../../../lib/errors/databaseErrorMessage";
 import { isWhatsappCloudConfigured } from "../../../../lib/financeiro/whatsappCloudProvider";
 import { whatsappSender } from "../../../../lib/notifications/providerSender";
 import { processClaimed, saoPauloDate, type ClaimedRow, type Counts } from "../../../../lib/notifications/notificationDispatcher";
@@ -69,7 +70,7 @@ async function loadBase(db: SupabaseClient, kind: BatchKind, opts: { ids?: strin
     if (opts.from) q = q.gte("due_date", opts.from);
     if (opts.to) q = q.lte("due_date", opts.to);
     const { data, error } = await q;
-    if (error) return { error: "Não foi possível consultar os títulos." };
+    if (error) return { error: databaseErrorMessage(error, { context: "avisos.titulos", fallback: "Não foi possível consultar os títulos.", feature: "Esta consulta" }) };
     for (const r of data ?? []) { const b = toBase(r as Record<string, unknown>, { key: String((r as { id: string }).id), amount: Number((r as { balance: number }).balance) }); if (b) rows.push(b); }
   } else if (kind === "confirmation") {
     let q = db.from("payment_charges").select("receivable_id,amount,status,provider_charge_id,paid_at,payment_method").eq("status", "paid").order("paid_at", { ascending: false }).limit(MAX_ROWS);
@@ -77,11 +78,11 @@ async function loadBase(db: SupabaseClient, kind: BatchKind, opts: { ids?: strin
     if (opts.from) q = q.gte("paid_at", opts.from);
     if (opts.to) q = q.lte("paid_at", `${opts.to}T23:59:59-03:00`);
     const { data: charges, error } = await q;
-    if (error) return { error: "Não foi possível consultar os pagamentos." };
+    if (error) return { error: databaseErrorMessage(error, { context: "avisos.pagamentos", fallback: "Não foi possível consultar os pagamentos.", feature: "Esta consulta" }) };
     const ids = [...new Set((charges ?? []).map((c) => String(c.receivable_id)))];
     if (!ids.length) return rows;
     const { data: receivables, error: rerr } = await db.from("receivables_with_balance").select(RECEIVABLE_COLUMNS).in("id", ids);
-    if (rerr) return { error: "Não foi possível consultar os títulos." };
+    if (rerr) return { error: databaseErrorMessage(rerr, { context: "avisos.titulos", fallback: "Não foi possível consultar os títulos.", feature: "Esta consulta" }) };
     const byId = new Map((receivables ?? []).map((r) => [String((r as { id: string }).id), r as Record<string, unknown>]));
     const seen = new Set<string>();
     for (const c of charges ?? []) {
@@ -97,11 +98,11 @@ async function loadBase(db: SupabaseClient, kind: BatchKind, opts: { ids?: strin
     if (opts.from) q = q.gte("received_at", opts.from);
     if (opts.to) q = q.lte("received_at", `${opts.to}T23:59:59-03:00`);
     const { data: receipts, error } = await q;
-    if (error) return { error: "Não foi possível consultar os recibos." };
+    if (error) return { error: databaseErrorMessage(error, { context: "avisos.recibos", fallback: "Não foi possível consultar os recibos.", feature: "Esta consulta" }) };
     const ids = [...new Set((receipts ?? []).map((r) => String(r.receivable_id)))];
     if (!ids.length) return rows;
     const { data: receivables, error: rerr } = await db.from("receivables_with_balance").select(RECEIVABLE_COLUMNS).in("id", ids);
-    if (rerr) return { error: "Não foi possível consultar os títulos." };
+    if (rerr) return { error: databaseErrorMessage(rerr, { context: "avisos.titulos", fallback: "Não foi possível consultar os títulos.", feature: "Esta consulta" }) };
     const byId = new Map((receivables ?? []).map((r) => [String((r as { id: string }).id), r as Record<string, unknown>]));
     for (const rc of receipts ?? []) {
       const base = byId.get(String(rc.receivable_id));

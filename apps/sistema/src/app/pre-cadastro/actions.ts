@@ -7,6 +7,7 @@
 import { clientCompletionTokenHash, findPreRegistrationToken, preRegistrationTokenUsable } from "../../lib/clientes/clientCompletionTokens";
 import { validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
 import { createSupabaseAdminClient } from "../../lib/supabase/admin";
+import { databaseErrorMessage } from "../../lib/errors/databaseErrorMessage";
 
 export async function submitPreRegistrationAction(token: string, raw: PreRegistrationData & { website?: string }): Promise<{ error: string } | { ok: true }> {
   try {
@@ -21,7 +22,7 @@ export async function submitPreRegistrationAction(token: string, raw: PreRegistr
       p_token_sha256: clientCompletionTokenHash(token), p_data: checked.data,
     });
     if (error) {
-      if (error.code === "22023") return { error: error.message };
+      if (error.code === "22023") return { error: databaseErrorMessage(error, { context: "pre-cadastro.publico", fallback: "Confira os dados informados e tente novamente." }) };
       return { error: "Este link venceu, foi revogado ou já foi utilizado. Peça um novo link à equipe do Informativo Regional." };
     }
     return { ok: true };

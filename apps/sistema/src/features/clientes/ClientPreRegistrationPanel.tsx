@@ -12,7 +12,7 @@ import {
 } from "../../app/sistema/clientes/pre-cadastro/actions";
 import { notify } from "../../lib/feedback/notify";
 import {
-  PRE_REGISTRATION_SEND_LABELS, PRE_REGISTRATION_STAGE_LABELS,
+  maskBrazilPhoneInput, PRE_REGISTRATION_SEND_LABELS, PRE_REGISTRATION_STAGE_LABELS,
   type PreRegistrationData, type PreRegistrationSendStatus, type PreRegistrationStage,
 } from "../../lib/clientes/preRegistration";
 import { PreRegistrationSendDialog } from "./PreRegistrationSendDialog";
@@ -63,13 +63,16 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   const [sending, setSending] = useState(false);
   const [afterUncertain, setAfterUncertain] = useState(view.lastSend?.status === "uncertain" || view.lastSend?.status === "sending");
   const requestId = useRef<string | null>(null);
-  const [draft, setDraft] = useState({ name: view.provisionalName, whatsapp: view.whatsapp ?? "", notes: view.internalNotes ?? "" });
+  const [draft, setDraft] = useState({ name: view.provisionalName, whatsapp: maskBrazilPhoneInput(view.whatsapp), notes: view.internalNotes ?? "" });
   const [reviewOpen, setReviewOpen] = useState(view.stage === "aguardando_conferencia");
-  const [review, setReview] = useState<PreRegistrationData>(() => view.submittedData ?? { kind: "individual", full_name: view.provisionalName, whatsapp: view.whatsapp ?? "" });
+  const [review, setReview] = useState<PreRegistrationData>(() => {
+    const base: PreRegistrationData = view.submittedData ?? { kind: "individual", full_name: view.provisionalName, whatsapp: view.whatsapp ?? "" };
+    return { ...base, ...(base.whatsapp ? { whatsapp: maskBrazilPhoneInput(base.whatsapp) } : {}), ...(base.phone_primary ? { phone_primary: maskBrazilPhoneInput(base.phone_primary) } : {}) };
+  });
   const [confirmed, setConfirmed] = useState(false);
   const beforeSubmission = view.stage === "pre_cadastro" || view.stage === "aguardando_preenchimento";
   const linkActive = view.stage === "aguardando_preenchimento" && Boolean(view.linkExpiresAt && Date.parse(view.linkExpiresAt) > Date.now());
-  const draftChanged = draft.name !== view.provisionalName || draft.whatsapp !== (view.whatsapp ?? "") || draft.notes !== (view.internalNotes ?? "");
+  const draftChanged = draft.name !== view.provisionalName || draft.whatsapp !== maskBrazilPhoneInput(view.whatsapp) || draft.notes !== (view.internalNotes ?? "");
   const kind = review.kind === "company" ? "company" : "individual";
 
   function openSend(): void {
@@ -133,7 +136,7 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   }
 
   return (
-    <section className="form-section form-section--first" aria-labelledby="pre-cadastro-titulo">
+    <section className="form-section form-section--first pre-registration-panel" aria-labelledby="pre-cadastro-titulo">
       <h2 id="pre-cadastro-titulo">
         Pré-cadastro <span className="status-pill status-pill--draft">{PRE_REGISTRATION_STAGE_LABELS[view.stage]}</span>
       </h2>
@@ -152,16 +155,17 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
 
       {beforeSubmission && canEdit ? (
         <>
-          <div className="form-grid">
+          <div className="form-grid pre-registration-fields">
             <label className="form-field">
               <span className="field-label">Nome ou identificação provisória</span>
               <input value={draft.name} maxLength={160} disabled={pending} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </label>
             <label className="form-field">
               <span className="field-label">WhatsApp</span>
-              <input value={draft.whatsapp} inputMode="tel" disabled={pending} onChange={(e) => setDraft({ ...draft, whatsapp: e.target.value })} />
+              <input value={draft.whatsapp} inputMode="tel" maxLength={15} placeholder="(48) 99999-9999" disabled={pending}
+                onChange={(e) => setDraft({ ...draft, whatsapp: maskBrazilPhoneInput(e.target.value) })} />
             </label>
-            <label className="form-field" style={{ gridColumn: "1 / -1" }}>
+            <label className="form-field pre-registration-fields__wide">
               <span className="field-label">Observações internas</span>
               <textarea rows={2} maxLength={2000} value={draft.notes} disabled={pending} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
             </label>
@@ -200,12 +204,14 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
             <button type="button" className={`cadastro-segmented-btn${kind === "company" ? " is-active" : ""}`} aria-pressed={kind === "company"}
               disabled={pending} onClick={() => setReview({ ...review, kind: "company" })}>Pessoa jurídica</button>
           </div>
-          <div className="form-grid">
+          <div className="form-grid pre-registration-fields pre-registration-fields--review">
             {REVIEW_FIELDS.filter((field) => !field.kind || field.kind === kind).map((field) => (
               <label key={field.key} className="form-field">
                 <span className="field-label">{field.label}</span>
                 <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending}
-                  onChange={(e) => setReview({ ...review, [field.key]: e.target.value })} />
+                  inputMode={field.key === "whatsapp" || field.key === "phone_primary" ? "tel" : undefined}
+                  maxLength={field.key === "whatsapp" || field.key === "phone_primary" ? 15 : undefined}
+                  onChange={(e) => setReview({ ...review, [field.key]: field.key === "whatsapp" || field.key === "phone_primary" ? maskBrazilPhoneInput(e.target.value) : e.target.value })} />
               </label>
             ))}
           </div>
