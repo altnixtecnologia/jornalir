@@ -9,7 +9,7 @@ import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction
 import { createSupabaseServerClient } from "../../../../lib/supabase/server";
 import {
   preRegistrationUrl, PRE_REGISTRATION_LINK_HOURS,
-  validatePreRegistrationData, validatePreRegistrationDraft, type PreRegistrationData, type PreRegistrationSendStatus,
+  validatePreRegistrationData, validatePreRegistrationDraft, type PreRegistrationPayload, type PreRegistrationSendStatus,
 } from "../../../../lib/clientes/preRegistration";
 import {
   isWhatsappPreRegistrationTemplateConfigured, sendWhatsappPreRegistrationTemplate,
@@ -157,7 +157,7 @@ export async function revokePreRegistrationLinkAction(clientId: string): Promise
 }
 
 /** Conferência interna (também "completar manualmente"). Mantém o mesmo ID; duplicidade de CPF/CNPJ é recusada. */
-export async function approvePreRegistrationAction(clientId: string, raw: PreRegistrationData, confirmed: boolean): Promise<Result> {
+export async function approvePreRegistrationAction(clientId: string, raw: PreRegistrationPayload, confirmed: boolean): Promise<Result> {
   if (!UUID.test(clientId)) return { error: "Identificador inválido." };
   const denied = await checkModuleAction("clientes", "clientes_editar");
   if (denied) return { error: denied };

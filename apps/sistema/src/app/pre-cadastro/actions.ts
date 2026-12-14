@@ -5,11 +5,11 @@
 // ou devolvido. A gravação é feita pela camada de serviço chamando submit_client_pre_registration, que repete
 // todas as validações e só aceita campos cadastrais; os dados ficam em conferência interna.
 import { clientCompletionTokenHash, findPreRegistrationToken, preRegistrationTokenUsable } from "../../lib/clientes/clientCompletionTokens";
-import { validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
+import { validatePreRegistrationData, type PreRegistrationPayload } from "../../lib/clientes/preRegistration";
 import { createSupabaseAdminClient } from "../../lib/supabase/admin";
 import { databaseErrorMessage } from "../../lib/errors/databaseErrorMessage";
 
-export async function submitPreRegistrationAction(token: string, raw: PreRegistrationData & { website?: string }): Promise<{ error: string } | { ok: true }> {
+export async function submitPreRegistrationAction(token: string, raw: PreRegistrationPayload & { website?: string }): Promise<{ error: string } | { ok: true }> {
   try {
     // Campo-isca invisível: robôs costumam preenchê-lo. Resposta neutra, nada é gravado.
     if (raw && typeof raw === "object" && typeof raw.website === "string" && raw.website.trim()) return { ok: true };

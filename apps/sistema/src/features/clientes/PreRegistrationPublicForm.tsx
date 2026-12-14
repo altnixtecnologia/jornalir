@@ -6,7 +6,8 @@ import { useRef, useState, useTransition } from "react";
 import { submitPreRegistrationAction } from "../../app/pre-cadastro/actions";
 import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
 import type { CepLookupResult } from "../../lib/cep";
-import { applyCepResult, maskBrazilPhoneInput, maskCepInput, validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
+import { applyCepResult, maskBrazilPhoneInput, maskCepInput, validatePreRegistrationData, type PreRegistrationData, type PreRegistrationPayload } from "../../lib/clientes/preRegistration";
+import { RelatedPeopleEditor, rowsToPeople, type PersonRow } from "./RelatedPeopleEditor";
 
 type Kind = "individual" | "company";
 interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; autoComplete?: string; placeholder?: string }
@@ -39,6 +40,8 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
   const [kind, setKind] = useState<Kind>("individual");
   const [values, setValues] = useState<PreRegistrationData>({});
   const [website, setWebsite] = useState("");
+  const [people, setPeople] = useState<PersonRow[]>([]);
+  const [authorized, setAuthorized] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   // Campos de endereço que a pessoa editou à mão: o CEP nunca os sobrescreve.
@@ -48,12 +51,15 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
 
   function submit(event: React.FormEvent): void {
     event.preventDefault();
-    const data: PreRegistrationData = { kind };
+    const data: PreRegistrationPayload = { kind };
     for (const field of FIELDS) {
       if (field.kind && field.kind !== kind) continue;
       const value = values[field.key];
       if (value && value.trim()) data[field.key] = value.trim();
     }
+    const parsed = rowsToPeople(people, kind);
+    if ("error" in parsed) { setError(parsed.error); return; }
+    if (parsed.people.length) { data.related_people = parsed.people; data.related_people_authorization = authorized; }
     const checked = validatePreRegistrationData(data);
     if ("error" in checked) { setError(checked.error); return; }
     setError(null);
@@ -102,6 +108,7 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
           </label>
         ))}
       </div>
+      <RelatedPeopleEditor kind={kind} rows={people} authorized={authorized} disabled={pending} onRows={setPeople} onAuthorized={setAuthorized} />
       {/* Campo-isca: invisível para pessoas, não deve ser preenchido. */}
       <label className="pre-cadastro-hp" aria-hidden="true">
         Site<input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />

@@ -9,7 +9,7 @@ import { DigitalExportControl } from "../../../../features/clientes/DigitalExpor
 import { FamilyAndRelatedPersonsControl } from "../../../../features/clientes/FamilyAndRelatedPersonsControl";
 import { CompletionLinkControl } from "../../../../features/clientes/CompletionLinkControl";
 import { ClientPreRegistrationPanel, type ClientPreRegistrationView } from "../../../../features/clientes/ClientPreRegistrationPanel";
-import { formatBrazilPhoneDisplay, isPreRegistrationStage, type PreRegistrationData, type PreRegistrationSendStatus } from "../../../../lib/clientes/preRegistration";
+import { formatBrazilPhoneDisplay, isPreRegistrationStage, type PreRegistrationPayload, type PreRegistrationSendStatus } from "../../../../lib/clientes/preRegistration";
 import { getClientService } from "../../../../composition/clientes";
 import { getSubscriptionService } from "../../../../composition/assinaturas";
 import { getContractService, getReceivableService, getClientCreditService } from "../../../../composition/financeiro";
@@ -130,7 +130,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
       provisionalName: client.fullName ?? client.companyName ?? "",
       whatsapp: client.whatsapp ?? null,
       internalNotes: (preRegistrationRow.internal_notes as string | null) ?? null,
-      submittedData: (preRegistrationRow.submitted_data as PreRegistrationData | null) ?? null,
+      submittedData: (preRegistrationRow.submitted_data as PreRegistrationPayload | null) ?? null,
       submittedAt: (preRegistrationRow.submitted_at as string | null) ?? null,
       linkExpiresAt: (activeLink as { expires_at?: string } | null)?.expires_at ?? null,
       lastSend: lastSend?.whatsapp_status && lastSend.whatsapp_attempted_at && ["accepted", "failed", "uncertain", "sending"].includes(lastSend.whatsapp_status)

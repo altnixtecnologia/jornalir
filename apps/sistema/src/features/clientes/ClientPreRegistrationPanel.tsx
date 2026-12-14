@@ -13,8 +13,9 @@ import {
 import { notify } from "../../lib/feedback/notify";
 import {
   applyCepResult, maskBrazilPhoneInput, maskCepInput, PRE_REGISTRATION_SEND_LABELS, PRE_REGISTRATION_STAGE_LABELS,
-  type PreRegistrationData, type PreRegistrationSendStatus, type PreRegistrationStage,
+  type PreRegistrationData, type PreRegistrationPayload, type PreRegistrationSendStatus, type PreRegistrationStage,
 } from "../../lib/clientes/preRegistration";
+import { RelatedPeopleEditor, rowsFromPeople, rowsToPeople, type PersonRow } from "./RelatedPeopleEditor";
 import { PreRegistrationSendDialog } from "./PreRegistrationSendDialog";
 import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
 import type { CepLookupResult } from "../../lib/cep";
@@ -25,7 +26,7 @@ export interface ClientPreRegistrationView {
   provisionalName: string;
   whatsapp: string | null;
   internalNotes: string | null;
-  submittedData: PreRegistrationData | null;
+  submittedData: PreRegistrationPayload | null;
   submittedAt: string | null;
   linkExpiresAt: string | null;
   /** Último envio pela API oficial (aceito, falha, incerto ou em andamento). */
@@ -71,6 +72,8 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
     const base: PreRegistrationData = view.submittedData ?? { kind: "individual", full_name: view.provisionalName, whatsapp: view.whatsapp ?? "" };
     return { ...base, ...(base.address_zip ? { address_zip: maskCepInput(base.address_zip) } : {}), ...(base.whatsapp ? { whatsapp: maskBrazilPhoneInput(base.whatsapp) } : {}), ...(base.phone_primary ? { phone_primary: maskBrazilPhoneInput(base.phone_primary) } : {}) };
   });
+  const [people, setPeople] = useState<PersonRow[]>(() => rowsFromPeople(view.submittedData?.related_people));
+  const [authorized, setAuthorized] = useState(view.submittedData?.related_people_authorization === true);
   const [confirmed, setConfirmed] = useState(false);
   const beforeSubmission = view.stage === "pre_cadastro" || view.stage === "aguardando_preenchimento";
   const linkActive = view.stage === "aguardando_preenchimento" && Boolean(view.linkExpiresAt && Date.parse(view.linkExpiresAt) > Date.now());
@@ -127,13 +130,16 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   }
 
   function approve(): void {
+    const parsed = rowsToPeople(people, kind);
+    if ("error" in parsed) { notify.error("Confira as pessoas informadas", parsed.error); return; }
     start(async () => {
-      const data: PreRegistrationData = { kind };
+      const data: PreRegistrationPayload = { kind };
       for (const field of REVIEW_FIELDS) {
         if (field.kind && field.kind !== kind) continue;
         const value = review[field.key];
         if (value && value.trim()) data[field.key] = value;
       }
+      if (parsed.people.length) { data.related_people = parsed.people; data.related_people_authorization = authorized; }
       const result = await approvePreRegistrationAction(view.clientId, data, confirmed);
       if ("error" in result) { notify.error("Não foi possível concluir", result.error); return; }
       notify.success("Cadastro completo", "Dados conferidos e gravados no cadastro oficial (mesmo identificador).");
@@ -226,6 +232,8 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
               </label>
             ))}
           </div>
+          <RelatedPeopleEditor kind={kind} rows={people} authorized={authorized} disabled={pending} staff onRows={setPeople} onAuthorized={setAuthorized} />
+          <p className="helper-text">Ao concluir, as pessoas conferidas vão para o cadastro de {kind === "individual" ? "aniversariantes/familiares" : "pessoas vinculadas"} deste mesmo cliente, sem publicação e com consentimento pendente; duplicidades são ignoradas.</p>
           <label className="checkbox-field">
             <input type="checkbox" checked={confirmed} disabled={pending} onChange={(e) => setConfirmed(e.target.checked)} />
             <span>Conferi os dados. O cadastro passa a ser completo, com o mesmo identificador. Contratos, serviços e cobranças continuam sendo definidos à parte.</span>

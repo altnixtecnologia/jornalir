@@ -114,6 +114,102 @@ export const PRE_REGISTRATION_FIELDS = [
 export type PreRegistrationField = (typeof PRE_REGISTRATION_FIELDS)[number];
 export type PreRegistrationData = Partial<Record<PreRegistrationField, string>>;
 
+/**
+ * Familiares e pessoas vinculadas (opcional). Reaproveita o cadastro convencional: pessoa física → familiares do módulo
+ * Aniversariantes (`birthday_entries`, origem "familiar"); empresa → pessoas vinculadas (`client_related_persons`).
+ * Nada é publicado: o consentimento editorial nasce pendente. O banco repete todas as regras (migration 20261215130000).
+ */
+export const PRE_REGISTRATION_MAX_PEOPLE = 20;
+export const FAMILY_RELATIONSHIPS = [
+  { code: "conjuge", label: "Cônjuge ou companheiro(a)" },
+  { code: "filho", label: "Filho(a)" },
+  { code: "pai", label: "Pai" },
+  { code: "mae", label: "Mãe" },
+  { code: "irmao", label: "Irmão(ã)" },
+  { code: "avo", label: "Avô ou avó" },
+  { code: "neto", label: "Neto(a)" },
+  { code: "outro_familiar", label: "Outro familiar" },
+] as const;
+export const COMPANY_RELATIONSHIPS = [
+  { code: "responsavel", label: "Responsável" },
+  { code: "socio", label: "Sócio(a)" },
+  { code: "colaborador", label: "Colaborador(a)" },
+  { code: "outro", label: "Outro" },
+] as const;
+export type PreRegistrationKind = "individual" | "company";
+export function relationshipOptions(kind: PreRegistrationKind): ReadonlyArray<{ code: string; label: string }> {
+  return kind === "company" ? COMPANY_RELATIONSHIPS : FAMILY_RELATIONSHIPS;
+}
+export function relationshipLabel(kind: PreRegistrationKind, code: string): string {
+  return relationshipOptions(kind).find((option) => option.code === code)?.label ?? code;
+}
+/** `birth_date` em ISO (AAAA-MM-DD); a tela usa DD/MM/AAAA. */
+export type PreRegistrationPerson = { name: string; relationship: string; birth_date: string };
+export type PreRegistrationPayload = PreRegistrationData & { related_people?: PreRegistrationPerson[]; related_people_authorization?: boolean };
+
+/** Máscara de digitação DD/MM/AAAA (só apresentação). */
+export function maskBirthDateInput(value: string | null | undefined): string {
+  const digits = String(value ?? "").replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+/** DD/MM/AAAA → AAAA-MM-DD, ou null se a data não existir, for futura ou anterior a 1900. */
+export function brDateToIso(value: string | null | undefined, today: Date = new Date()): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((value ?? "").trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const iso = `${year}-${month}-${day}`;
+  const date = new Date(`${iso}T12:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return null;
+  if (Number(year) < 1900 || date.getTime() > today.getTime()) return null;
+  return iso;
+}
+export function isoToBrDate(iso: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso ?? "").trim());
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "";
+}
+/** Menor de 18 anos na data de referência (decide o responsável e o cuidado com os dados; o ano não é guardado). */
+export function personIsMinor(isoBirthDate: string, today: Date = new Date()): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoBirthDate);
+  if (!match) return false;
+  let age = today.getUTCFullYear() - Number(match[1]);
+  const before = today.getUTCMonth() + 1 < Number(match[2]) || (today.getUTCMonth() + 1 === Number(match[2]) && today.getUTCDate() < Number(match[3]));
+  if (before) age -= 1;
+  return age < 18;
+}
+
+/** Valida e normaliza a lista (nome 2–160, vínculo da lista do tipo de cadastro, data real, máximo 20, autorização). */
+export function validateRelatedPeople(kind: PreRegistrationKind, rawPeople: unknown, authorization: unknown):
+  { people: PreRegistrationPerson[]; authorized: boolean } | { error: string } {
+  if (rawPeople === undefined || rawPeople === null) return { people: [], authorized: false };
+  if (!Array.isArray(rawPeople)) return { error: "Lista de pessoas inválida." };
+  if (rawPeople.length === 0) return { people: [], authorized: false };
+  if (rawPeople.length > PRE_REGISTRATION_MAX_PEOPLE) return { error: `Informe no máximo ${PRE_REGISTRATION_MAX_PEOPLE} pessoas.` };
+  const allowed = new Set(relationshipOptions(kind).map((option) => option.code));
+  const people: PreRegistrationPerson[] = [];
+  const seen = new Set<string>();
+  for (const item of rawPeople) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return { error: "Pessoa informada inválida." };
+    const entry = item as Record<string, unknown>;
+    if (Object.keys(entry).some((key) => !["name", "relationship", "birth_date"].includes(key))) return { error: "Pessoa informada inválida." };
+    const name = typeof entry.name === "string" ? entry.name.trim().replace(/\s+/g, " ") : "";
+    // eslint-disable-next-line no-control-regex
+    if (name.length < 2 || name.length > 160 || /[\u0000-\u001f\u007f]/.test(name)) return { error: "Informe o nome completo de cada pessoa (2 a 160 caracteres)." };
+    const relationship = typeof entry.relationship === "string" ? entry.relationship : "";
+    if (!allowed.has(relationship)) return { error: `Escolha o vínculo de ${name}.` };
+    const birth = typeof entry.birth_date === "string" ? entry.birth_date : "";
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(birth) ? brDateToIso(isoToBrDate(birth)) : null;
+    if (!iso) return { error: `Data de nascimento inválida para ${name}. Use DD/MM/AAAA.` };
+    const key = `${name.toLowerCase()}|${iso}`;
+    if (seen.has(key)) return { error: `${name} foi informado mais de uma vez com a mesma data.` };
+    seen.add(key);
+    people.push({ name, relationship, birth_date: iso });
+  }
+  if (authorization !== true) return { error: "Confirme a autorização para informar os dados dessas pessoas." };
+  return { people, authorized: true };
+}
+
 const UF = /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/;
 const COMPANY_ONLY: PreRegistrationField[] = ["company_name", "trade_name", "cnpj", "founding_date", "responsible_name"];
 const INDIVIDUAL_ONLY: PreRegistrationField[] = ["full_name", "cpf", "birth_date"];
@@ -125,9 +221,9 @@ function pastDate(value: string): boolean {
 }
 
 /** Normaliza e valida os dados (mesmas regras do banco, mais dígitos verificadores de CPF/CNPJ). */
-export function validatePreRegistrationData(raw: unknown): { data: PreRegistrationData } | { error: string } {
+export function validatePreRegistrationData(raw: unknown): { data: PreRegistrationPayload } | { error: string } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: "Dados inválidos." };
-  const input = raw as Record<string, unknown>;
+  const { related_people: rawPeople, related_people_authorization: rawAuthorization, ...input } = raw as Record<string, unknown>;
   const out: PreRegistrationData = {};
   for (const [key, value] of Object.entries(input)) {
     if (!(PRE_REGISTRATION_FIELDS as readonly string[]).includes(key)) return { error: "Campo não permitido." };
@@ -171,7 +267,11 @@ export function validatePreRegistrationData(raw: unknown): { data: PreRegistrati
     out.address_state = out.address_state.toUpperCase();
     if (!UF.test(out.address_state)) return { error: "UF inválida." };
   }
-  return { data: out };
+  const people = validateRelatedPeople(out.kind as PreRegistrationKind, rawPeople, rawAuthorization);
+  if ("error" in people) return people;
+  const data: PreRegistrationPayload = { ...out };
+  if (people.people.length > 0) { data.related_people = people.people; data.related_people_authorization = true; }
+  return { data };
 }
 
 /** Dados do formulário de criação (equipe). */
