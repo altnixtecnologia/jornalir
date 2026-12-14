@@ -70,3 +70,15 @@ As chaves de API (`jornalir-api`) **não têm permissão** de webhooks (HTTP 403
 6. Criar o webhook no Brevo e homologar o callback; só então ligar as flags de entrega fiscal/contratos.
 7. Teste real do link mágico do portal (inspecionar o destino do link) e dos e-mails de Auth.
 8. Homologação do APK 0.2.21/221; limpeza do histórico de testes em procedimento separado.
+
+## Registro de 13/12/2026 — pré-cadastro por WhatsApp e migrations aplicadas pelo ChatGPT
+
+- **Template Meta:** pre_cadastro_link_ir aprovado e ativo (pt_BR, Utilidade). Variável de servidor WHATSAPP_TEMPLATE_PRE_REGISTRATION=pre_cadastro_link_ir configurada no projeto Vercel `jornalir-sistema` (Production, time `jornal-ir`) e no `.env.local` oficial. **Sem deploy separado:** passa a valer na próxima publicação do Jornal IR Controle (variáveis são lidas no build/deploy). Nenhuma mensagem enviada; nenhuma rotina financeira ativada; WhatsApp da Meta não alterado.
+- **Migrations aplicadas diretamente no Supabase do Jornal IR (`iqnzrpdccecgalqboeyf`) pelo ChatGPT**, com versão de ledger diferente da do arquivo:
+
+| Arquivo no repositório | Versão no ledger |
+|---|---|
+| `20261215100000_client_pre_registration.sql` | `20261213225835` |
+| `20261215101000_client_pre_registration_whatsapp.sql` | `20261213225851` |
+
+  Conferido em 13/12/2026: o SQL registrado em `supabase_migrations.schema_migrations` é idêntico ao arquivo do repositório (comparação sem comentários e espaços: 23.557 e 5.290 caracteres, iguais). **Não reaplicar** — qualquer aplicação seletiva deve considerar estas duas versões já registradas; `db push` continua proibido.
