@@ -42,3 +42,10 @@ Proteção contra vazamento: o módulo nunca lê o `ErrorRecord` da requisição
 ## Pendências
 - Backup portátil criptografado (`Portatil\*.enc`) não inclui o cofre do Supabase; incluir quando o token novo estiver promovido (exige sua senha).
 - `gh secret list` não retornou nada nesta máquina; confirme no GitHub (Settings → Secrets) que não há `SUPABASE_ACCESS_TOKEN` cadastrado.
+
+## Execução em 14/12/2026
+- Novo token com escopo restrito importado da área de transferência (slot `NEXT`), validado nos três projetos (leitura do projeto + `select 1`) e promovido a `ACTIVE`; o token anterior permanece em `OLD`. O novo token não lista projetos (403 `projects_read`), coerente com o escopo restrito.
+- Variável permanente `SUPABASE_ACCESS_TOKEN` removida do usuário Windows (inclusive o valor vazio que restou no registro). Sessões já abertas (VS Code, Claude, Codex) ainda herdam o valor antigo até serem reiniciadas; reinicie-as.
+- Conferido com o token do cofre: `sb-sql.ps1` nos três projetos; `pacote-estabilidade-verificar.mjs` (somente leitura) e o modo dry-run de `aplicar-migrations-pacote.ps1` via `Use-SupabaseToken.ps1`.
+- Regras permanentes gravadas em `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` e `AGENTS.md`/`CLAUDE.md` dos repositórios Jornal IR e Informativo.
+- Pendente: o proprietário revoga o token antigo no painel; depois `sb-token.ps1 -Action RemoveOld`.

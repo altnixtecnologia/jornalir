@@ -184,3 +184,11 @@ Substitui decisões anteriores que tenham aumentado a complexidade ou descaracte
   decisão explícita do proprietário.
 - Código presente na consolidação **não significa ativação**: recursos experimentais entram desligados (variável
   ausente, interruptor no banco, job inativo) e só são ligados por decisão separada.
+
+## Segurança: SUPABASE_ACCESS_TOKEN e credenciais (regra permanente, 14/12/2026)
+
+- O token da Management API do Supabase fica **somente** no cofre DPAPI `C:\Users\caber\AltnixSecrets\Shared\supabase-access.env.dpapi`. Não existe mais variável de ambiente permanente; nunca guardar na Vercel, no GitHub, em `.env`, em documentação ou na conversa.
+- Consultas e migrations: usar `C:\Users\caber\AltnixSecrets\Tools\sb-sql.ps1 -Ref JornalIR|Informativo|Platform -Sql "..."`. Scripts que leem `$env:SUPABASE_ACCESS_TOKEN`: carregar no processo com `. C:\Users\caber\AltnixSecrets\Tools\Use-SupabaseToken.ps1`. Gestão do cofre: `sb-token.ps1` (Status, ImportNextFromClipboard, Validate, Promote, RemoveOld). Procedimento: `docs/PROCEDIMENTO-TOKEN-SUPABASE.md` (repositório Jornal IR).
+- **Proibido:** `Invoke-RestMethod`/`curl` direto com o token; exibir, serializar ou registrar exceções, cabeçalhos, `ErrorRecord`, `-Verbose`/`--debug`, `$env:` de credenciais ou o conteúdo da área de transferência; colar credenciais em arquivos. Erros devem passar por `Hide-SupabaseSecrets` (já embutido nos scripts).
+- DPAPI abre só com o usuário Windows `caber`. Se um agente em sandbox não conseguir ler o cofre, pedir aprovação para rodar fora do sandbox; nunca copiar o token para contornar.
+- Qualquer exposição acidental de credencial deve ser registrada como pendência de segurança e comunicada ao proprietário; rotação e revogação são decisões do proprietário.
