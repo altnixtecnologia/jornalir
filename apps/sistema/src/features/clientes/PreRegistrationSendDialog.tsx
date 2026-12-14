@@ -4,7 +4,7 @@
 // Reaproveita o ConfirmDialog do painel. O identificador do pedido nasce ao abrir o modal: confirmar duas vezes
 // (ou a rede repetir a chamada) nunca envia duas mensagens.
 import { ConfirmDialog } from "../../components/admin/ConfirmDialog";
-import { formatPreRegistrationWhatsapp, preRegistrationTemplateBody } from "../../lib/clientes/preRegistration";
+import { formatPreRegistrationWhatsapp, preRegistrationTemplateBody, PRE_REGISTRATION_TEMPLATE_FOOTER } from "../../lib/clientes/preRegistration";
 
 export function PreRegistrationSendDialog({
   open, whatsapp, busy, afterUncertain, onConfirm, onCancel,
@@ -34,6 +34,7 @@ export function PreRegistrationSendDialog({
           <p><strong>Mensagem:</strong></p>
           <blockquote className="helper-text" style={{ margin: "4px 0 12px", whiteSpace: "pre-wrap" }}>
             {preRegistrationTemplateBody("[link individual gerado ao confirmar]")}
+            {"\n\n"}<em>{PRE_REGISTRATION_TEMPLATE_FOOTER}</em>
           </blockquote>
           {afterUncertain ? (
             <p role="alert">O último envio ficou com resultado incerto. Confirme apenas se já conferiu com o cliente que a mensagem anterior não chegou; o link anterior será revogado.</p>

@@ -18,6 +18,12 @@ export default async function AvisosClientesPage(): Promise<JSX.Element> {
     kind: event === "manual_billing" ? "billing" : event === "manual_confirmation" ? "confirmation" : "receipt",
     configured: Boolean(approvedTemplateName(event, process.env)),
     proposedName: TEMPLATE_DEFINITIONS[event].proposedName,
+    preview: {
+      header: TEMPLATE_DEFINITIONS[event].header ?? null,
+      body: TEMPLATE_DEFINITIONS[event].body,
+      footer: TEMPLATE_DEFINITIONS[event].footer ?? null,
+      parameters: TEMPLATE_DEFINITIONS[event].parameters,
+    },
   }));
 
   return (

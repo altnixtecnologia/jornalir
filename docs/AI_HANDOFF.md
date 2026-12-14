@@ -1486,3 +1486,9 @@ Ver `docs/legacy-audit.md` e `docs/legacy-audit.json` para o relatório completo
 Commit `b1b5aa14` publicado (deployment `dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X`, promovido; rollback `dpl_89vCJVFyMEkaDdBKTLCQnFdzcbnu`). Detalhes, variáveis, SMTP e pendências de homologação: `docs/BREVO-MIGRACAO-20261212.md` (seção "PUBLICADO — Jornal IR Controle"). Migrations `20261215100000`/`20261215101000` já aplicadas pelo ChatGPT (ledger `20261213225835`/`20261213225851`, SQL idêntico) — **não reaplicar**. Templates WhatsApp aprovados: `pre_cadastro_link_ir` e `recibo_disponivel_ir`; os outros oito seguem em análise e desligados. Entregas fiscais/contratos e notificações financeiras automáticas **desligadas**. `main` não integrada.
 
 **14/12/2026:** credenciais WhatsApp da Vercel Production corrigidas e Jornal IR Controle republicado (mesmo commit 1b5aa14): dpl_bcATuC58UYg6k39K2f8cMXfWXLiQ ativo; rollback dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X. Pendência de segurança: exposição parcial do token WhatsApp no diagnóstico (ver docs/BREVO-MIGRACAO-20261212.md).
+
+---
+
+## Pacote consolidado Jornal IR (14/12/2026) — commit local, sem deploy
+
+Prévias WhatsApp sincronizadas com os dez templates aprovados (docs/FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md), oito variáveis de template + SIGNATURE_EMAIL_FROM em Production/locais/cofre, CEP no pré-cadastro, diagnóstico Asaas (docs/ASAAS-DIAGNOSTICO-20261214.md). Rotinas automáticas, entregas fiscais/contratos e o deploy continuam pendentes. Pendências: rotação do token WhatsApp, refazer o backup portátil, e-mail de alerta dos webhooks Asaas, cofre das credenciais Asaas do Informativo.

@@ -21,13 +21,17 @@ export function preRegistrationUrl(token: string): string {
   return new URL(`/pre-cadastro/${token}`, PRE_REGISTRATION_PUBLIC_ORIGIN).href;
 }
 
-/** Template Meta do pré-cadastro (06/12/2026), identidade do Jornal IR. A prévia do modal usa exatamente este corpo. */
+/** Template Meta do pré-cadastro (`pre_cadastro_link_ir`, pt_BR, Utilidade), APROVADO. A prévia do modal usa exatamente este
+ * corpo e este rodapé (texto lido pela API da Meta em 13/12/2026). Sem cabeçalho e sem botões; uma variável: {{1}} = link. */
 export const PRE_REGISTRATION_TEMPLATE_NAME = "pre_cadastro_link_ir";
 export const PRE_REGISTRATION_TEMPLATE_ENV = "WHATSAPP_TEMPLATE_PRE_REGISTRATION";
+export const PRE_REGISTRATION_TEMPLATE_FOOTER = "Mensagem automática. Este canal não recebe respostas.";
 export function preRegistrationTemplateBody(link: string): string {
-  return `Olá! Recebemos o seu pedido de cadastro. Para preencher os seus dados com segurança, use o link individual: ${link} `
-    + `O link vale por ${PRE_REGISTRATION_LINK_HOURS} horas e pode ser usado uma única vez. `
-    + "Se não reconhece este pedido, desconsidere esta mensagem. Jornal Informativo Regional.";
+  return "Olá! Para dar continuidade ao seu cadastro junto ao Jornal Informativo Regional, solicitamos que preencha seus dados através do link abaixo:\n\n"
+    + `${link}\n\n`
+    + `O link é individual e válido por ${PRE_REGISTRATION_LINK_HOURS} horas.\n\n`
+    + "Após o preenchimento, nossa equipe realizará a conferência dos dados.\n\n"
+    + "Agradecemos pela colaboração!";
 }
 
 /** WhatsApp exibido no modal: (48) 99999-9999. */
@@ -51,6 +55,25 @@ export function maskBrazilPhoneInput(value: string | null | undefined): string {
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
   if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
+}
+
+/** Máscara de digitação do CEP: 00000-000 (só apresentação; o banco recebe 8 dígitos). */
+export function maskCepInput(value: string | null | undefined): string {
+  const digits = String(value ?? "").replace(/\D/g, "").slice(0, 8);
+  return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+}
+
+/** Aplica o resultado do CEP só nos campos de endereço ainda não editados à mão (`touched`). */
+export function applyCepResult(
+  current: PreRegistrationData, result: { street: string; neighborhood: string; city: string; state: string }, touched: ReadonlySet<string>,
+): PreRegistrationData {
+  const next: PreRegistrationData = { ...current };
+  const fill = (key: PreRegistrationField, value: string) => { if (value && !touched.has(key)) next[key] = value; };
+  fill("address_street", result.street);
+  fill("address_neighborhood", result.neighborhood);
+  fill("address_city", result.city);
+  fill("address_state", result.state.toUpperCase());
+  return next;
 }
 
 /** Exibição de contato salvo (dígitos ou já formatado). Valor fora do padrão é mostrado como veio. */

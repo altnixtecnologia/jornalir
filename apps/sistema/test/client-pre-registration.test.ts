@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
-  formatPreRegistrationWhatsapp, PRE_REGISTRATION_FIELDS, PRE_REGISTRATION_TEMPLATE_NAME, preRegistrationTemplateBody, preRegistrationUrl,
+  formatPreRegistrationWhatsapp, PRE_REGISTRATION_FIELDS, PRE_REGISTRATION_TEMPLATE_FOOTER, PRE_REGISTRATION_TEMPLATE_NAME, preRegistrationTemplateBody, preRegistrationUrl,
   validatePreRegistrationData, validatePreRegistrationDraft,
 } from "../src/lib/clientes/preRegistration";
 import { failureKind, WhatsappProviderError } from "../src/lib/notifications/whatsappErrors";
@@ -42,7 +42,10 @@ test("template do Jornal IR: só o link, sem nome interno, identidade própria",
   const body = preRegistrationTemplateBody("{{1}}");
   assert.equal((body.match(/\{\{\d\}\}/g) ?? []).length, 1, "uma variável");
   assert.ok(!body.startsWith("{{") && !body.endsWith("}}"), "variável fora das pontas (regra da Meta)");
-  assert.match(body, /Jornal Informativo Regional\.$/);
+  assert.match(body, /Jornal Informativo Regional/);
+  assert.match(body, /Agradecemos pela colaboração!$/, "texto aprovado pela Meta (corpo)");
+  assert.doesNotMatch(body, /uma única vez/, "o template aprovado não afirma uso único");
+  assert.equal(PRE_REGISTRATION_TEMPLATE_FOOTER, "Mensagem automática. Este canal não recebe respostas.");
   assert.doesNotMatch(body, /Altnix/i, "sem misturar marcas");
   assert.match(body, /72 horas/);
   assert.equal(formatPreRegistrationWhatsapp("48999999999"), "(48) 99999-9999");

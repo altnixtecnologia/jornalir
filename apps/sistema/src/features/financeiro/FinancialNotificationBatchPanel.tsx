@@ -13,7 +13,11 @@ import { BATCH_KIND_LABEL, type BatchKind } from "../../lib/notifications/financ
 const money = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const date = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
-type TemplateInfo = { kind: string; configured: boolean; proposedName: string };
+type TemplateInfo = {
+  kind: string; configured: boolean; proposedName: string;
+  /** Texto aprovado na Meta (prévia): cabeçalho, corpo, rodapé e a ordem das variáveis. */
+  preview?: { header: string | null; body: string; footer: string | null; parameters: string[] };
+};
 
 export function FinancialNotificationBatchPanel({ providerReady, templates }: { providerReady: boolean; templates: TemplateInfo[] }): JSX.Element {
   const [kind, setKind] = useState<BatchKind>("billing");
@@ -133,6 +137,15 @@ export function FinancialNotificationBatchPanel({ providerReady, templates }: { 
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Digite para filtrar" /></label>
           <button type="button" className="form-action-primary filter-bar__submit" onClick={search_} disabled={pending}>{pending ? "Buscando..." : "Buscar"}</button>
         </div>
+        {template?.preview ? (
+          <details className="template-preview">
+            <summary>Ver a mensagem aprovada ({template.proposedName})</summary>
+            {template.preview.header ? <p className="template-preview__header">{template.preview.header}</p> : null}
+            <p className="template-preview__body">{template.preview.body}</p>
+            {template.preview.footer ? <p className="template-preview__footer">{template.preview.footer}</p> : null}
+            <p className="helper-text">Variáveis, em ordem: {template.preview.parameters.map((p, i) => `{{${i + 1}}} ${p}`).join("; ")}. Sem botões.</p>
+          </details>
+        ) : null}
         {error ? <p className="form-error" role="alert">{error}</p> : null}
 
         {rows.length === 0 ? <p className="helper-text">Nenhum título listado. Ajuste os filtros e busque.</p> : (

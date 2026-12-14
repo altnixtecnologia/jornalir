@@ -6031,3 +6031,10 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 - Templates: `WHATSAPP_TEMPLATE_PRE_REGISTRATION=pre_cadastro_link_ir` e `WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE=recibo_disponivel_ir` em Production; oito modelos restantes em análise, desligados. Textos aprovados não puderam ser lidos pela API (sem ID da conta WABA).
 - Brevo: variáveis de servidor configuradas; SMTP do Supabase do Jornal IR trocado para Brevo (só campos SMTP). Entregas NFS-e/contratos desligadas até homologar o webhook (criação manual no painel Brevo).
 - Migrations de pré-cadastro: já aplicadas (ledger `20261213225835`/`20261213225851`), SQL idêntico. Detalhes em `docs/BREVO-MIGRACAO-20261212.md`.
+
+## 14/12/2026 — (91) Pacote consolidado preparado (sem deploy)
+
+- WhatsApp: dez templates aprovados conferidos pela API da Meta; prévias, modal do pré-cadastro e painel de Avisos usam o texto aprovado (cabeçalho/corpo/rodapé); oito variáveis + `SIGNATURE_EMAIL_FROM` configuradas; automáticos desligados.
+- Pré-cadastro: CEP preenche o endereço (formulário público e conferência), manual preservado; texto do link corrigido (consome ao enviar).
+- Asaas: conta única com dois webhooks; sem duplicidade; mantidos até conciliar o legado (`docs/ASAAS-DIAGNOSTICO-20261214.md`).
+- Pendências manuais: rotação do token WhatsApp, backup portátil, e-mail de alerta no Asaas, deploy do pacote.

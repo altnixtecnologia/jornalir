@@ -25,6 +25,12 @@ export type TemplateDefinition = {
   proposedName: string;
   /** Já aprovado e em uso no projeto? */
   existingApproved: boolean;
+  /** Texto efetivamente aprovado na Meta (conferido pela API em 13/12/2026): cabeçalho (só texto, sem variável), corpo e rodapé. */
+  header?: string;
+  footer?: string;
+  approved?: boolean;
+  language?: string;
+  category?: string;
   body: string;
   parameters: string[];
   purpose: string;
@@ -33,25 +39,37 @@ export type TemplateDefinition = {
 export const TEMPLATE_DEFINITIONS: Record<NotificationEvent, TemplateDefinition> = {
   new_obligation: {
     event: "new_obligation", envVar: "WHATSAPP_TEMPLATE_NEW_OBLIGATION", proposedName: "nova_cobranca_ir", existingApproved: false,
-    body: "Olá, {{1}}. Há uma nova cobrança referente a {{2}}, no valor de {{3}}, com vencimento em {{4}}. Você pode consultar e pagar pelo portal do cliente. Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "INFORMATIVO FINANCEIRO",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nJá está disponível o documento financeiro referente a {{2}}.\n\nValor: {{3}}\nVencimento: {{4}}\n\nPara sua comodidade, a consulta e o pagamento podem ser realizados pelo portal do cliente.\n\nAgradecemos pela confiança e parceria!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "vencimento (dd/mm/aaaa)"],
     purpose: "Nova obrigação financeira registrada no Jornal IR.",
   },
   due_soon: {
     event: "due_soon", envVar: "WHATSAPP_TEMPLATE_DUE_SOON", proposedName: "lembrete_vencimento_ir", existingApproved: false,
-    body: "Olá, {{1}}. Lembrete: a cobrança referente a {{2}}, no valor de {{3}}, vence em {{4}}. Consulte e pague pelo portal do cliente. Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "LEMBRETE FINANCEIRO",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nPassamos para lembrar que o pagamento referente a {{2}} está próximo do vencimento.\n\nValor: {{3}}\nVencimento: {{4}}\n\nPara sua comodidade, o pagamento pode ser realizado pelo portal do cliente.\n\nAgradecemos pela confiança e parceria!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "vencimento (dd/mm/aaaa)"],
     purpose: "Vencimento próximo (antecedência configurável).",
   },
   overdue: {
     event: "overdue", envVar: "WHATSAPP_TEMPLATE_OVERDUE", proposedName: "cobranca_em_atraso_ir", existingApproved: false,
-    body: "Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente ou fale com o Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "INFORMATIVO FINANCEIRO",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nIdentificamos que o pagamento referente a {{2}} ainda consta como pendente em nosso sistema.\n\nValor: {{3}}\nVencimento: {{4}}\n\nPara sua comodidade, a regularização pode ser realizada pelo portal do cliente.\n\nCaso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem.\n\nAgradecemos pela parceria!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "vencimento (dd/mm/aaaa)"],
     purpose: "Pagamento em atraso. Publicidade sem suspensão automática: dias configuráveis, uma vez por marco. Assinatura: só o 1º aviso de cada ocorrência de inadimplência (cobranças adicionais são manuais).",
   },
   suspension_notice: {
     event: "suspension_notice", envVar: "WHATSAPP_TEMPLATE_SUSPENSION_NOTICE", proposedName: "aviso_suspensao_ir", existingApproved: false,
-    body: "Olá, {{1}}. Não identificamos o pagamento da cobrança referente a {{2}}, no valor de {{3}}, vencida em {{4}}. Se não houver regularização, a exibição da sua campanha nas telas do Informativo Regional será suspensa em {{5}}. Caso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem. Para regularizar, acesse o portal do cliente. Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "COMUNICADO IMPORTANTE",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nIdentificamos uma pendência financeira referente a {{2}}.\n\nValor: {{3}}\nVencimento: {{4}}\n\nPara mantermos a continuidade da sua divulgação em nossas telas, solicitamos a regularização antes da suspensão prevista para {{5}}, conforme as condições contratadas.\n\nCaso já tenha efetuado o pagamento, por favor, desconsidere esta mensagem.\n\nAgradecemos pela compreensão e parceria!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor em aberto", "vencimento (dd/mm/aaaa)", "data prevista da suspensão (dd/mm/aaaa)"],
     purpose: "Véspera da suspensão automática (serviços sujeitos a ela, como painel LED): vencimento + tolerância acordada; uma única vez e só se o débito continuar vencido.",
   },
@@ -59,41 +77,78 @@ export const TEMPLATE_DEFINITIONS: Record<NotificationEvent, TemplateDefinition>
     event: "receipt_available", envVar: "WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE", proposedName: "recibo_disponivel_ir", existingApproved: false,
     // Variáveis na ORDEM de aparição ({{1}},{{2}},{{3}},{{4}}), igual à ordem do payload (buildTemplateParams): a Meta
     // pode recusar corpo com placeholders fora de sequência.
-    body: "Olá, {{1}}. O recibo referente a {{2}}, no valor pago de {{3}}, já está disponível no portal do cliente: {{4}}. Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "RECIBO DISPONÍVEL",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nO recibo referente a {{2}}, no valor pago de {{3}}, já está disponível.\n\nAcesse o portal do cliente para consultar seu recibo: {{4}}\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor pago", "endereço do portal do cliente"],
     purpose: "Recibo existente e autorizado disponível no portal (também usada no envio manual de recibo).",
   },
   service_suspended: {
     event: "service_suspended", envVar: "WHATSAPP_TEMPLATE_SERVICE_SUSPENDED", proposedName: "servico_suspenso_ir", existingApproved: false,
-    body: "Olá, {{1}}. Por pendência financeira, a exibição da sua campanha nas telas do Informativo Regional foi suspensa. Regularize o pagamento pelo portal do cliente para restabelecer o serviço. Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "COMUNICADO SOBRE SEU SERVIÇO",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nInformamos que a divulgação da sua campanha publicitária em nossas telas foi temporariamente suspensa devido a uma pendência financeira, conforme as condições contratadas.\n\nA regularização pode ser realizada pelo portal do cliente.\n\nEsperamos retomar em breve a divulgação da sua empresa.\n\nAgradecemos pela compreensão!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente"],
     purpose: "Suspensão financeira EFETIVA (confirmada pelo Informativo).",
   },
   service_restored: {
     event: "service_restored", envVar: "WHATSAPP_TEMPLATE_SERVICE_RESTORED", proposedName: "servico_restabelecido_ir", existingApproved: false,
-    body: "Olá, {{1}}. Recebemos a regularização e a exibição da sua campanha nas telas do Informativo Regional foi restabelecida. Obrigado! Jornal Informativo Regional.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "DIVULGAÇÃO RESTABELECIDA",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nInformamos que a situação financeira foi regularizada e a divulgação da sua campanha em nossas telas foi restabelecida.\n\nÉ uma satisfação dar continuidade à divulgação da sua empresa.\n\nAgradecemos pela confiança e parceria!\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente"],
     purpose: "Restabelecimento EFETIVO (confirmado pelo Informativo).",
   },
   manual_billing: {
     event: "manual_billing", envVar: "WHATSAPP_BILLING_TEMPLATE", proposedName: "fatura_disponivel", existingApproved: true,
-    body: "Template existente `fatura_disponivel` (nome, referência, valor, vencimento, link do Pix).",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    footer: "Mensagem automática, não recebe resposta.",
+    body: "Olá, {{1}}! Sua fatura do Informativo Regional referente a {{2}} já está disponível, no valor de {{3}}, com vencimento em {{4}}. Acesse seu portal para consultar e pagar: {{5}} Qualquer dúvida, estamos à disposição.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "vencimento (dd/mm/aaaa)", "link seguro do Pix"],
     purpose: "Cobrança manual com Pix vigente (nunca cria cobrança).",
   },
   manual_confirmation: {
     event: "manual_confirmation", envVar: "WHATSAPP_PAYMENT_CONFIRMED_TEMPLATE", proposedName: "confirmacao_pagamento_ir", existingApproved: true,
-    body: "Template existente `confirmacao_pagamento_ir` (nome, referência, valor, forma, transação).",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    footer: "Este é um aviso automático do Informativo Regional.",
+    body: "Olá, {{1}}.\nConfirmamos o recebimento do pagamento referente a {{2}}.\nValor recebido: {{3}}\nForma de pagamento: {{4}}\nIdentificação da transação: {{5}}\nO pagamento foi registrado com sucesso em nosso sistema.",
     parameters: ["nome do cliente", "referência da cobrança", "valor", "forma de pagamento", "identificador da transação"],
     purpose: "Confirmação de pagamento (manual ou automática pelo webhook).",
   },
   manual_receipt: {
     event: "manual_receipt", envVar: "WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE", proposedName: "recibo_disponivel_ir", existingApproved: false,
-    body: "Mesmo template de `receipt_available`.",
+    approved: true, language: "pt_BR", category: "UTILITY",
+    header: "RECIBO DISPONÍVEL",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nO recibo referente a {{2}}, no valor pago de {{3}}, já está disponível.\n\nAcesse o portal do cliente para consultar seu recibo: {{4}}\n\nJornal Informativo Regional.",
     parameters: ["nome do cliente", "referência da cobrança", "valor pago", "endereço do portal do cliente"],
     purpose: "Aviso manual de recibo existente.",
   },
 };
+
+/**
+ * Templates aprovados de contratos e assinaturas (13/12/2026). Habilitados por variável própria (envio manual com confirmação; o
+ * aviso automático de vencimento de assinatura continua exigindo WHATSAPP_DUE_REMINDER_SEND_ENABLED=true).
+ */
+export const SIGNATURE_AND_SUBSCRIPTION_TEMPLATES = {
+  signature_invite: {
+    templateName: "convite_assinatura_ir", envVar: "WHATSAPP_SIGNATURE_INVITE_TEMPLATE", language: "pt_BR", category: "UTILITY",
+    header: "ASSINATURA DE CONTRATO",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nO contrato {{2}} está disponível para sua conferência e assinatura eletrônica.\n\nPara acessar o documento com segurança, utilize o link individual abaixo:\n\n{{3}}\n\nConfira as informações antes de realizar a assinatura.\n\nAgradecemos pela confiança e parceria!\n\nJornal Informativo Regional.",
+    parameters: ["nome do signatário","contrato","link individual"],
+  },
+  subscription_due_reminder: {
+    templateName: "vencimento_assinatura_ir", envVar: "WHATSAPP_DUE_REMINDER_TEMPLATE", language: "pt_BR", category: "UTILITY",
+    header: "VENCIMENTO DE ASSINATURA",
+    footer: "Mensagem automática. Este canal não recebe respostas.",
+    body: "Olá, {{1}}!\n\nPassamos para lembrar que sua assinatura {{2}} do Jornal Informativo Regional tem vencimento previsto para {{3}}.\n\nAgradecemos pela confiança e por acompanhar nosso trabalho.\n\nJornal Informativo Regional.",
+    parameters: ["nome","tipo de assinatura","mês/ano do vencimento"],
+  },
+} as const;
 
 /** Nome APROVADO configurado ou null (evento desligado). Padrões só existem para os templates já aprovados. */
 export function approvedTemplateName(event: NotificationEvent, env: Record<string, string | undefined>): string | null {

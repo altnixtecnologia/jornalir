@@ -12,10 +12,11 @@ import {
 } from "../../app/sistema/clientes/pre-cadastro/actions";
 import { notify } from "../../lib/feedback/notify";
 import {
-  maskBrazilPhoneInput, PRE_REGISTRATION_SEND_LABELS, PRE_REGISTRATION_STAGE_LABELS,
+  applyCepResult, maskBrazilPhoneInput, maskCepInput, PRE_REGISTRATION_SEND_LABELS, PRE_REGISTRATION_STAGE_LABELS,
   type PreRegistrationData, type PreRegistrationSendStatus, type PreRegistrationStage,
 } from "../../lib/clientes/preRegistration";
 import { PreRegistrationSendDialog } from "./PreRegistrationSendDialog";
+import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
 
 export interface ClientPreRegistrationView {
   clientId: string;
@@ -74,6 +75,9 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   const linkActive = view.stage === "aguardando_preenchimento" && Boolean(view.linkExpiresAt && Date.parse(view.linkExpiresAt) > Date.now());
   const draftChanged = draft.name !== view.provisionalName || draft.whatsapp !== maskBrazilPhoneInput(view.whatsapp) || draft.notes !== (view.internalNotes ?? "");
   const kind = review.kind === "company" ? "company" : "individual";
+  // Conferência: o CEP completa só o que a equipe ainda não editou; dados já enviados pelo cliente não são sobrescritos.
+  const touched = useRef<Set<string>>(new Set(Object.entries(view.submittedData ?? {}).filter(([key, value]) => key.startsWith("address_") && value).map(([key]) => key)));
+  const cepStatus = useCepAutofill(reviewOpen ? review.address_zip : undefined, (result) => setReview((current) => applyCepResult(current, result, touched.current)));
 
   function openSend(): void {
     // Um identificador por abertura do modal: confirmar de novo (ou a rede repetir) não envia outra mensagem.
@@ -211,7 +215,12 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
                 <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending}
                   inputMode={field.key === "whatsapp" || field.key === "phone_primary" ? "tel" : undefined}
                   maxLength={field.key === "whatsapp" || field.key === "phone_primary" ? 15 : undefined}
-                  onChange={(e) => setReview({ ...review, [field.key]: field.key === "whatsapp" || field.key === "phone_primary" ? maskBrazilPhoneInput(e.target.value) : e.target.value })} />
+                  onChange={(e) => {
+                    if (field.key.startsWith("address_") && field.key !== "address_zip") touched.current.add(field.key);
+                    const raw = e.target.value;
+                    setReview({ ...review, [field.key]: field.key === "whatsapp" || field.key === "phone_primary" ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw });
+                  }} />
+                {field.key === "address_zip" && CEP_STATUS_TEXT[cepStatus] ? <span className="helper-text" role="status">{CEP_STATUS_TEXT[cepStatus]}</span> : null}
               </label>
             ))}
           </div>

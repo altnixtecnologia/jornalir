@@ -2,9 +2,10 @@
 
 // Pré-cadastro (06/12/2026) — formulário do próprio cliente. Só dados cadastrais: empresa responsável, planos,
 // serviços, valores, descontos, vencimentos e condições comerciais não existem aqui (definidos pela equipe).
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { submitPreRegistrationAction } from "../../app/pre-cadastro/actions";
-import { maskBrazilPhoneInput, validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
+import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
+import { applyCepResult, maskBrazilPhoneInput, maskCepInput, validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
 
 type Kind = "individual" | "company";
 interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; autoComplete?: string; placeholder?: string }
@@ -39,6 +40,9 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
   const [website, setWebsite] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // Campos de endereço que a pessoa editou à mão: o CEP nunca os sobrescreve.
+  const touched = useRef<Set<string>>(new Set());
+  const cepStatus = useCepAutofill(values.address_zip, (result) => setValues((current) => applyCepResult(current, result, touched.current)));
 
   function submit(event: React.FormEvent): void {
     event.preventDefault();
@@ -71,7 +75,7 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
     <form className="form-section pre-cadastro-form" onSubmit={submit} noValidate>
       <p className="helper-text">
         Preencha os seus dados cadastrais. Depois do envio, a nossa equipe confere as informações. Este link é individual,
-        vale por 72 horas e pode ser usado uma única vez.
+        vale por 72 horas e deixa de funcionar assim que o cadastro for enviado. Enquanto isso não acontece, você pode corrigir e reenviar.
       </p>
       <div className="cadastro-segmented" role="group" aria-label="Tipo de cadastro">
         <button type="button" className={`cadastro-segmented-btn${kind === "individual" ? " is-active" : ""}`} aria-pressed={kind === "individual"}
@@ -84,9 +88,15 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
           <label key={field.key} className="form-field">
             <span className="field-label">{field.label}{field.required ? " *" : ""}</span>
             <input type={field.type ?? "text"} inputMode={field.inputMode} autoComplete={field.autoComplete ?? "off"}
-              placeholder={field.placeholder} required={field.required} maxLength={isPhoneField(field.key) ? 15 : 200} disabled={pending}
+              placeholder={field.placeholder} required={field.required} maxLength={isPhoneField(field.key) ? 15 : field.key === "address_zip" ? 9 : 200} disabled={pending}
               value={values[field.key] ?? ""}
-              onChange={(e) => setValues({ ...values, [field.key]: isPhoneField(field.key) ? maskBrazilPhoneInput(e.target.value) : e.target.value })} />
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (field.key.startsWith("address_") && field.key !== "address_zip") touched.current.add(field.key);
+                const value = isPhoneField(field.key) ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw;
+                setValues({ ...values, [field.key]: value });
+              }} />
+            {field.key === "address_zip" && CEP_STATUS_TEXT[cepStatus] ? <span className="helper-text" role="status">{CEP_STATUS_TEXT[cepStatus]}</span> : null}
           </label>
         ))}
       </div>
