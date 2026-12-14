@@ -1492,3 +1492,5 @@ Commit `b1b5aa14` publicado (deployment `dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X`, prom
 ## Pacote consolidado Jornal IR (14/12/2026) — commit local, sem deploy
 
 Prévias WhatsApp sincronizadas com os dez templates aprovados (docs/FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md), oito variáveis de template + SIGNATURE_EMAIL_FROM em Production/locais/cofre, CEP no pré-cadastro, diagnóstico Asaas (docs/ASAAS-DIAGNOSTICO-20261214.md). Rotinas automáticas, entregas fiscais/contratos e o deploy continuam pendentes. Pendências: rotação do token WhatsApp, refazer o backup portátil, e-mail de alerta dos webhooks Asaas, cofre das credenciais Asaas do Informativo.
+
+**14/12/2026:** `SIGNATURE_VERIFICATION_SECRET`/`_BASE_URL` criados (Production, locais, cofre; 0 documentos assinados). Não trocar o segredo após o primeiro contrato assinado. Liberação de publicidade após assinatura segue bloqueada pelas flags de autorização operacional (ver `docs/FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md`). Sem deploy.
