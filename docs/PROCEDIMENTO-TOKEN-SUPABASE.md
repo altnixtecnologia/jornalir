@@ -49,3 +49,9 @@ Proteção contra vazamento: o módulo nunca lê o `ErrorRecord` da requisição
 - Conferido com o token do cofre: `sb-sql.ps1` nos três projetos; `pacote-estabilidade-verificar.mjs` (somente leitura) e o modo dry-run de `aplicar-migrations-pacote.ps1` via `Use-SupabaseToken.ps1`.
 - Regras permanentes gravadas em `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md` e `AGENTS.md`/`CLAUDE.md` dos repositórios Jornal IR e Informativo.
 - Pendente: o proprietário revoga o token antigo no painel; depois `sb-token.ps1 -Action RemoveOld`.
+
+## Substituição concluída (14/12/2026)
+- O token antigo ("Codex Legacy") foi excluído no painel; a API passou a responder `401 Invalid access token` nos três projetos. Slot `OLD` removido do cofre (`RemoveOld`).
+- `ACTIVE` revalidado nos três projetos (leitura do projeto + `select 1`): aprovado. Não há mais token antigo no cofre nem variável permanente no Windows.
+- Tokens antigos expostos ficaram inutilizados; nenhuma outra credencial foi alterada.
+- **Backup portátil refeito em 14/12/2026 10:30:** `C:\Users\caber\AltnixSecrets\Portatil\jornalir-cofre-portatil-20261214.enc` (AES-256-GCM, senha mestra digitada só pelo proprietário), com `worker-edicoes`, `portal`, `sistema` (50 chaves, incluindo WhatsApp, `SIGNATURE_*` e Brevo), `analyzer-coletores`, `analyzer-ingest` (vazio), `informativo-brevo` e `supabase-access` (somente `ACTIVE`). O script `cofre-portatil.ps1` passou a incluir o cofre do Supabase (exporta/restaura com entropia própria). O arquivo de 13/12 ficou obsoleto; apague-o depois de copiar o novo para fora do PC. Sessões de CLI (Vercel/Cloudflare) não são exportadas.

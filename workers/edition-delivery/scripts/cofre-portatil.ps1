@@ -12,6 +12,7 @@ Nunca imprime valores. NÃO apaga nem altera os cofres DPAPI existentes.
 
 Por padrão exporta worker-edicoes (ADMIN_DELIVERY_SECRET e SUPABASE_ANON_KEY) e, se existirem, analyzer-coletores, analyzer-ingest (Analyzer) e informativo-brevo (Brevo do Informativo: API, SMTP do Supabase Auth). -IncluirTodos soma também
 portal.env.dpapi e sistema.env.dpapi (IR Controle/Portal; sistema inclui BREVO_API_KEY e BREVO_WEBHOOK_SECRET do Jornal IR — use -IncluirTodos para cobrir o Brevo do IR).
+O cofre do Supabase (supabase-access, slot ACTIVE) entra sempre que existir. Sessoes de CLI (Vercel/Cloudflare) nao sao exportadas: recuperam-se com novo login.
 Guarde o .enc FORA do PC (pendrive/cofre de senhas) e a senha mestra SEPARADA do arquivo.
 #>
 param([switch]$Exportar, [switch]$IncluirTodos, [switch]$Verificar, [switch]$Restaurar, [switch]$AutoTeste, [string]$Saida, [string]$Entrada)
@@ -20,6 +21,8 @@ if ($PSVersionTable.PSVersion.Major -lt 7) { throw 'Use PowerShell 7+ (pwsh): Ae
 Add-Type -AssemblyName System.Security
 $Dir = 'C:\Users\caber\AltnixSecrets\JornalIR'
 $Entropia = [Text.Encoding]::UTF8.GetBytes('jornalir-env-backup')
+# Cofre do token da Management API do Supabase (fora da pasta JornalIR; entropia propria). Exporta so o slot ACTIVE.
+$SupabaseDir = 'C:\Users\caber\AltnixSecrets\Shared'; $SupabaseEntropia = [Text.Encoding]::UTF8.GetBytes('altnix-supabase-access-token')
 $Magic = [Text.Encoding]::ASCII.GetBytes('JIRCOFRE1'); $Iter = 600000
 
 function Protect-Texto([string]$texto, [string]$senha) {
@@ -48,7 +51,7 @@ function Ler-Senha([string]$rotulo, [switch]$Confirmar) {
   if ($Confirmar) { $p2 = [Net.NetworkCredential]::new('', (Read-Host 'Repita a senha mestra' -AsSecureString)).Password; if ($p1 -ne $p2) { throw 'As senhas não conferem.' }; if ($p1.Length -lt 16) { throw 'Senha mestra com menos de 16 caracteres.' } }
   $p1
 }
-function Ler-CofreDpapi([string]$arquivo) { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($arquivo), $Entropia, 'CurrentUser')) }
+function Ler-CofreDpapi([string]$arquivo, [byte[]]$entropia = $Entropia) { [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([IO.File]::ReadAllBytes($arquivo), $entropia, 'CurrentUser')) }
 # Pacote texto: "### nome" seguido das linhas CHAVE=valor de cada cofre.
 function Montar-Pacote($cofres) { ($cofres.GetEnumerator() | ForEach-Object { "### $($_.Key)`n$($_.Value.TrimEnd())" }) -join "`n" }
 function Abrir-Pacote([string]$texto) { $m = [ordered]@{}; $atual = $null; $buf = @(); foreach ($l in $texto -split "`n") { if ($l -match '^### (.+)$') { if ($atual) { $m[$atual] = ($buf -join "`n") }; $atual = $Matches[1].Trim(); $buf = @() } else { $buf += $l.TrimEnd("`r") } }; if ($atual) { $m[$atual] = ($buf -join "`n") }; $m }
@@ -71,6 +74,7 @@ if ($Exportar) {
   if ($IncluirTodos) { foreach ($n in 'portal', 'sistema') { $cofres[$n] = Ler-CofreDpapi "$Dir\$n.env.dpapi" } }
   # Cofres do Analyzer (coletores e ingestao) e do Brevo do Informativo: entram sempre que existirem; nao dependem de -IncluirTodos.
   foreach ($n in 'analyzer-coletores', 'analyzer-ingest', 'informativo-brevo') { if (Test-Path "$Dir\$n.env.dpapi") { $cofres[$n] = Ler-CofreDpapi "$Dir\$n.env.dpapi" } }
+  if (Test-Path "$SupabaseDir\supabase-access.env.dpapi") { $linhas = (Ler-CofreDpapi "$SupabaseDir\supabase-access.env.dpapi" $SupabaseEntropia) -split "`n" | Where-Object { $_ -match '^ACTIVE=' }; if (@($linhas).Count -eq 1) { $cofres['supabase-access'] = (@($linhas)[0]).TrimEnd("`r") } }
   $senha = Ler-Senha 'Senha mestra (mín. 16 caracteres)' -Confirmar
   if (-not $Saida) { $Saida = Join-Path ([Environment]::GetFolderPath('Desktop')) ("jornalir-cofre-portatil-{0}.enc" -f (Get-Date -Format 'yyyyMMdd')) }
   if (Test-Path $Saida) { throw "Já existe $Saida; escolha outro nome (nada é sobrescrito)." }
@@ -87,9 +91,9 @@ if ($Verificar -or $Restaurar) {
   if ($Restaurar) {
     New-Item -ItemType Directory -Force -Path $Dir | Out-Null
     foreach ($k in $pac.Keys) {
-      $alvo = "$Dir\$k.env.dpapi"
+      if ($k -eq 'supabase-access') { New-Item -ItemType Directory -Force -Path $SupabaseDir | Out-Null; $alvo = "$SupabaseDir\supabase-access.env.dpapi"; $ent = $SupabaseEntropia } else { $alvo = "$Dir\$k.env.dpapi"; $ent = $Entropia }
       if (Test-Path $alvo) { Copy-Item $alvo ("$alvo.antes-restauracao-{0}" -f (Get-Date -Format 'yyyyMMddHHmmss')) }
-      [IO.File]::WriteAllBytes($alvo, [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($pac[$k]), $Entropia, 'CurrentUser'))
+      [IO.File]::WriteAllBytes($alvo, [Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($pac[$k]), $ent, 'CurrentUser'))
       "restaurado: $alvo (existente foi preservado em cópia .antes-restauracao-*)"
     }
   }
