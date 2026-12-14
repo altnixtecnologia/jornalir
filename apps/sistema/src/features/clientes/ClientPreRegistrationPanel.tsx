@@ -233,7 +233,7 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
             ))}
           </div>
           <RelatedPeopleEditor kind={kind} rows={people} authorized={authorized} disabled={pending} staff onRows={setPeople} onAuthorized={setAuthorized} />
-          <p className="helper-text">Ao concluir, as pessoas conferidas vão para o cadastro de {kind === "individual" ? "aniversariantes/familiares" : "pessoas vinculadas"} deste mesmo cliente, sem publicação e com consentimento pendente; duplicidades são ignoradas.</p>
+          <p className="helper-text">Ao concluir, as pessoas conferidas vão para {kind === "individual" ? "o módulo Aniversariantes (familiares)" : "as pessoas vinculadas e, se maiores de 18 anos, para o módulo Aniversariantes"} deste mesmo cliente, sem publicação e com consentimento pendente; duplicidades são ignoradas.{kind === "company" ? " Menores de 18 anos ficam só em pessoas vinculadas (Aniversariantes exige responsável legal)." : ""}</p>
           <label className="checkbox-field">
             <input type="checkbox" checked={confirmed} disabled={pending} onChange={(e) => setConfirmed(e.target.checked)} />
             <span>Conferi os dados. O cadastro passa a ser completo, com o mesmo identificador. Contratos, serviços e cobranças continuam sendo definidos à parte.</span>

@@ -3,7 +3,9 @@
 -- Reaproveita as estruturas existentes, sem tabela nova:
 --   pessoa física → public.birthday_entries (origem 'familiar', grupo = o mesmo cliente), consentimento editorial PENDENTE e
 --                   publish_in_print = false: nada é publicado nem entra em edição automaticamente;
---   empresa       → public.client_related_persons (responsável/sócio/colaborador/outro), com dia e mês de nascimento.
+--   empresa       → public.client_related_persons (responsável/sócio/colaborador/outro, com dia e mês de nascimento) e, para
+--                   maiores de 18 anos, também birthday_entries (grupo = a empresa), pelas mesmas regras: pendente e sem publicação.
+--                   Menores vinculados a empresa não entram em Aniversariantes (exige responsável legal): ficam só em pessoas vinculadas.
 -- O ano de nascimento serve só para identificar menores de 18 anos (responsável = titular, exigido pelo banco) e NÃO é gravado
 -- nas tabelas de destino; a lista enviada pela cliente é removida de submitted_data ao concluir (minimização de dados).
 --
@@ -194,6 +196,8 @@ declare
   v_integrated int := 0;
   v_skipped int := 0;
   v_people_count int := 0;
+  v_did boolean;
+  v_minors_out int := 0;
 begin
   if v_actor is null or not public.is_active_staff() or not public.staff_can_module_action('clientes', 'clientes_editar') then
     raise exception 'Sem permissão para concluir o pré-cadastro.' using errcode = '42501';
@@ -273,18 +277,47 @@ begin
           v_integrated := v_integrated + 1;
         end if;
       else
-        if exists (
+        -- Empresa: a pessoa entra no cadastro de pessoas vinculadas (já exibido na ficha) e, se for maior de idade, também
+        -- no módulo Aniversariantes (origem familiar, grupo = a própria empresa), sem consentimento e sem publicação.
+        -- Menores de 18 anos vinculados a empresa ficam só em pessoas vinculadas: o módulo exige responsável legal.
+        v_did := false;
+        v_minor := extract(year from age(current_date, v_birth)) < 18;
+        if not exists (
           select 1 from public.client_related_persons r
           where r.client_id = p_client and r.active and r.role_type = v_person->>'relationship'
             and lower(regexp_replace(btrim(r.full_name), '[[:space:]]+', ' ', 'g')) = lower(v_name)
         ) then
-          v_skipped := v_skipped + 1;
-        else
           insert into public.client_related_persons (client_id, full_name, role_type, birth_month, birth_day, notes)
           values (p_client, v_name, v_person->>'relationship', extract(month from v_birth)::int, extract(day from v_birth)::int,
                   'Informado no pré-cadastro.');
-          v_integrated := v_integrated + 1;
+          v_did := true;
+        else
+          -- Vínculo já existente sem data: completa dia e mês, sem tocar em mais nada.
+          update public.client_related_persons r set birth_month = extract(month from v_birth)::int, birth_day = extract(day from v_birth)::int
+          where r.client_id = p_client and r.active and r.role_type = v_person->>'relationship' and r.birth_month is null
+            and lower(regexp_replace(btrim(r.full_name), '[[:space:]]+', ' ', 'g')) = lower(v_name);
         end if;
+        if v_minor then
+          v_minors_out := v_minors_out + 1;
+        elsif not exists (
+          select 1 from public.birthday_entries b
+          where b.source_client_id is null and b.active and b.group_client_id = p_client
+            and b.birth_month = extract(month from v_birth)::int and b.birth_day = extract(day from v_birth)::int
+            and lower(regexp_replace(btrim(b.display_name), '[[:space:]]+', ' ', 'g')) = lower(v_name)
+        ) then
+          v_label := case v_person->>'relationship'
+            when 'responsavel' then 'Responsável' when 'socio' then 'Sócio(a)' when 'colaborador' then 'Colaborador(a)' else 'Outro' end;
+          insert into public.birthday_entries (
+            group_client_id, origin, display_name, relationship, birth_month, birth_day,
+            consent_status, publish_in_print, is_minor, notes
+          ) values (
+            p_client, 'familiar', v_name, v_label, extract(month from v_birth)::int, extract(day from v_birth)::int,
+            'pending', false, false,
+            'Informado pelo titular no pré-cadastro; publicação depende de autorização própria.'
+          );
+          v_did := true;
+        end if;
+        if v_did then v_integrated := v_integrated + 1; else v_skipped := v_skipped + 1; end if;
       end if;
     end loop;
     if v_integrated > 0 and v_individual then
@@ -304,7 +337,7 @@ begin
   values (v_actor, 'client', p_client, 'client_pre_registration_approved',
           jsonb_build_object('from_stage', v_reg.stage, 'kind', v_clean->>'kind', 'client_submitted', v_reg.submitted_at is not null,
                              'related_people_informed', v_people_count, 'related_people_integrated', v_integrated,
-                             'related_people_duplicates_skipped', v_skipped,
+                             'related_people_duplicates_skipped', v_skipped, 'related_people_minors_not_in_birthdays', v_minors_out,
                              'related_people_authorization', coalesce((v_clean->>'related_people_authorization')::boolean, false)));
 end;
 $function$;
