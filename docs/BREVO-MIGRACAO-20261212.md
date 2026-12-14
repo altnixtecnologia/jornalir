@@ -100,3 +100,14 @@ As chaves de API (`jornalir-api`) **não têm permissão** de webhooks (HTTP 403
 - **Republicação do mesmo commit `b1b5aa14`:** `dpl_bcATuC58UYg6k39K2f8cMXfWXLiQ` (READY, prebuilt em contêiner, `--skip-domain`, smoke e promote). `controle.altnix.com.br` aponta para ele. Rollback imediato: `dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X` (mesmo código, credencial antiga); anterior ao pacote: `dpl_89vCJVFyMEkaDdBKTLCQnFdzcbnu`.
 - **PENDÊNCIA DE SEGURANÇA:** durante o diagnóstico, um teste com token adulterado fez a Meta devolver na mensagem de erro um trecho (~120 de 203 caracteres) do token real, que apareceu na saída de uma ferramenta/conversa. O token continua válido e o trecho isolado não o reconstitui; decisão do proprietário sobre rotação do token do usuário de sistema (se rotacionar: atualizar Vercel Production, `.env.local` e cofre, e republicar).
 - **Pendente:** novo teste manual do botão "Enviar cadastro" (Jenifer Teste) pelo proprietário.
+
+## Homologação do webhook Brevo (13/12/2026)
+
+- **Webhook:** "Jornal IR - Entregas de e-mail" criado e ativo no Brevo (autenticação por token, oito eventos), apontando para `https://controle.altnix.com.br/api/webhooks/brevo-email`.
+- **Teste único** (autorizado) para `altnixfinanceiro@gmail.com`, remetente `nfse@altnix.com.br`, tag `homologacao-webhook`, sem anexos e sem vínculo com nota, contrato ou cobrança:
+  - envio **aceito** pelo Brevo (API transacional, `messageId` `<202612140143.83314077957@smtp-relay.mailin.fr>`);
+  - eventos no Brevo: `requests` às 22:43:42 e **`delivered` às 22:43:43** (America/Sao_Paulo);
+  - **uma** chamada `POST /api/webhooks/brevo-email` recebida às 22:44:06 no domínio `controle.altnix.com.br`, resposta **HTTP 200** (a autenticação por token foi aceita; sem ela a resposta seria 401);
+  - logs de erro da Vercel (20 min): vazios.
+- **Limites da evidência:** o log da Vercel não registra o corpo, portanto o tipo do evento na chamada das 22:44:06 não foi lido diretamente; a chamada única, logo após o `delivered`, é consistente com a entrega. Por ser um e-mail fora do fluxo fiscal, o handler responde 200 sem atualizar linha (não há `nfse_delivery_attempts` para o `messageId`) — o efeito sobre tentativas reais só se observa na primeira NFS-e/contrato, com a flag ligada.
+- **Estado preservado:** `NFSE_DELIVERY_ENABLED` e `SIGNATURE_DELIVERY_ENABLED` continuam inexistentes (entregas desligadas); sem deploy, sem alteração de credenciais, sem cobrança/contrato/nota de teste. Para ligar a entrega fiscal: decisão do proprietário; contratos ainda exigem `SIGNATURE_EMAIL_FROM`.
