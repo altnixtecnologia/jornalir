@@ -28,8 +28,8 @@ Proteção contra vazamento: o módulo nunca lê o `ErrorRecord` da requisição
 
 ## Sequência da troca (cada passo é uma ação sua ou um comando local)
 1. **Você:** no painel do Supabase (Account → Access Tokens) gere o novo token e **copie** (Ctrl+C). Não cole em chat, arquivo nem terminal.
-2. `sb-token.ps1 -Action ImportNextFromClipboard` — valida o formato (`sbp_` + 40 hex), recusa se for igual ao antigo, grava no slot `NEXT` e limpa a área de transferência. Se o histórico do Windows (Win+V) estiver ativo, limpe-o.
-3. `sb-token.ps1 -Action Validate -Slot NEXT` — projeto + `select 1` nos três projetos (Informativo, Jornal IR, Platform).
+2. `sb-token.ps1 -Action ImportNextFromClipboard` — valida o formato (prefixo `sbp_` + 20 a 512 caracteres alfanuméricos, `_` ou `-`: aceita o legado e os tokens com escopo restrito `sbp_fc…`), recusa se for igual ao antigo, grava no slot `NEXT` e limpa a área de transferência. Se o histórico do Windows (Win+V) estiver ativo, limpe-o.
+3. `sb-token.ps1 -Action Validate -Slot NEXT` — por projeto, relata separadamente a leitura do projeto e `select 1` (token de escopo restrito sem permissão de banco é reprovado) (Informativo, Jornal IR, Platform).
 4. `sb-token.ps1 -Action Promote` — só promove se o `NEXT` for aprovado de novo; o antigo fica em `OLD`.
 5. `sb-token.ps1 -Action RemoveWindowsEnv` — remove a cópia em texto puro do ambiente do usuário; reinicie VS Code, Claude e Codex.
 6. **Você:** revogue o token antigo no painel.
