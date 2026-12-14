@@ -63,19 +63,31 @@ export function maskCepInput(value: string | null | undefined): string {
   return digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
 }
 
-/** Aplica o resultado do CEP só nos campos de endereço ainda não editados à mão (`touched`). */
+/**
+ * Aplica o resultado do CEP nos campos de endereço (logradouro, bairro, cidade, UF); número e complemento nunca são tocados.
+ * Um campo só é preenchido se NÃO foi editado/enviado pela pessoa (`touched`) e se está vazio ou ainda guarda o valor que
+ * a consulta anterior (`previous`) preencheu: trocar o CEP atualiza o endereço sem perder correções manuais.
+ * Função pura (o React pode executá-la duas vezes): não altera nenhum de seus argumentos.
+ */
+type CepAddress = { street: string; neighborhood: string; city: string; state: string };
 export function applyCepResult(
-  current: PreRegistrationData, result: { street: string; neighborhood: string; city: string; state: string }, touched: ReadonlySet<string>,
+  current: PreRegistrationData, result: CepAddress, touched: ReadonlySet<string>, previous: CepAddress | null = null,
 ): PreRegistrationData {
   const next: PreRegistrationData = { ...current };
-  const fill = (key: PreRegistrationField, value: string) => { if (value && !touched.has(key)) next[key] = value; };
+  const before: Partial<Record<PreRegistrationField, string>> = previous
+    ? { address_street: previous.street, address_neighborhood: previous.neighborhood, address_city: previous.city, address_state: previous.state.toUpperCase() }
+    : {};
+  const fill = (key: PreRegistrationField, value: string) => {
+    if (!value || touched.has(key)) return;
+    const now = next[key] ?? "";
+    if (now === "" || now === before[key]) next[key] = value;
+  };
   fill("address_street", result.street);
   fill("address_neighborhood", result.neighborhood);
   fill("address_city", result.city);
   fill("address_state", result.state.toUpperCase());
   return next;
 }
-
 /** Exibição de contato salvo (dígitos ou já formatado). Valor fora do padrão é mostrado como veio. */
 export function formatBrazilPhoneDisplay(value: string | null | undefined): string | null {
   const raw = (value ?? "").trim();

@@ -5,6 +5,7 @@
 import { useRef, useState, useTransition } from "react";
 import { submitPreRegistrationAction } from "../../app/pre-cadastro/actions";
 import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
+import type { CepLookupResult } from "../../lib/cep";
 import { applyCepResult, maskBrazilPhoneInput, maskCepInput, validatePreRegistrationData, type PreRegistrationData } from "../../lib/clientes/preRegistration";
 
 type Kind = "individual" | "company";
@@ -42,7 +43,8 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
   const [done, setDone] = useState(false);
   // Campos de endereço que a pessoa editou à mão: o CEP nunca os sobrescreve.
   const touched = useRef<Set<string>>(new Set());
-  const cepStatus = useCepAutofill(values.address_zip, (result) => setValues((current) => applyCepResult(current, result, touched.current)));
+  const lastCep = useRef<CepLookupResult | null>(null);
+  const cepStatus = useCepAutofill(values.address_zip, (result) => { const previous = lastCep.current; lastCep.current = result; setValues((current) => applyCepResult(current, result, touched.current, previous)); });
 
   function submit(event: React.FormEvent): void {
     event.preventDefault();
@@ -92,7 +94,7 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
               value={values[field.key] ?? ""}
               onChange={(e) => {
                 const raw = e.target.value;
-                if (field.key.startsWith("address_") && field.key !== "address_zip") touched.current.add(field.key);
+                if (field.key.startsWith("address_") && field.key !== "address_zip") { if (e.target.value.trim()) touched.current.add(field.key); else touched.current.delete(field.key); }
                 const value = isPhoneField(field.key) ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw;
                 setValues({ ...values, [field.key]: value });
               }} />

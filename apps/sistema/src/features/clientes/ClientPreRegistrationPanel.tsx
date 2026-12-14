@@ -17,6 +17,7 @@ import {
 } from "../../lib/clientes/preRegistration";
 import { PreRegistrationSendDialog } from "./PreRegistrationSendDialog";
 import { CEP_STATUS_TEXT, useCepAutofill } from "./useCepAutofill";
+import type { CepLookupResult } from "../../lib/cep";
 
 export interface ClientPreRegistrationView {
   clientId: string;
@@ -68,7 +69,7 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   const [reviewOpen, setReviewOpen] = useState(view.stage === "aguardando_conferencia");
   const [review, setReview] = useState<PreRegistrationData>(() => {
     const base: PreRegistrationData = view.submittedData ?? { kind: "individual", full_name: view.provisionalName, whatsapp: view.whatsapp ?? "" };
-    return { ...base, ...(base.whatsapp ? { whatsapp: maskBrazilPhoneInput(base.whatsapp) } : {}), ...(base.phone_primary ? { phone_primary: maskBrazilPhoneInput(base.phone_primary) } : {}) };
+    return { ...base, ...(base.address_zip ? { address_zip: maskCepInput(base.address_zip) } : {}), ...(base.whatsapp ? { whatsapp: maskBrazilPhoneInput(base.whatsapp) } : {}), ...(base.phone_primary ? { phone_primary: maskBrazilPhoneInput(base.phone_primary) } : {}) };
   });
   const [confirmed, setConfirmed] = useState(false);
   const beforeSubmission = view.stage === "pre_cadastro" || view.stage === "aguardando_preenchimento";
@@ -77,7 +78,8 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   const kind = review.kind === "company" ? "company" : "individual";
   // Conferência: o CEP completa só o que a equipe ainda não editou; dados já enviados pelo cliente não são sobrescritos.
   const touched = useRef<Set<string>>(new Set(Object.entries(view.submittedData ?? {}).filter(([key, value]) => key.startsWith("address_") && value).map(([key]) => key)));
-  const cepStatus = useCepAutofill(reviewOpen ? review.address_zip : undefined, (result) => setReview((current) => applyCepResult(current, result, touched.current)));
+  const lastCep = useRef<CepLookupResult | null>(null);
+  const cepStatus = useCepAutofill(reviewOpen ? review.address_zip : undefined, (result) => { const previous = lastCep.current; lastCep.current = result; setReview((current) => applyCepResult(current, result, touched.current, previous)); });
 
   function openSend(): void {
     // Um identificador por abertura do modal: confirmar de novo (ou a rede repetir) não envia outra mensagem.
@@ -216,7 +218,7 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
                   inputMode={field.key === "whatsapp" || field.key === "phone_primary" ? "tel" : undefined}
                   maxLength={field.key === "whatsapp" || field.key === "phone_primary" ? 15 : undefined}
                   onChange={(e) => {
-                    if (field.key.startsWith("address_") && field.key !== "address_zip") touched.current.add(field.key);
+                    if (field.key.startsWith("address_") && field.key !== "address_zip") { if (e.target.value.trim()) touched.current.add(field.key); else touched.current.delete(field.key); }
                     const raw = e.target.value;
                     setReview({ ...review, [field.key]: field.key === "whatsapp" || field.key === "phone_primary" ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw });
                   }} />
