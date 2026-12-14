@@ -6023,3 +6023,11 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 - IR Controle: TypeScript e build completos aprovados. Portal: TypeScript e testes P0 10/10. Builds do Informativo
   e Platform permanecem pendentes por travamento/lentidão local; Portal continua bloqueado até homologar o Worker.
 - Relatório sem credenciais: `docs/RECUPERACAO-NOVA-VERCEL-20261208.md`.
+
+## 13/12/2026 — (90) Jornal IR Controle publicado: correções de interface + Brevo
+
+- Commit `b1b5aa14`; deployment `dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X` (promovido em `controle.altnix.com.br`; rollback `dpl_89vCJVFyMEkaDdBKTLCQnFdzcbnu`).
+- Correções: máscara de WhatsApp (pré-cadastro, ficha, exibição de contatos), layout do pré-cadastro e de `/sistema/financeiro/avisos`, mensagens de erro PostgREST (`PGRST202` etc.) em português.
+- Templates: `WHATSAPP_TEMPLATE_PRE_REGISTRATION=pre_cadastro_link_ir` e `WHATSAPP_TEMPLATE_RECEIPT_AVAILABLE=recibo_disponivel_ir` em Production; oito modelos restantes em análise, desligados. Textos aprovados não puderam ser lidos pela API (sem ID da conta WABA).
+- Brevo: variáveis de servidor configuradas; SMTP do Supabase do Jornal IR trocado para Brevo (só campos SMTP). Entregas NFS-e/contratos desligadas até homologar o webhook (criação manual no painel Brevo).
+- Migrations de pré-cadastro: já aplicadas (ledger `20261213225835`/`20261213225851`), SQL idêntico. Detalhes em `docs/BREVO-MIGRACAO-20261212.md`.

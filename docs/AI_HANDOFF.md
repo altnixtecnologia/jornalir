@@ -1478,3 +1478,9 @@ Aguardar o usuário revisar `docs/legacy-review-2015-2016.md` e `docs/legacy-sam
 **Commit:** `c3323b0` — `feat: adiciona auditoria do site legado`
 
 Ver `docs/legacy-audit.md` e `docs/legacy-audit.json` para o relatório completo (23.399 matérias declaradas pelo site, 23.393 encontradas na coleta de listagem, 100% das páginas de listagem percorridas, nenhuma gravação no Supabase).
+
+---
+
+## Publicação Jornal IR Controle — correções + Brevo (13/12/2026)
+
+Commit `b1b5aa14` publicado (deployment `dpl_EQJVoeDz1vzc3z7VpMRCT1uP6C8X`, promovido; rollback `dpl_89vCJVFyMEkaDdBKTLCQnFdzcbnu`). Detalhes, variáveis, SMTP e pendências de homologação: `docs/BREVO-MIGRACAO-20261212.md` (seção "PUBLICADO — Jornal IR Controle"). Migrations `20261215100000`/`20261215101000` já aplicadas pelo ChatGPT (ledger `20261213225835`/`20261213225851`, SQL idêntico) — **não reaplicar**. Templates WhatsApp aprovados: `pre_cadastro_link_ir` e `recibo_disponivel_ir`; os outros oito seguem em análise e desligados. Entregas fiscais/contratos e notificações financeiras automáticas **desligadas**. `main` não integrada.
