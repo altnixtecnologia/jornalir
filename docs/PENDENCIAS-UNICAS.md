@@ -1,7 +1,23 @@
-# Jornal IR — relação única de pendências (atualizada em 06/12/2026, entrada 86)
+# Jornal IR — relação única de pendências (atualizada em 14/12/2026; seções antigas abaixo mantidas como histórico quando não citadas aqui)
 
 Fonte única para o que falta. O detalhe técnico fica nos documentos citados; o andamento fica em `STATUS-E-HANDOFF.md`.
 Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de publicação · **[L]** trabalho local.
+
+## Situação real em 14/12/2026 (prevalece sobre as seções abaixo)
+
+| Funcionalidade | Situação |
+|---|---|
+| Brevo (SMTP Auth, API, webhook de entregas) | **Publicado e homologado** (e-mail aceito, `delivered`, webhook HTTP 200). Domínios/remetentes verificados. **[P]** suporte Brevo (ticket 5729471, rastreio de links): nada alterado enquanto aguarda. Entrega de NFS-e e do PDF final por e-mail **desligadas** (`NFSE_DELIVERY_ENABLED`, `SIGNATURE_DELIVERY_ENABLED` inexistentes) até o retorno |
+| Pré-cadastro, envio por WhatsApp, máscara, CEP, avisos | **Publicado** (migrations `20261215100000/101000` aplicadas como `20261213225835/51`). Template `pre_cadastro_link_ir` aprovado e configurado. **[P]** teste manual de "Enviar cadastro" |
+| Dez templates `_ir` (cobrança, vencimento, atraso, suspensão, restabelecimento, recibo, assinatura) | **Configurados** na Vercel; prévias com os textos aprovados. Rotinas automáticas **desligadas** (`WHATSAPP_AUTOMATIC_FINANCE_ENABLED` etc. inexistentes) |
+| Contrato antigo | **Migration `20261215110000` aplicada em 14/12** (ledger `20261215110000`); constraint aceita `legacy`. Sem dados existentes (0 pacotes). Backup das definições anteriores no cofre local `ir-pre-migrations-20261215-defs-20261214.sql`; rollback em `supabase/rollback/` |
+| Rotina financeira só com trabalho | **Aplicada em 14/12** (migration `20261215120000`) |
+| Assinatura eletrônica (código por e-mail, PDF final, QR) | **Pronta após o deploy de 14/12**: SMTP Brevo + modelos Magic Link/Confirmação com `{{ .Token }}`; `SIGNATURE_VERIFICATION_SECRET/BASE_URL` criados (não trocar após o primeiro contrato assinado). Convite por WhatsApp: `convite_assinatura_ir`. **Desligados/ausentes:** entrega do PDF por e-mail, prova Google, Telegram de contratos (para depois) |
+| Autorização operacional e liberação de publicidade | **Desligada** (`JORNALIR_SERVICE_AUTH_WRITE_ENABLED=false` nos dois lados; `OPERATIONAL_DELIVERY_RELEASED=false` no Informativo). Pendentes: igualdade de `JORNALIR_SERVICE_AUTH_WRITE_SECRET` (testar comunicação), campanha no Informativo (0), política de tolerância (`finance_policy` vazia). Ver `HOMOLOGACAO-FLUXO-COMERCIAL-20261214.md` |
+| Cobranças | Nenhuma gerada. Avisos automáticos desligados. Asaas: dois webhooks preservados (Jornal IR e Informativo); **[P]** confirmar e-mail de alerta no painel do Asaas |
+| Segurança | **[P]** girar `SUPABASE_ACCESS_TOKEN` (exposto em saída de terminal em 14/12) e, por decisão do proprietário, o `WHATSAPP_TOKEN` (fragmento exposto em diagnóstico); refazer o backup portátil criptografado (cofre mudou depois de 13/12 13:55) |
+| Migrations sem registro no ledger (por nome e versão) | Não aplicadas e fora deste pacote: `20261117224700`, `20261117224800`, `20261207100000`, `20261210100000`, `20261212100000`, `20261213100000`, `20261214100000`. Cada uma pertence a outro lote (ver tabela de Publicação) e exige autorização própria |
+| `main` | Integração só após homologação completa, fast-forward |
 
 ## Medição e consumo
 
@@ -28,15 +44,15 @@ Legenda: **[P]** depende do proprietário · **[A]** precisa de autorização de
 | Agenda/Pauta TV por Broadcast | **[A]** no lote, migration `20261214100000` (nasce **desligada**, como a `20261212100000`); piloto = variável + `update agenda_signal_control set enabled = true` |
 | Pré-cadastro, envio oficial, contrato antigo, páginas públicas | **[A]** integração `integracao-final-20261206` (sem commit); migrations `20261215100000` → `101000` → `110000`; Informativo antes. Ver `FINALIZACAO-WHATSAPP-CONTRATOS-ASSINATURAS-20261206.md` |
 | Cadastro único no Informativo | **[A]** worktree `informativo-cadastro-unico-20261206` (sem commit); migration `20261215140000`; publicar antes do Jornal IR |
-| Rotina financeira só com trabalho | **[A]** migration `20261215120000` (inclui recibos sem aviso e filas pendentes; job ativo em produção hoje chama a Vercel sem trabalho) |
+| Rotina financeira só com trabalho | **Aplicada em 14/12** (migration `20261215120000`) |
 | Facebook fora da homologação (programar/ao publicar) | **[P]** decisão de ativar `facebook_enabled` e o job; depende do domínio definitivo |
 
 ## Assinatura eletrônica e WhatsApp (06/12/2026)
 
 | Item | Situação |
 |---|---|
-| Código por e-mail do assinante | **[P]** Supabase Auth: incluir `{{ .Token }}` no modelo Magic Link e configurar SMTP próprio (hoje 2 e-mails/h) |
-| Verificação do documento | **[P]** Vercel: `SIGNATURE_VERIFICATION_SECRET` (≥ 32) e `SIGNATURE_VERIFICATION_BASE_URL` (HTTPS); sem elas a assinatura não finaliza |
+| Código por e-mail do assinante | **Resolvido em 14/12:** SMTP Brevo e modelos com `{{ .Token }}` (30 e-mails/h) |
+| Verificação do documento | **Resolvido em 14/12:** variáveis criadas na Vercel, `.env.local` e cofre DPAPI |
 | Templates Meta | **[P]** tabela única em `operacao/whatsapp-templates-meta-pacote-submissao-20261128.md` §8 (inclui `pre_cadastro_link_ir`) |
 | Documento antigo sem âncora | **[P]** aceitar folha complementar quando o contratante não assina primeiro, ou planejar marcação futura |
 
