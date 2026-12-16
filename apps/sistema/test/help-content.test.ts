@@ -18,6 +18,7 @@ test("busca ignora acentos e maiúsculas e ordena por relevância", () => {
   assert.equal(searchHelp("CODIGO email")[0]?.id, "erro-codigo");
   assert.equal(searchHelp("revisao juridica")[0]?.id, "gerar-contrato");
   assert.equal(searchHelp("recibo pix")[0]?.id, "fin-recibo");
+  assert.equal(searchHelp("destaque fixar")[0]?.id, "ed-destaques");
   assert.ok(searchHelp("pre cadastro").some((t) => t.id === "pre-cadastro"));
   assert.deepEqual(searchHelp("a"), []);
   assert.deepEqual(searchHelp("zzzxxyy"), []);
