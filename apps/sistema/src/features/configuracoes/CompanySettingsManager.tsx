@@ -13,6 +13,29 @@ import {
 } from "../../app/sistema/configuracoes/empresa/actions";
 import { notify } from "../../lib/feedback/notify";
 
+const COMPANY_LABELS: Record<string, string> = {
+  legalName: "Razão social", tradeName: "Nome fantasia", cnpj: "CNPJ", stateRegistration: "Inscrição estadual", municipalRegistration: "Inscrição municipal",
+  addressStreet: "Logradouro", addressNumber: "Número", addressComplement: "Complemento", addressDistrict: "Bairro", addressCity: "Cidade",
+  addressState: "UF", addressZip: "CEP", email: "E-mail institucional", phone: "Telefone", website: "Site",
+};
+const REP_LABELS: Record<string, string> = {
+  fullName: "Nome completo", cpf: "CPF", roleTitle: "Cargo / qualificação", nationality: "Nacionalidade", email: "E-mail", phone: "Telefone",
+  powersDescription: "Poderes de representação", powersEvidenceNote: "Documento que comprova os poderes", powersValidFrom: "Poderes válidos a partir de", powersValidUntil: "Poderes válidos até",
+};
+/** Diz QUAIS campos precisam de correção (os campos também ficam em vermelho, com a mensagem abaixo de cada um). */
+function describeInvalid(fallback: string, errors: Record<string, string> | undefined, labels: Record<string, string>): string {
+  const names = Object.keys(errors ?? {}).map((key) => labels[key] ?? key);
+  return names.length ? `Corrija: ${names.join(", ")}.` : fallback;
+}
+/** Leva o foco ao primeiro campo com erro, depois que o React desenhar as mensagens. */
+function focusFirstInvalid(): void {
+  window.setTimeout(() => {
+    const el = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  }, 50);
+}
+
 export interface CompanyProfileRecord {
   legal_name: string;
   trade_name: string | null;
@@ -113,11 +136,11 @@ export function CompanySettingsManager({
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  function field(name: keyof typeof form, label: string, extra?: { wide?: boolean; placeholder?: string }): JSX.Element {
+  function field(name: keyof typeof form, label: string, extra?: { span?: 2; placeholder?: string }): JSX.Element {
     return (
-      <label className="form-field" style={extra?.wide ? { gridColumn: "1 / -1" } : undefined}>
+      <label className={`form-field${extra?.span === 2 ? " form-field--span2" : ""}`}>
         <span className="field-label">{label}</span>
-        <input value={form[name]} placeholder={extra?.placeholder} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
+        <input value={form[name]} placeholder={extra?.placeholder} aria-invalid={errors[name] ? true : undefined} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
         {errors[name] ? <span className="field-error" role="alert">{errors[name]}</span> : null}
       </label>
     );
@@ -128,7 +151,8 @@ export function CompanySettingsManager({
       const result = await saveCompanyProfileAction(form);
       if ("error" in result) {
         setErrors(result.fieldErrors ?? {});
-        notify.error("Não foi possível salvar os dados da empresa", result.error);
+        notify.error("Não foi possível salvar os dados da empresa", describeInvalid(result.error, result.fieldErrors, COMPANY_LABELS));
+        focusFirstInvalid();
         return;
       }
       setErrors({});
@@ -144,7 +168,8 @@ export function CompanySettingsManager({
       const result = await saveLegalRepresentativeAction(id, input);
       if ("error" in result) {
         setRepErrors(result.fieldErrors ?? {});
-        notify.error("Não foi possível salvar o representante", result.error);
+        notify.error("Não foi possível salvar o representante", describeInvalid(result.error, result.fieldErrors, REP_LABELS));
+        focusFirstInvalid();
         return;
       }
       setRep(null);
@@ -205,11 +230,11 @@ export function CompanySettingsManager({
     });
   }
 
-  function repField(name: keyof Omit<RepEditor, "id" | "isDefault" | "representationRule" | "powersDescription">, label: string, type = "text"): JSX.Element {
+  function repField(name: keyof Omit<RepEditor, "id" | "isDefault" | "representationRule" | "powersDescription">, label: string, type = "text", span?: 2): JSX.Element {
     return (
-      <label className="form-field">
+      <label className={`form-field${span === 2 ? " form-field--span2" : ""}`}>
         <span className="field-label">{label}</span>
-        <input type={type} value={rep?.[name] ?? ""} onChange={(e) => rep && setRep({ ...rep, [name]: e.target.value })} />
+        <input type={type} value={rep?.[name] ?? ""} aria-invalid={repErrors[name] ? true : undefined} onChange={(e) => rep && setRep({ ...rep, [name]: e.target.value })} />
         {repErrors[name] ? <span className="field-error" role="alert">{repErrors[name]}</span> : null}
       </label>
     );
@@ -222,22 +247,22 @@ export function CompanySettingsManager({
         <p className="helper-text">
           Estes dados alimentam o cabeçalho dos contratos. São independentes do emissor fiscal da NFS-e.
         </p>
-        <div className="form-grid">
-          {field("legalName", "Razão social", { wide: true })}
+        <div className="form-grid form-grid--4">
+          {field("legalName", "Razão social", { span: 2 })}
           {field("tradeName", "Nome fantasia")}
           {field("cnpj", "CNPJ", { placeholder: "00.000.000/0000-00" })}
           {field("stateRegistration", "Inscrição estadual")}
           {field("municipalRegistration", "Inscrição municipal")}
-          {field("addressStreet", "Logradouro", { wide: true })}
+          {field("email", "E-mail institucional")}
+          {field("phone", "Telefone")}
+          {field("addressStreet", "Logradouro", { span: 2 })}
           {field("addressNumber", "Número")}
           {field("addressComplement", "Complemento")}
           {field("addressDistrict", "Bairro")}
           {field("addressCity", "Cidade")}
           {field("addressState", "UF")}
           {field("addressZip", "CEP")}
-          {field("email", "E-mail institucional")}
-          {field("phone", "Telefone")}
-          {field("website", "Site")}
+          {field("website", "Site", { span: 2 })}
         </div>
         <div className="form-actions">
           <button type="button" className="form-action-primary" disabled={pending} onClick={saveCompany}>
@@ -331,11 +356,11 @@ export function CompanySettingsManager({
       {rep ? (
         <section className="form-section">
           <h2>{rep.id ? "Editar representante" : "Novo representante"}</h2>
-          <div className="form-grid">
-            {repField("fullName", "Nome completo")}
+          <div className="form-grid form-grid--4">
+            {repField("fullName", "Nome completo", "text", 2)}
             {repField("cpf", "CPF")}
-            {repField("roleTitle", "Cargo / qualificação")}
             {repField("nationality", "Nacionalidade")}
+            {repField("roleTitle", "Cargo / qualificação", "text", 2)}
             {repField("email", "E-mail", "email")}
             {repField("phone", "Telefone")}
             <label className="form-field">
@@ -347,18 +372,18 @@ export function CompanySettingsManager({
             </label>
             {repField("powersValidFrom", "Poderes válidos a partir de", "date")}
             {repField("powersValidUntil", "Poderes válidos até", "date")}
-            <label className="form-field" style={{ gridColumn: "1 / -1" }}>
-              <span className="field-label">Poderes de representação (ex.: contrato social, cláusula, alcance)</span>
-              <textarea rows={3} value={rep.powersDescription} onChange={(e) => setRep({ ...rep, powersDescription: e.target.value })} />
-              {repErrors.powersDescription ? <span className="field-error" role="alert">{repErrors.powersDescription}</span> : null}
-            </label>
-            <label className="form-field" style={{ gridColumn: "1 / -1" }}>
-              <span className="field-label">Documento que comprova os poderes (referência: ata, procuração, contrato social)</span>
-              <input value={rep.powersEvidenceNote} onChange={(e) => setRep({ ...rep, powersEvidenceNote: e.target.value })} />
-            </label>
-            <label className="form-field" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <label className="form-field form-field--check">
               <input type="checkbox" checked={rep.isDefault} onChange={(e) => setRep({ ...rep, isDefault: e.target.checked })} />
               Representante padrão dos contratos institucionais
+            </label>
+            <label className="form-field form-field--wide">
+              <span className="field-label">Poderes de representação (ex.: contrato social, cláusula, alcance)</span>
+              <textarea rows={3} aria-invalid={repErrors.powersDescription ? true : undefined} value={rep.powersDescription} onChange={(e) => setRep({ ...rep, powersDescription: e.target.value })} />
+              {repErrors.powersDescription ? <span className="field-error" role="alert">{repErrors.powersDescription}</span> : null}
+            </label>
+            <label className="form-field form-field--wide">
+              <span className="field-label">Documento que comprova os poderes (referência: ata, procuração, contrato social)</span>
+              <input value={rep.powersEvidenceNote} onChange={(e) => setRep({ ...rep, powersEvidenceNote: e.target.value })} />
             </label>
           </div>
           <div className="form-actions">

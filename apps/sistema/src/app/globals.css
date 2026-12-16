@@ -9452,3 +9452,18 @@ button.pauta-tv-link{font:inherit;font-size:11px;font-weight:750;cursor:pointer;
 .related-people__row select { font: inherit; font-size: 16px; padding: 0 12px; background: var(--surface, #fff); }
 .related-people__auth { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; line-height: 1.45; }
 .related-people__auth input { flex: 0 0 auto; width: 22px; height: 22px; margin-top: 2px; }
+
+/* Formulários: 4 campos por linha em telas largas; erro de campo sempre visível (vermelho + mensagem + foco). */
+.form-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.form-grid--4 .form-field { margin-top: 0; min-width: 0; }
+.form-grid--4 .form-field--span2 { grid-column: span 2; }
+.form-grid--4 .form-field--wide { grid-column: 1 / -1; }
+.form-grid--4 .form-field--check { display: flex; flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 44px; }
+.form-grid--4 .form-field--check input { width: 18px; height: 18px; flex: 0 0 auto; }
+@media (max-width: 1100px) { .form-grid--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .form-grid--4 { grid-template-columns: 1fr; } .form-grid--4 .form-field--span2 { grid-column: auto; } }
+.field-error { display: block; margin-top: 4px; color: #8a3420; font-size: 12px; font-weight: 600; }
+.form-field input[aria-invalid="true"], .form-field select[aria-invalid="true"], .form-field textarea[aria-invalid="true"],
+.form-field:has(> .field-error) :is(input, select, textarea) {
+  border-color: #c0432a !important; background: #fbeae5; outline: 2px solid rgba(192, 67, 42, 0.25); outline-offset: 0;
+}
