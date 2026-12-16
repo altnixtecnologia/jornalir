@@ -12,6 +12,10 @@ import {
   uploadRepresentativeSignatureAction,
 } from "../../app/sistema/configuracoes/empresa/actions";
 import { notify } from "../../lib/feedback/notify";
+import { applyCepResult, maskBrazilPhoneInput, maskCepInput } from "../../lib/clientes/preRegistration";
+import { maskCnpjInput, maskCpfInput, maskMunicipalRegistrationInput, maskStateRegistrationInput, maskUfInput } from "../../lib/contracts/companyMasks";
+import type { CepLookupResult } from "../../lib/cep";
+import { CEP_STATUS_TEXT, useCepAutofill } from "../clientes/useCepAutofill";
 
 const COMPANY_LABELS: Record<string, string> = {
   legalName: "Razão social", tradeName: "Nome fantasia", cnpj: "CNPJ", stateRegistration: "Inscrição estadual", municipalRegistration: "Inscrição municipal",
@@ -117,18 +121,18 @@ export function CompanySettingsManager({
   const [form, setForm] = useState({
     legalName: company?.legal_name ?? "",
     tradeName: company?.trade_name ?? "",
-    cnpj: company?.cnpj ?? "",
-    stateRegistration: company?.state_registration ?? "",
-    municipalRegistration: company?.municipal_registration ?? "",
+    cnpj: maskCnpjInput(company?.cnpj),
+    stateRegistration: maskStateRegistrationInput(company?.state_registration, company?.address_state),
+    municipalRegistration: maskMunicipalRegistrationInput(company?.municipal_registration),
     addressStreet: company?.address_street ?? "",
     addressNumber: company?.address_number ?? "",
     addressComplement: company?.address_complement ?? "",
     addressDistrict: company?.address_district ?? "",
     addressCity: company?.address_city ?? "",
-    addressState: company?.address_state ?? "RS",
-    addressZip: company?.address_zip ?? "",
+    addressState: company?.address_state ?? "",
+    addressZip: maskCepInput(company?.address_zip),
     email: company?.email ?? "",
-    phone: company?.phone ?? "",
+    phone: maskBrazilPhoneInput(company?.phone),
     website: company?.website ?? "",
   });
   const [rep, setRep] = useState<RepEditor | null>(null);
@@ -136,11 +140,52 @@ export function CompanySettingsManager({
   const [preview, setPreview] = useState<{ id: string; url: string } | null>(null);
   const fileRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
+  // Endereço pelo CEP (mesma consulta e regra do cadastro de clientes): só preenche o que está vazio ou ainda tem o valor da
+  // consulta anterior; campos que a pessoa editou, número e complemento nunca são tocados.
+  const touchedAddress = useRef<Set<string>>(new Set());
+  const lastCep = useRef<CepLookupResult | null>(null);
+  const cepStatus = useCepAutofill(form.addressZip, (result) => {
+    const previous = lastCep.current; lastCep.current = result;
+    setForm((current) => {
+      const filled = applyCepResult({ address_street: current.addressStreet, address_neighborhood: current.addressDistrict, address_city: current.addressCity, address_state: current.addressState }, result, touchedAddress.current, previous);
+      return { ...current, addressStreet: filled.address_street ?? "", addressDistrict: filled.address_neighborhood ?? "", addressCity: filled.address_city ?? "", addressState: filled.address_state ?? "" };
+    });
+  });
+
+  function applyMask(name: keyof typeof form, raw: string, current: typeof form): typeof form {
+    switch (name) {
+      case "cnpj": return { ...current, cnpj: maskCnpjInput(raw) };
+      case "phone": return { ...current, phone: maskBrazilPhoneInput(raw) };
+      case "addressZip": return { ...current, addressZip: maskCepInput(raw) };
+      case "municipalRegistration": return { ...current, municipalRegistration: maskMunicipalRegistrationInput(raw) };
+      case "stateRegistration": return { ...current, stateRegistration: maskStateRegistrationInput(raw, current.addressState) };
+      // Trocar a UF reaplica o formato da inscrição estadual.
+      case "addressState": { const uf = maskUfInput(raw); return { ...current, addressState: uf, stateRegistration: maskStateRegistrationInput(current.stateRegistration, uf) }; }
+      default: return { ...current, [name]: raw };
+    }
+  }
+  const MASK_HINTS: Partial<Record<keyof typeof form, { placeholder: string; inputMode?: "numeric" | "tel"; maxLength: number }>> = {
+    cnpj: { placeholder: "00.000.000/0000-00", inputMode: "numeric", maxLength: 18 },
+    phone: { placeholder: "(48) 3333-3333", inputMode: "tel", maxLength: 15 },
+    addressZip: { placeholder: "00000-000", inputMode: "numeric", maxLength: 9 },
+    addressState: { placeholder: "SC", maxLength: 2 },
+  };
+
   function field(name: keyof typeof form, label: string, extra?: { span?: 2; placeholder?: string }): JSX.Element {
     return (
       <label className={`form-field${extra?.span === 2 ? " form-field--span2" : ""}`}>
         <span className="field-label">{label}</span>
-        <input value={form[name]} placeholder={extra?.placeholder} aria-invalid={errors[name] ? true : undefined} onChange={(e) => setForm({ ...form, [name]: e.target.value })} />
+        <input value={form[name]} placeholder={extra?.placeholder ?? MASK_HINTS[name]?.placeholder} inputMode={MASK_HINTS[name]?.inputMode} maxLength={MASK_HINTS[name]?.maxLength}
+          aria-invalid={errors[name] ? true : undefined}
+          onChange={(e) => {
+            const raw = e.target.value;
+            if (name === "addressStreet" || name === "addressDistrict" || name === "addressCity" || name === "addressState") {
+              const key = name === "addressStreet" ? "address_street" : name === "addressDistrict" ? "address_neighborhood" : name === "addressCity" ? "address_city" : "address_state";
+              if (raw.trim()) touchedAddress.current.add(key); else touchedAddress.current.delete(key);
+            }
+            setForm((current) => applyMask(name, raw, current));
+          }} />
+        {name === "addressZip" && CEP_STATUS_TEXT[cepStatus] ? <span className="helper-text" role="status">{CEP_STATUS_TEXT[cepStatus]}</span> : null}
         {errors[name] ? <span className="field-error" role="alert">{errors[name]}</span> : null}
       </label>
     );
@@ -234,7 +279,9 @@ export function CompanySettingsManager({
     return (
       <label className={`form-field${span === 2 ? " form-field--span2" : ""}`}>
         <span className="field-label">{label}</span>
-        <input type={type} value={rep?.[name] ?? ""} aria-invalid={repErrors[name] ? true : undefined} onChange={(e) => rep && setRep({ ...rep, [name]: e.target.value })} />
+        <input type={type} value={rep?.[name] ?? ""} aria-invalid={repErrors[name] ? true : undefined} inputMode={name === "cpf" ? "numeric" : name === "phone" ? "tel" : undefined} placeholder={name === "cpf" ? "000.000.000-00" : name === "phone" ? "(48) 99999-9999" : undefined}
+          maxLength={name === "cpf" ? 14 : name === "phone" ? 15 : undefined}
+          onChange={(e) => { const raw = e.target.value; const value = name === "cpf" ? maskCpfInput(raw) : name === "phone" ? maskBrazilPhoneInput(raw) : raw; setRep((current) => current && ({ ...current, [name]: value })); }} />
         {repErrors[name] ? <span className="field-error" role="alert">{repErrors[name]}</span> : null}
       </label>
     );
@@ -321,8 +368,8 @@ export function CompanySettingsManager({
                   <button type="button" disabled={pending} onClick={() => {
                     setRepErrors({});
                     setRep({
-                      id: item.id, fullName: item.full_name, cpf: item.cpf, roleTitle: item.role_title,
-                      nationality: item.nationality ?? "", email: item.email ?? "", phone: item.phone ?? "",
+                      id: item.id, fullName: item.full_name, cpf: maskCpfInput(item.cpf), roleTitle: item.role_title,
+                      nationality: item.nationality ?? "", email: item.email ?? "", phone: maskBrazilPhoneInput(item.phone),
                       representationRule: item.representation_rule, powersDescription: item.powers_description,
                       powersEvidenceNote: item.powers_evidence_note ?? "", powersValidFrom: item.powers_valid_from ?? "",
                       powersValidUntil: item.powers_valid_until ?? "", isDefault: item.is_default,
