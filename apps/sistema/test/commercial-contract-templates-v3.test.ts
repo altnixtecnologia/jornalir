@@ -15,7 +15,7 @@ import { buildContractorProfile } from "../src/lib/contracts/contractorProfile";
 import { commercialDocumentSections, commercialNumberedClauses, commercialPredefinedVariables, isRentalOnly } from "../src/lib/contracts/commercialTemplateVariables";
 import { BODY_SIZE, buildContractTemplatePdf, lineStyle } from "../src/lib/contracts/contractTemplatePdf";
 import {
-  AUTO_RENEWAL_BLOCKED_MESSAGE, OWNER_DEFAULT_TERMS, TERMS_POLICY, validateContractTerms, type ContractTerms,
+  OWNER_DEFAULT_TERMS, TERMS_POLICY, validateContractTerms, type ContractTerms,
 } from "../src/lib/contracts/commercialContractTerms";
 import {
   checkOfficialTemplate, contentSha256, servicesMatchSaleAmount, templateCategoryAllowed,
@@ -225,7 +225,8 @@ const entries = (channels: string[], totals?: number[]): Array<CommercialService
   source_snapshot: { quantity: totals ? 3 : 1, unitPrice: 500, totalAmount: totals?.[index] ?? 500, serviceChannel: channel },
   starts_on: "2026-12-01", ends_on: "2027-02-28", service_location: "Praça Central", service_scope: "Veiculação conforme a cláusula 2", execution_conditions: null,
 }));
-const terms: ContractTerms = { ...OWNER_DEFAULT_TERMS, rentalDeposit: "R$ 0,00", rentalLateDailyFee: "R$ 0,00", rentalLogistics: "Retirada e devolução na sede da LOCADORA, em horário comercial." };
+// Os modelos v3 foram homologados com as condições de 02/12 (sem renovação automática, aviso de 30 dias).
+const terms: ContractTerms = { ...OWNER_DEFAULT_TERMS, autoRenewal: false, cancellationNoticeDays: 30, rentalDeposit: "R$ 0,00", rentalLateDailyFee: "R$ 0,00", rentalLogistics: "Retirada e devolução na sede da LOCADORA, em horário comercial." };
 const plan = (amount: number) => [{ installment: 1, dueDate: "2026-12-10", amount: amount / 2 }, { installment: 2, dueDate: "2027-01-10", amount: amount / 2 }];
 
 function renderCommercial(t: Parsed, opts: { kind?: "company" | "individual"; condition?: string; final?: boolean; terms?: ContractTerms } = {}) {
@@ -358,19 +359,19 @@ async function extractPdf(bytes: Uint8Array): Promise<{ text: string; bodySizes:
 }
 
 // ------------------------------------------------------------------ política, trava oficial e institucional
-test("política de encargos: multa até 2%, juros até 1% ao mês, renovação automática bloqueada; leitura de snapshot antigo sem retroatividade", () => {
+test("política de encargos: multa até 2%, juros até 1% ao mês, renovação automática liberada em 16/12/2026; leitura de snapshot antigo sem retroatividade", () => {
   const base = { ...OWNER_DEFAULT_TERMS };
   assert.equal(TERMS_POLICY.maxLateFeePercent, 2);
   assert.equal(TERMS_POLICY.maxMonthlyInterestPercent, 1);
   assert.ok(validateContractTerms({ ...base, lateFeePercent: 2, monthlyInterestPercent: 1 }).ok);
   const over = validateContractTerms({ ...base, lateFeePercent: 2.01, monthlyInterestPercent: 1.5 });
   assert.ok(!over.ok && over.errors.lateFeePercent && over.errors.monthlyInterestPercent);
-  const renewal = validateContractTerms({ ...base, autoRenewal: true });
-  assert.ok(!renewal.ok && renewal.errors.autoRenewal === AUTO_RENEWAL_BLOCKED_MESSAGE);
+  assert.ok(validateContractTerms({ ...base, autoRenewal: true }).ok, "renovação automática por prazo indeterminado liberada");
+  assert.ok(validateContractTerms({ ...base, autoRenewal: true, cancellationNoticeDays: 0 }).ok, "aviso prévio de 0 dia é válido");
   assert.ok(validateContractTerms({ ...base, lateFeePercent: 10, autoRenewal: true }, undefined, { policy: false }).ok, "snapshot antigo continua legível");
   const ui = read("../src/features/comercial/CommercialTermsReview.tsx") + read("../src/features/configuracoes/ContractDefaultTermsForm.tsx");
   assert.equal((ui.match(/validateContractTerms\(/g) ?? []).length, 2, "interface valida antes de enviar");
-  assert.equal((ui.match(/<option value="yes" disabled>/g) ?? []).length, 2);
+  assert.equal((ui.match(/<option value="yes" disabled>/g) ?? []).length, 0, "opção de renovação automática habilitada");
   const store = read("../src/lib/contracts/commercialContractTermsStore.ts");
   assert.match(store, /validateContractTerms\(raw\.terms, undefined, \{ policy: false \}\)/);
 });

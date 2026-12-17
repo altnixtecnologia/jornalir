@@ -1,5 +1,12 @@
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
+## 16/12/2026 (88) — Contratos: modelo de painel LED v4, assinaturas empilhadas e homologação (LOCAL, sem push/deploy/migration em produção)
+
+- Relatório completo: `docs/HOMOLOGACAO-CONTRATO-LED-V4-20261216.md`.
+- Migrations **preparadas e NÃO aplicadas**: `20261216100000_contract_template_led_v4.sql` (v4 inativa, sem aprovação) e `20261216110000_contract_terms_auto_renewal_indefinite.sql` (renovação automática por prazo indeterminado e aviso 0 dia nos padrões futuros). Rollbacks em `supabase/rollback/`.
+- Código: assinaturas em dois blocos verticais (CONTRATADA acima, CONTRATANTE abaixo, sem testemunha nem linha manuscrita); documentos antigos preservados pelo campo `layout` da âncora; negrito no meio da linha corrigido; trava de renovação automática removida.
+- Pendente: aprovação jurídica da v4, entrega final por e-mail desligada (sem `SIGNATURE_DELIVERY_ENABLED` e sem cron), campos estruturados do painel LED, SMTP/Brevo em análise.
+
 ## 08/12/2026 (87) — P0 Fast Origin Transfer (local, SEM COMMIT/PUSH/DEPLOY)
 
 - Conta Vercel suspensa: 21,27 GB/10 GB; `jornalir` 20,94 GB. Portal publicado `226f322e`; branch oficial `5964493a`.

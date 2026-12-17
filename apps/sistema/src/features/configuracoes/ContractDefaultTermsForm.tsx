@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveDefaultContractTermsAction } from "../../app/sistema/configuracoes/condicoes-contratuais/actions";
 import {
-  AUTO_RENEWAL_BLOCKED_MESSAGE, TERMS_POLICY, lateChargesText, renewalRuleText, validateContractTerms, type ContractTerms,
+  AUTO_RENEWAL_INFO_MESSAGE, TERMS_POLICY, lateChargesText, renewalRuleText, validateContractTerms, type ContractTerms,
 } from "../../lib/contracts/commercialContractTerms";
 import { notify } from "../../lib/feedback/notify";
 
@@ -76,9 +76,9 @@ export function ContractDefaultTermsForm({ initial, persisted }: { initial: Cont
         <label className="form-field">
           <span className="field-label">Renovação automática</span>
           <select disabled={pending} value={form.autoRenewal} onChange={(e) => set("autoRenewal", e.target.value)}>
-            <option value="no">Desativada</option><option value="yes" disabled>Ativada (indisponível)</option>
+            <option value="yes">Ativada (prazo indeterminado)</option><option value="no">Desativada</option>
           </select>
-          <span className="helper-text">{AUTO_RENEWAL_BLOCKED_MESSAGE}</span>
+          <span className="helper-text">{AUTO_RENEWAL_INFO_MESSAGE}</span>
           {errors.autoRenewal ? <span role="alert" className="form-error">{errors.autoRenewal}</span> : null}
         </label>
         {area("unavailabilityCompensation", "Indisponibilidade técnica — compensação")}

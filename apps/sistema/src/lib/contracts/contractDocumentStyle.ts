@@ -76,6 +76,12 @@ export interface DocumentAnchor {
   /** Página (1-based) e topo (pt a partir da base) da área de assinaturas; `floor` = limite inferior utilizável. */
   signature: { page: number; top: number; floor: number };
   pages: number;
+  /**
+   * Disposição do bloco "Assinaturas". Ausente = layout ANTERIOR (CONTRATADA à esquerda e CONTRATANTE à direita, com
+   * linha de assinatura): documentos já emitidos continuam sendo preparados e assinados exatamente como antes.
+   * "stacked" = dois blocos verticais em largura total, CONTRATADA acima e CONTRATANTE abaixo, sem linha manuscrita.
+   */
+  layout?: "stacked";
 }
 
 /** Vaga prevista na preparação: quem assina e onde (célula). */
@@ -183,6 +189,38 @@ export function cellAt(top: number, column: 0 | 1): CellGeometry {
   };
 }
 
+// ---- Layout empilhado (documentos novos): um bloco por papel, em largura total, um abaixo do outro.
+
+/** Altura de cada bloco empilhado (papel + nome + assinatura + carimbo técnico em largura total). */
+export const STACKED_CELL_HEIGHT = 190;
+const STACKED_PAD = 10;
+
+export function stackedCellAt(top: number): CellGeometry {
+  const width = PAGE.width - MARGIN_X * 2;
+  const x = MARGIN_X;
+  const sideWidth = width - STACKED_PAD * 2 - QR_SIZE - 14;
+  return {
+    x, width, top,
+    // Título (papel e nome) no topo; assinatura logo abaixo; QR numa coluna própria à direita; carimbo técnico sob a
+    // assinatura, ao lado da coluna do QR (nunca sobrepostos).
+    image: { x: x + STACKED_PAD, y: top - 86, width: sideWidth, height: 48 },
+    qr: { x: x + width - QR_SIZE - STACKED_PAD, y: top - 86, size: QR_SIZE },
+    lineY: top - 88,
+    labelY: top - 17,
+    nameY: top - 31,
+    evidence: { x: x + STACKED_PAD, y: top - STACKED_CELL_HEIGHT + 8, width: sideWidth, height: 94 },
+  };
+}
+
+/** Vagas empilhadas: CONTRATADA(s), depois CONTRATANTE(s), depois demais participantes; uma por linha, coluna única. */
+export function arrangeSlotsStacked(slots: PlannedSlot[]): Array<{ slot: PlannedSlot; row: number; column: 0 | 1 }> {
+  const order = (role: PlannedSlot["role"]): number => (role === "contratada" ? 0 : role === "contratante" ? 1 : 2);
+  return [...slots]
+    .map((slot, index) => ({ slot, index }))
+    .sort((a, b) => order(a.slot.role) - order(b.slot.role) || a.index - b.index)
+    .map(({ slot }, row) => ({ slot, row, column: 0 as const }));
+}
+
 /**
  * Disposição das vagas: CONTRATADA (e seus representantes) na coluna da esquerda, CONTRATANTE na da direita;
  * participantes excepcionais (testemunhas) nas linhas seguintes, dois por linha.
@@ -230,6 +268,10 @@ export function fitText(font: PDFFont, text: string, size: number, maxWidth: num
   let current = text;
   while (current.length > 1 && font.widthOfTextAtSize(current + "…", size) > maxWidth) current = current.slice(0, -1);
   return current.trimEnd() + "…";
+}
+
+function drawLeft(page: PDFPage, text: string, font: PDFFont, size: number, x: number, y: number, color = INK): void {
+  page.drawText(text, { x, y, size, font, color });
 }
 
 function drawCentered(page: PDFPage, text: string, font: PDFFont, size: number, centerX: number, y: number, color = INK): void {
@@ -312,7 +354,14 @@ export interface DocFonts {
 }
 
 /** Célula: espaço da assinatura, traço, papel (CONTRATADA/CONTRATANTE) e nome da parte, em 12 pt. */
-export function drawSignatureCell(page: PDFPage, fonts: DocFonts, cell: CellGeometry, label: string, name: string): void {
+export function drawSignatureCell(page: PDFPage, fonts: DocFonts, cell: CellGeometry, label: string, name: string, variant: "classic" | "stacked" = "classic"): void {
+  if (variant === "stacked") {
+    // Bloco emoldurado (sem linha de assinatura manuscrita): papel e nome no topo, assinatura e carimbo abaixo.
+    page.drawRectangle({ x: cell.x, y: cell.top - STACKED_CELL_HEIGHT + 2, width: cell.width, height: STACKED_CELL_HEIGHT - 6, borderColor: LIGHT, borderWidth: 0.6 });
+    drawLeft(page, fitText(fonts.serifBold, label, 12, cell.width - 20), fonts.serifBold, 12, cell.x + STACKED_PAD, cell.labelY);
+    if (name) drawLeft(page, fitText(fonts.serif, name, 12, cell.width - 20), fonts.serif, 12, cell.x + STACKED_PAD, cell.nameY);
+    return;
+  }
   const center = cell.x + cell.width / 2;
   page.drawLine({ start: { x: cell.x + 6, y: cell.lineY }, end: { x: cell.x + cell.width - 6, y: cell.lineY }, thickness: 0.7, color: INK });
   drawCentered(page, fitText(fonts.serifBold, label, 12, cell.width - 8), fonts.serifBold, 12, center, cell.labelY);

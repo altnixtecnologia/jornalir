@@ -3,7 +3,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf
 import { winAnsiSafe } from "../contracts/contractTemplatePdf";
 import {
   BODY_TOP, CELL_HEIGHT, COMPLETION_SPACE, INITIALS_BAND, MARGIN_X, PAGE,
-  arrangeSlots, cellAt, completeDocument, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawInitialsMark,
+  STACKED_CELL_HEIGHT, arrangeSlots, arrangeSlotsStacked, cellAt, stackedCellAt, completeDocument, drawDocumentFooter, drawDocumentHeader, drawEvidenceBlock, drawInitialsMark,
   drawSignatureCell, drawVerificationQr, evidenceLines, isCompanyTaxId, markStamped, normalizePersonName, readAnchor,
   readPlan, stampedSlots, validCpfText, validPartyDocument, writePlan,
   type DocFonts, type DocumentAnchor, type PlannedSlot,
@@ -90,17 +90,21 @@ async function prepareAnchoredLayout(
   const signaturePage = anchor.signature.page;
   const base = pdf.getPage(signaturePage - 1);
   // Limpa as células genéricas da emissão (somente nesta versão PREPARADA; o original fica intacto).
-  base.drawRectangle({ x: MARGIN_X - 4, y: anchor.signature.top - CELL_HEIGHT - 2, width: PAGE.width - MARGIN_X * 2 + 8, height: CELL_HEIGHT + 4, color: WHITE });
+  const stacked = anchor.layout === "stacked";
+  const cellHeight = stacked ? STACKED_CELL_HEIGHT : CELL_HEIGHT;
+  // Documento novo: dois blocos empilhados gerados na emissão; documento anterior: a linha única de duas colunas.
+  const cleared = stacked ? cellHeight * 2 : cellHeight;
+  base.drawRectangle({ x: MARGIN_X - 4, y: anchor.signature.top - cleared - 2, width: PAGE.width - MARGIN_X * 2 + 8, height: cleared + 4, color: WHITE });
 
   const slots: PlannedSlot[] = signers.map((signer) => ({ key: signer.key, role: signer.role, label: signer.label }));
-  const arranged = arrangeSlots(slots);
+  const arranged = stacked ? arrangeSlotsStacked(slots) : arrangeSlots(slots);
   const rows = Math.max(...arranged.map((item) => item.row)) + 1;
   const rowAt: Array<{ page: number; top: number }> = [];
   let page = signaturePage;
   let top = anchor.signature.top;
   const contentPages = pdf.getPageCount();
   for (let row = 0; row < rows; row += 1) {
-    const need = CELL_HEIGHT + (row === rows - 1 ? COMPLETION_SPACE : 0);
+    const need = cellHeight + (row === rows - 1 ? COMPLETION_SPACE : 0);
     if (top - need < anchor.signature.floor) {
       const extra = pdf.addPage([PAGE.width, PAGE.height]);
       await drawDocumentHeader(pdf, extra);
@@ -114,20 +118,20 @@ async function prepareAnchoredLayout(
       top = BODY_TOP - 16;
     }
     rowAt.push({ page, top });
-    top -= CELL_HEIGHT;
+    top -= cellHeight;
   }
 
   const fields: PlacedField[] = [];
   for (const { slot, row, column } of arranged) {
     const position = rowAt[row];
-    const cell = cellAt(position.top, column);
+    const cell = stacked ? stackedCellAt(position.top) : cellAt(position.top, column);
     const party = slot.role === "contratada" ? anchor.contractor : slot.role === "contratante" ? anchor.contractee : null;
-    drawSignatureCell(pdf.getPage(position.page - 1), fonts, cell, safe(slotLabel(anchor, slot)), safe(party?.name ?? ""));
+    drawSignatureCell(pdf.getPage(position.page - 1), fonts, cell, safe(slotLabel(anchor, slot)), safe(party?.name ?? ""), stacked ? "stacked" : "classic");
     fields.push(normalizedField("signature", slot.key, position.page, cell.image));
     fields.push(normalizedField("datetime", slot.key, position.page, cell.evidence));
   }
   const last = rowAt[rowAt.length - 1];
-  writePlan(pdf, { slots, completion: { page: last.page, y: last.top - CELL_HEIGHT - 10 } });
+  writePlan(pdf, { slots, completion: { page: last.page, y: last.top - cellHeight - 10 } });
 
   // Rubricas: uma casinha por signatário na faixa acima do rodapé de cada página de conteúdo (inclusive anexos),
   // exceto na página das assinaturas.

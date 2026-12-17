@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 
 import { buildContractTemplatePdf, splitSignatureTail } from "../src/lib/contracts/contractTemplatePdf";
-import { documentVerificationCode, isCompleted, readAnchor, readPlan, representativeFromLines, stampedSlots, validCpfText } from "../src/lib/contracts/contractDocumentStyle";
+import { documentVerificationCode, isCompleted, readAnchor, readPlan, representativeFromLines, stampedSlots, validCpfText, writeAnchor } from "../src/lib/contracts/contractDocumentStyle";
 import { prepareSignaturePdf, stampCompanySignature } from "../src/lib/signatures/companySignaturePdf";
 import { buildSignedContractPdf } from "../src/lib/signatures/signedContractPdf";
 import { appearanceForSlot, slotKeyFor } from "../src/lib/signatures/externalSignaturePlacement";
@@ -121,7 +121,7 @@ test("paginação: título de cláusula nunca é a última linha da página e ne
   }
 });
 
-test("emissão: bloco Assinaturas no FIM (depois do Anexo), CONTRATADA à esquerda e CONTRATANTE à direita; sem traços em texto", async () => {
+test("emissão: bloco Assinaturas no FIM (depois do Anexo), CONTRATADA e CONTRATANTE; sem traços em texto", async () => {
   const bytes = await issue();
   const pages = await pagesText(bytes);
   const all = pages.join("\n");
@@ -171,7 +171,9 @@ test("fluxo completo: sem folha extra; carimbos legíveis; marca d'água e concl
     assert.ok(own.every((field) => field.x + field.width <= (595 - 56) / 595 + 1e-4), "rubricas dentro da margem do texto");
   }
   const sig = (key: string) => prepared.layout.fields.find((field) => field.kind === "signature" && field.signerKey === key)!;
-  assert.ok(sig("contratada-1").x < sig("contratante-1").x, "CONTRATADA à esquerda, CONTRATANTE à direita");
+  assert.equal(sig("contratada-1").x, sig("contratante-1").x, "blocos na mesma coluna (largura total)");
+  assert.ok(sig("contratada-1").y < sig("contratante-1").y, "CONTRATADA acima, CONTRATANTE abaixo (y normalizado cresce para baixo)");
+  assert.ok(sig("contratada-1").width > 0.5, "bloco em largura total, não em meia coluna");
 
   const company = await companySign(prepared);
   const partial = await PDFDocument.load(company);
@@ -327,4 +329,35 @@ test("representante declarado na qualificação: nome e CPF (somente válido)", 
   assert.equal(representativeFromLines(["Editora", "Representante legal: [PENDENTE]"]), null);
   assert.equal(validCpfText("52998224725"), "529.982.247-25");
   assert.equal(validCpfText("12345678900"), null);
+});
+
+
+test("novo layout: dois blocos verticais, sem linha de assinatura manuscrita nem testemunha, âncora 'stacked'", async () => {
+  const original = await issue();
+  const doc = await PDFDocument.load(original);
+  const anchor = readAnchor(doc);
+  assert.equal(anchor?.layout, "stacked");
+  const text = (await pagesText(original)).join("\n");
+  assert.doesNotMatch(text, /_{6,}/, "sem linhas de assinatura manuscrita");
+  assert.doesNotMatch(text, /TESTEMUNHA/i, "sem testemunhas");
+  const items = (await pagesItems(original))[anchor!.signature.page - 1];
+  const yOf = (label: string) => items.find((item) => item.str.trim() === label)?.y;
+  const contratada = yOf("CONTRATADA");
+  const contratante = yOf("CONTRATANTE");
+  assert.ok(contratada !== undefined && contratante !== undefined, "rótulos dos dois blocos presentes");
+  assert.ok((contratada as number) > (contratante as number), "CONTRATADA acima da CONTRATANTE");
+  const prepared = await prepareSignaturePdf({ originalBytes: original, signers: SIGNERS, documentTitle: "Contrato de teste" });
+  assert.equal(prepared.layout.appendsSignatureSheet, false, "dois blocos cabem na página, sem folha extra");
+});
+
+test("compatibilidade: documento anterior (âncora sem layout) continua com CONTRATADA à esquerda e CONTRATANTE à direita", async () => {
+  const original = await issue();
+  const legacy = await PDFDocument.load(original);
+  const anchor = readAnchor(legacy)!;
+  delete anchor.layout;
+  writeAnchor(legacy, anchor);
+  const bytes = await legacy.save({ useObjectStreams: false });
+  const prepared = await prepareSignaturePdf({ originalBytes: bytes, signers: SIGNERS, documentTitle: "Contrato de teste" });
+  const sig = (key: string) => prepared.layout.fields.find((field) => field.kind === "signature" && field.signerKey === key)!;
+  assert.ok(sig("contratada-1").x < sig("contratante-1").x, "layout anterior preservado");
 });

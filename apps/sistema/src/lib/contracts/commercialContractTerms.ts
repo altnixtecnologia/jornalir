@@ -24,7 +24,7 @@ export interface ContractTerms {
   materialLeadHours: number;
   /** Foro eleito. */
   jurisdiction: string;
-  /** Renovação automática (padrão: desativada). */
+  /** Renovação automática por prazo indeterminado (padrão desde 16/12/2026). */
   autoRenewal: boolean;
   /** Critério de compensação por indisponibilidade técnica. */
   unavailabilityCompensation: string;
@@ -42,9 +42,13 @@ export interface ContractTerms {
  * por esta política (sem efeito retroativo).
  */
 export const TERMS_POLICY = { maxLateFeePercent: 2, maxMonthlyInterestPercent: 1 } as const;
-/** Renovação automática segue bloqueada (padrão: desativada). Liberá-la é decisão pendente do proprietário. */
-export const AUTO_RENEWAL_BLOCKED_MESSAGE =
-  "Renovação automática indisponível nesta versão: permanece desativada até decisão do proprietário. Qualquer reajuste depende de acordo escrito.";
+/**
+ * Renovação automática por prazo INDETERMINADO liberada pelo proprietário em 16/12/2026 (modelo de painel LED v4):
+ * após o período inicial o serviço continua até o CONTRATANTE pedir o encerramento, sem fidelidade. Reajuste continua
+ * dependendo de acordo escrito. O texto abaixo é só orientação na tela; não bloqueia mais nenhuma gravação.
+ */
+export const AUTO_RENEWAL_INFO_MESSAGE =
+  "Renovação automática por prazo indeterminado: após o período inicial o serviço continua até o CONTRATANTE solicitar o encerramento, sem multa de fidelidade. Qualquer reajuste depende de acordo escrito.";
 
 /** Valores definidos pelo proprietário (30/11/2026). Mesmo conteúdo da migration; usado quando a tabela ainda não existe. */
 export const OWNER_DEFAULT_TERMS: ContractTerms = {
@@ -52,10 +56,11 @@ export const OWNER_DEFAULT_TERMS: ContractTerms = {
   monthlyInterestPercent: 0,
   // 30/11/2026: tolerância padrão de 3 dias corridos (suspensão automática no 4º dia, só onde ela se aplica).
   suspensionGraceDays: 3,
-  cancellationNoticeDays: 30,
+  // 16/12/2026: aviso prévio de cancelamento de 0 dia (encerramento na data solicitada) e renovação automática por prazo indeterminado.
+  cancellationNoticeDays: 0,
   materialLeadHours: 48,
   jurisdiction: "Santa Rosa do Sul – SC",
-  autoRenewal: false,
+  autoRenewal: true,
   unavailabilityCompensation:
     "compensação proporcional ao período de indisponibilidade, na forma acordada entre as partes e sem prejuízo dos direitos do CONTRATANTE previstos em lei",
   partialCancellationRule:
@@ -138,7 +143,6 @@ export function validateContractTerms(
     unavailabilityCompensation: required("unavailabilityCompensation", "Compensação por indisponibilidade", 1000),
     partialCancellationRule: required("partialCancellationRule", "Cancelamento parcial de pacote", 1000),
   };
-  if (policy && value.autoRenewal) errors.autoRenewal = AUTO_RENEWAL_BLOCKED_MESSAGE;
   for (const [key, label] of [["rentalDeposit", "Caução"], ["rentalLateDailyFee", "Diária de atraso"], ["rentalLogistics", "Logística de retirada e entrega"]] as const) {
     const v = text(r[key], 500);
     if (v.length > 500) errors[key] = `${label}: máximo de 500 caracteres.`;
@@ -182,9 +186,11 @@ export function lateChargesText(
 }
 
 export function renewalRuleText(terms: Pick<ContractTerms, "autoRenewal" | "cancellationNoticeDays">): string {
-  return terms.autoRenewal
-    ? `A vigência de cada serviço renova-se automaticamente por período igual ao inicial, salvo comunicação em contrário com antecedência mínima de ${terms.cancellationNoticeDays} dias do término.`
-    : "Não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.";
+  if (!terms.autoRenewal) return "Não há renovação automática; qualquer renovação ou prorrogação depende de novo ajuste escrito entre as partes.";
+  const effect = terms.cancellationNoticeDays === 0
+    ? "que produzirá efeitos na data solicitada"
+    : `observado o aviso prévio de ${terms.cancellationNoticeDays} dias corridos`;
+  return `Ao término do período inicial, a vigência de cada serviço renova-se automaticamente, por prazo indeterminado, até que o CONTRATANTE solicite o encerramento, ${effect}.`;
 }
 
 /** Variáveis dos modelos a partir das condições ACORDADAS. Sem condições => nenhuma variável (a minuta bloqueia). */

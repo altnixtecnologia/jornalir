@@ -16,14 +16,14 @@ const MIGRATION = read("../../../supabase/migrations/20261201100000_commercial_c
 const TEMPLATES = read("../../../supabase/migrations/20261130110000_commercial_contract_templates_v2.sql");
 const TOLERANCE_MIGRATION = read("../../../supabase/migrations/20261202110000_finance_notifications_tolerance_partial_reminders.sql");
 
-test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 3 dias (30/11/2026), aviso 30 dias, material 48 h, foro, sem renovação automática", () => {
+test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 3 dias (30/11/2026), aviso 0 dia e renovação automática por prazo indeterminado (16/12/2026), material 48 h, foro", () => {
   assert.equal(OWNER_DEFAULT_TERMS.lateFeePercent, 0);
   assert.equal(OWNER_DEFAULT_TERMS.monthlyInterestPercent, 0);
   assert.equal(OWNER_DEFAULT_TERMS.suspensionGraceDays, 3);
-  assert.equal(OWNER_DEFAULT_TERMS.cancellationNoticeDays, 30);
+  assert.equal(OWNER_DEFAULT_TERMS.cancellationNoticeDays, 0);
   assert.equal(OWNER_DEFAULT_TERMS.materialLeadHours, 48);
   assert.equal(OWNER_DEFAULT_TERMS.jurisdiction, "Santa Rosa do Sul – SC");
-  assert.equal(OWNER_DEFAULT_TERMS.autoRenewal, false);
+  assert.equal(OWNER_DEFAULT_TERMS.autoRenewal, true);
   assert.match(OWNER_DEFAULT_TERMS.unavailabilityCompensation, /proporcional/);
   assert.match(OWNER_DEFAULT_TERMS.unavailabilityCompensation, /direitos do CONTRATANTE/);
   // a migration traz exatamente os mesmos padrões
@@ -39,11 +39,16 @@ test("padrões definidos pelo proprietário: multa 0%, juros 0%, tolerância 3 d
   assert.match(MIGRATION, /default 'Santa Rosa do Sul – SC'/);
   assert.match(MIGRATION, /auto_renewal boolean not null default false/);
   const fromDb = termsFromRow({
-    late_fee_percent: "0.00", monthly_interest_percent: "0.00", suspension_grace_days: 3, cancellation_notice_days: 30, material_lead_hours: 48,
-    jurisdiction: "Santa Rosa do Sul – SC", auto_renewal: false,
+    late_fee_percent: "0.00", monthly_interest_percent: "0.00", suspension_grace_days: 3, cancellation_notice_days: 0, material_lead_hours: 48,
+    jurisdiction: "Santa Rosa do Sul – SC", auto_renewal: true,
     unavailability_compensation: OWNER_DEFAULT_TERMS.unavailabilityCompensation, partial_cancellation_rule: OWNER_DEFAULT_TERMS.partialCancellationRule,
   });
   assert.deepEqual(fromDb, OWNER_DEFAULT_TERMS);
+  // 16/12/2026: a migration nova liga a renovação e zera o aviso prévio só nos PADRÕES futuros e remove "not auto_renewal"
+  const RENEWAL_MIGRATION = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../supabase/migrations/20261216110000_contract_terms_auto_renewal_indefinite.sql"), "utf8");
+  assert.match(RENEWAL_MIGRATION, /check \(late_fee_percent <= 2 and monthly_interest_percent <= 1\) not valid/);
+  assert.doesNotMatch(RENEWAL_MIGRATION, /update public\.commercial_contract_package_terms|delete from/, "snapshots e contratos existentes intactos");
+  assert.match(RENEWAL_MIGRATION, /set auto_renewal = true, cancellation_notice_days = 0\n where singleton;/);
 });
 
 test("multa e juros zerados NÃO geram encargo financeiro; valores positivos viram texto configurável", () => {
@@ -58,17 +63,21 @@ test("multa e juros zerados NÃO geram encargo financeiro; valores positivos vir
   assert.doesNotMatch(lateChargesText({ lateFeePercent: 2, monthlyInterestPercent: 0 }), /juros de/);
 });
 
-test("renovação automática desativada por padrão; ativada usa o aviso de cancelamento (nada inventado)", () => {
-  assert.match(renewalRuleText(OWNER_DEFAULT_TERMS), /Não há renovação automática/);
+test("renovação: padrão por prazo indeterminado e aviso de 0 dia; desligada mantém o texto anterior; com aviso cita os dias (nada inventado)", () => {
+  const indefinite = renewalRuleText(OWNER_DEFAULT_TERMS);
+  assert.match(indefinite, /renova-se automaticamente, por prazo indeterminado/);
+  assert.match(indefinite, /produzirá efeitos na data solicitada/);
+  assert.doesNotMatch(indefinite, /período igual ao inicial|dias corridos/);
+  assert.match(renewalRuleText({ autoRenewal: false, cancellationNoticeDays: 0 }), /Não há renovação automática/);
   const on = renewalRuleText({ autoRenewal: true, cancellationNoticeDays: 30 });
   assert.match(on, /renova-se automaticamente/);
   assert.match(on, /30 dias/);
   // o texto padrão da cláusula 2.x do serviço acompanha a configuração
   const entries = [{ service_title: "Painel", service_channel: "led_panel", source_snapshot: { quantity: 1, unitPrice: 100, totalAmount: 100, serviceChannel: "led_panel" }, starts_on: "2026-12-01", ends_on: "2027-01-31", service_location: "Praça", service_scope: "x", execution_conditions: null }];
-  const off = commercialNumberedClauses("separate", entries, 0, OWNER_DEFAULT_TERMS) ?? "";
+  const off = commercialNumberedClauses("separate", entries, 0, { ...OWNER_DEFAULT_TERMS, autoRenewal: false }) ?? "";
   assert.match(off, /Renovação: Não há renovação automática/);
   const auto = commercialNumberedClauses("separate", entries, 0, { ...OWNER_DEFAULT_TERMS, autoRenewal: true }) ?? "";
-  assert.match(auto, /Renovação: A vigência de cada serviço renova-se automaticamente/);
+  assert.match(auto, /Renovação: Ao término do período inicial, a vigência de cada serviço renova-se automaticamente/);
   assert.doesNotMatch(auto, /Sem renovação automática/);
 });
 
@@ -76,7 +85,7 @@ test("variáveis das condições vêm do snapshot; sem condições nada é presu
   assert.deepEqual(contractTermVariables(null), {});
   const v = contractTermVariables(OWNER_DEFAULT_TERMS);
   assert.equal(v.tolerancia_inadimplencia_dias, "3");
-  assert.equal(v.prazo_cancelamento_dias, "30");
+  assert.equal(v.prazo_cancelamento_dias, "0");
   assert.equal(v.prazo_material_horas, "48");
   assert.equal(v.comarca_foro, "Santa Rosa do Sul – SC");
   assert.ok(!("valor_caucao" in v) && !("valor_diaria_atraso" in v), "locação não tem padrão: é definida na contratação");

@@ -1,8 +1,8 @@
 import "server-only";
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import {
-  BODY_BOTTOM, BODY_TOP, CELL_HEIGHT, COMPLETION_SPACE, INK, MARGIN_X, PAGE, SIGNATURE_FLOOR,
-  cellAt, documentVerificationCode, drawDocumentFooter, drawDocumentHeader, drawSignatureCell,
+  BODY_BOTTOM, BODY_TOP, COMPLETION_SPACE, INK, MARGIN_X, PAGE, SIGNATURE_FLOOR, STACKED_CELL_HEIGHT,
+  stackedCellAt, documentVerificationCode, drawDocumentFooter, drawDocumentHeader, drawSignatureCell,
   nameFromLines, representativeFromLines, taxIdFromLines, wrapText, writeAnchor, type DocFonts,
 } from "./contractDocumentStyle";
 
@@ -175,7 +175,55 @@ function partiesBlockHeight(fonts: DocFonts, parties: ContractPartiesBlock): num
   return 26 + Math.max(count(parties.contractor), count(parties.contractee), 1) * LINE_HEIGHT + 6;
 }
 
-interface Paragraph { lines: Array<{ text: string; bold: boolean }>; heading: boolean }
+interface RichSegment { text: string; bold: boolean }
+interface Paragraph { lines: Array<{ text: string; bold: boolean; rich?: RichSegment[] }>; heading: boolean }
+
+/** Divide "texto **negrito** texto" em trechos; sem marcação devolve null (linha comum). Os asteriscos nunca são impressos. */
+export function inlineSegments(line: string): RichSegment[] | null {
+  if (!/\*\*.+?\*\*/.test(line)) return null;
+  const out: RichSegment[] = [];
+  let last = 0;
+  for (const match of line.matchAll(/\*\*(.+?)\*\*/g)) {
+    if (match.index! > last) out.push({ text: line.slice(last, match.index), bold: false });
+    out.push({ text: match[1], bold: true });
+    last = match.index! + match[0].length;
+  }
+  if (last < line.length) out.push({ text: line.slice(last), bold: false });
+  return out.filter((segment) => segment.text.length > 0);
+}
+
+/** Quebra de linha com trechos em negrito e normal (medida palavra a palavra, cada uma na sua fonte). */
+export function wrapRichText(segments: RichSegment[], fonts: DocFonts, size: number, maxWidth: number): RichSegment[][] {
+  const words: Array<{ word: string; bold: boolean }> = [];
+  for (const segment of segments) for (const word of segment.text.split(/\s+/).filter(Boolean)) words.push({ word, bold: segment.bold });
+  const spaceWidth = fonts.serif.widthOfTextAtSize(" ", size);
+  const lines: RichSegment[][] = [];
+  let current: Array<{ word: string; bold: boolean }> = [];
+  let width = 0;
+  const flush = (): void => {
+    if (!current.length) return;
+    const merged: RichSegment[] = [];
+    current.forEach((item, index) => {
+      const text = (index > 0 ? " " : "") + item.word;
+      const previous = merged[merged.length - 1];
+      if (previous && previous.bold === item.bold) previous.text += text;
+      else if (index > 0 && previous) { previous.text += " "; merged.push({ text: item.word, bold: item.bold }); }
+      else merged.push({ text: item.word, bold: item.bold });
+    });
+    lines.push(merged);
+    current = [];
+    width = 0;
+  };
+  for (const item of words) {
+    const w = (item.bold ? fonts.serifBold : fonts.serif).widthOfTextAtSize(item.word, size);
+    const needed = current.length ? width + spaceWidth + w : w;
+    if (current.length && needed > maxWidth) flush();
+    width = current.length ? width + spaceWidth + w : w;
+    current.push(item);
+  }
+  flush();
+  return lines.length ? lines : [[{ text: "", bold: false }]];
+}
 
 type Op = (page: PDFPage) => void;
 
@@ -235,13 +283,17 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
       heading: isClauseHeading(rawLines[0].trim()) || isTitleLine(rawLines[0].trim()),
       lines: rawLines.flatMap((rawLine) => {
         const { text, emphasis } = lineStyle(rawLine);
+        const rich = emphasis ? null : inlineSegments(text);
+        if (rich) {
+          return wrapRichText(rich, fonts, BODY_SIZE, CONTENT_WIDTH).map((segments) => ({ text: segments.map((segment) => segment.text).join(""), bold: false, rich: segments }));
+        }
         const face = emphasis ? fonts.serifBold : fonts.serif;
         return (text.trim() ? wrapText(text, face, BODY_SIZE, CONTENT_WIDTH) : [""]).map((line) => ({ text: line, bold: emphasis }));
       }),
     };
   });
   const localLines = tail.localLine ? wrapText(tail.localLine, fonts.serif, BODY_SIZE, CONTENT_WIDTH) : [];
-  const signatureNeeds = localLines.length * LINE_HEIGHT + (localLines.length ? 8 : 0) + LINE_HEIGHT + 8 + CELL_HEIGHT + COMPLETION_SPACE;
+  const signatureNeeds = localLines.length * LINE_HEIGHT + (localLines.length ? 8 : 0) + LINE_HEIGHT + 8 + STACKED_CELL_HEIGHT * 2 + COMPLETION_SPACE;
 
   const plan = (breakBefore: number | null): Layout => {
     const pages: Op[][] = [[]];
@@ -277,7 +329,15 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
         if (take < remaining.length && remaining.length - take === 1 && take - 1 >= minFirst) take -= 1;
         for (const line of remaining.slice(0, take)) {
           const at = y;
-          push((page) => page.drawText(line.text, { x: MARGIN_X, y: at, size: BODY_SIZE, font: line.bold ? fonts.serifBold : fonts.serif, color: INK }));
+          push((page) => {
+            if (!line.rich) { page.drawText(line.text, { x: MARGIN_X, y: at, size: BODY_SIZE, font: line.bold ? fonts.serifBold : fonts.serif, color: INK }); return; }
+            let x = MARGIN_X;
+            for (const segment of line.rich) {
+              const face = segment.bold ? fonts.serifBold : fonts.serif;
+              page.drawText(segment.text, { x, y: at, size: BODY_SIZE, font: face, color: INK });
+              x += face.widthOfTextAtSize(segment.text, BODY_SIZE);
+            }
+          });
           y -= LINE_HEIGHT;
         }
         remaining = remaining.slice(take);
@@ -305,8 +365,9 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
     y -= 8;
     const areaTop = y;
     push((page) => {
-      drawSignatureCell(page, fonts, cellAt(areaTop, 0), contractorLabel, nameFromLines(parties?.contractor));
-      drawSignatureCell(page, fonts, cellAt(areaTop, 1), contracteeLabel, nameFromLines(parties?.contractee));
+      // Dois blocos verticais em largura total: CONTRATADA e, abaixo, CONTRATANTE (sem testemunhas nem linhas manuscritas).
+      drawSignatureCell(page, fonts, stackedCellAt(areaTop), contractorLabel, nameFromLines(parties?.contractor), "stacked");
+      drawSignatureCell(page, fonts, stackedCellAt(areaTop - STACKED_CELL_HEIGHT), contracteeLabel, nameFromLines(parties?.contractee), "stacked");
     });
     return { pages, signature: { page: pages.length, top: areaTop }, signatureAlone };
   };
@@ -339,6 +400,7 @@ export async function buildContractTemplatePdf(rawInput: ContractTemplatePdfInpu
       contractee: { label: contracteeLabel, name: nameFromLines(parties?.contractee), taxId: taxIdFromLines(parties?.contractee), representative: representativeFromLines(parties?.contractee) },
       signature: { page: layout.signature.page, top: layout.signature.top, floor: SIGNATURE_FLOOR },
       pages: pages.length,
+      layout: "stacked",
     });
   }
   pdf.setTitle(title.slice(0, 180));
