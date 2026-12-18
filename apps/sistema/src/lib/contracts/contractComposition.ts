@@ -90,6 +90,15 @@ export interface CompositionServiceInput {
    * institucional): comportamento anterior. `false` = serviço único/locação: nunca renova automaticamente.
    */
   recurring?: boolean;
+  /** Natureza declarada pelo responsável (linha própria na cláusula 2). */
+  recurrenceLabel?: string;
+}
+
+/** O serviço renova automaticamente: recorrente E renovação não desativada para ele. */
+export function serviceRenewsAutomatically(
+  channel: string | undefined, periodicity: unknown, recurrence: unknown, autoRenewalEnabled: unknown,
+): boolean {
+  return explicitOrInferredRecurring(channel, periodicity, recurrence) && autoRenewalEnabled !== false;
 }
 
 export const NO_AUTO_RENEWAL_TEXT = "Sem renovação automática; depende de novo ajuste entre as partes.";
@@ -100,7 +109,20 @@ export const NO_AUTO_RENEWAL_TEXT = "Sem renovação automática; depende de nov
  * NÃO renovam automaticamente (regra de 17/12/2026: a renovação não se aplica indiscriminadamente).
  */
 export function isRecurringService(channel: string | undefined, periodicity?: unknown): boolean {
+  return explicitOrInferredRecurring(channel, periodicity, undefined);
+}
+
+export type ServiceRecurrence = "recurring" | "single";
+
+/**
+ * Classificação EXPLÍCITA por serviço (17/12/2026) prevalece; sem ela (dados antigos), cai na inferência por
+ * periodicidade/canal. Locação nunca é recorrente para fins de renovação automática.
+ */
+export function explicitOrInferredRecurring(channel: string | undefined, periodicity: unknown, recurrence: unknown): boolean {
+  if (recurrence === "recurring") return true;
+  if (recurrence === "single") return false;
   const ch = (channel ?? "").trim().toLowerCase();
+  if (ch === "equipment_rental") return false;
   if (ch === "equipment_rental") return false;
   if (typeof periodicity === "string" && periodicity.trim()) {
     return ["monthly", "quarterly", "semiannual", "annual"].includes(periodicity.trim().toLowerCase());
@@ -285,6 +307,7 @@ function serviceDetailLines(service: CompositionServiceInput, noun: string, rent
     ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
     `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
     ...deliveryLines(service, rental),
+    ...(service.recurrenceLabel ? [service.recurrenceLabel] : []),
     ...(service.parameterLines ?? []),
     `Renovação: ${renewalLine(service, defaultRenewal)}`,
     `Encerramento: ${terminationLine(service, rental, defaultRenewal)}`,
@@ -359,6 +382,7 @@ export function buildNumberedServiceClauses(
         : [rental
           ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
           : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`]),
+      ...(service.recurrenceLabel ? [service.recurrenceLabel] : []),
       ...(service.parameterLines ?? []),
       `Renovação: ${renewalLine(service, options?.defaultRenewal)}`,
       `Encerramento: ${terminationLine(service, rental, options?.defaultRenewal)}`,
@@ -393,6 +417,9 @@ export interface SaleServiceSnapshotInput {
   execution_conditions: string | null;
   /** Parâmetros estruturados (painel LED). Ausente em consultas antigas. */
   service_parameters?: unknown;
+  /** Natureza explícita do serviço (obrigatória antes da revisão) e chave de renovação automática do serviço. */
+  service_recurrence?: "recurring" | "single" | null;
+  auto_renewal_enabled?: boolean | null;
 }
 
 /**
@@ -436,7 +463,12 @@ export function servicesFromSaleSnapshots(entries: SaleServiceSnapshotInput[]): 
             return { parameterLines: led ? ledParameterLines(led, entry.service_location) : ["Parâmetros de veiculação do painel: PENDENTE"] };
           })()
         : {}),
-      recurring: isRecurringService(entry.service_channel, snapshot.periodicity),
+      recurring: serviceRenewsAutomatically(entry.service_channel, snapshot.periodicity, entry.service_recurrence, entry.auto_renewal_enabled),
+      ...(entry.service_recurrence === "recurring" || entry.service_recurrence === "single"
+        ? { recurrenceLabel: entry.service_recurrence === "recurring"
+          ? `Natureza do serviço: recorrente${entry.auto_renewal_enabled === false ? " (renovação automática desativada para este serviço)" : ""}`
+          : "Natureza do serviço: veiculação única" }
+        : {}),
     } satisfies CompositionServiceInput;
   });
 }

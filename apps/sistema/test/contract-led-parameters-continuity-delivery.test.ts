@@ -178,3 +178,50 @@ test("checklist de entrega informa apenas nomes e presença", () => {
   assert.equal(full.enabledFlag, false, "pronto não significa ativado");
   assert.ok(!JSON.stringify(full).includes("https://e.com"));
 });
+
+test("natureza explícita por serviço prevalece sobre a inferência; renovação pode ser desativada por serviço", () => {
+  const defaultRenewal = renewalRuleText(OWNER_DEFAULT_TERMS);
+  const lines = (entry: SaleServiceSnapshotInput) =>
+    buildNumberedServiceClauses(servicesFromSaleSnapshots([entry]), { defaultRenewal, compactSingle: true });
+  // LED marcado como veiculação única: não renova, mesmo sendo canal "contínuo"
+  const ledSingle = lines(snap("led_panel", { service_parameters: LED, service_recurrence: "single" }));
+  assert.match(ledSingle, /Natureza do serviço: veiculação única/);
+  assert.match(ledSingle, /Renovação: Sem renovação automática/);
+  // jornal marcado como recorrente: renova
+  const paperRecurring = lines(snap("newspaper", { service_recurrence: "recurring" }));
+  assert.match(paperRecurring, /Natureza do serviço: recorrente/);
+  assert.match(paperRecurring, /Renovação: Ao término do período inicial/);
+  // locação explicitamente recorrente
+  assert.match(lines(snap("equipment_rental", { service_recurrence: "recurring" })), /Renovação: Ao término do período inicial/);
+  // recorrente com renovação desativada
+  const off = lines(snap("led_panel", { service_parameters: LED, service_recurrence: "recurring", auto_renewal_enabled: false }));
+  assert.match(off, /renovação automática desativada para este serviço/);
+  assert.match(off, /Renovação: Sem renovação automática/);
+  // sem classificação (dados antigos): inferência preservada, sem linha de natureza
+  assert.doesNotMatch(lines(snap("led_panel", { service_parameters: LED })), /Natureza do serviço/);
+});
+
+test("aceite de continuidade e regra do documento seguem a classificação explícita", () => {
+  const led = (extra: object) => ({ service_channel: "led_panel", source_snapshot: {}, ...extra });
+  assert.equal(buildContinuityStatement(OWNER_DEFAULT_TERMS, [led({ service_recurrence: "single" })]), null);
+  assert.equal(buildContinuityStatement(OWNER_DEFAULT_TERMS, [led({ service_recurrence: "recurring", auto_renewal_enabled: false })]), null);
+  assert.ok(buildContinuityStatement(OWNER_DEFAULT_TERMS, [{ service_channel: "newspaper", source_snapshot: {}, service_recurrence: "recurring" }]));
+});
+
+test("conferência exige a natureza do serviço quando o banco devolve nulo; fixtures antigas continuam válidas", () => {
+  const base = { ...snap("newspaper"), item_ordinal: 0 };
+  const run = (extra: object) => buildCommercialContractPreview({ reference: "V", clientName: "C", amount: 500, mode: "combined", services: [{ ...base, ...extra }] as never }).missing;
+  assert.ok(run({ service_recurrence: null }).some((m) => /recorrente ou de veiculação única/.test(m)));
+  assert.equal(run({ service_recurrence: "single" }).length, 0);
+  assert.equal(run({}).length, 0);
+});
+
+test("migration: natureza explícita obrigatória na revisão e reversível", () => {
+  const sql = read("supabase/migrations/20261217100000_led_panel_service_parameters.sql");
+  assert.match(sql, /add column if not exists service_recurrence text/);
+  assert.match(sql, /auto_renewal_enabled boolean not null default true/);
+  assert.match(sql, /s\.service_recurrence is null/);
+  const rb = read("supabase/rollback/20261217100000_led_panel_service_parameters.rollback.sql");
+  assert.match(rb, /drop column if exists service_recurrence/);
+  assert.match(rb, /drop column if exists auto_renewal_enabled/);
+});

@@ -31,6 +31,8 @@ export interface CommercialContractServiceView {
   service_scope: string | null;
   execution_conditions: string | null;
   service_parameters?: Record<string, unknown> | null;
+  service_recurrence?: "recurring" | "single" | null;
+  auto_renewal_enabled?: boolean | null;
 }
 export interface CommercialContractPackageView {
   id: string;
@@ -301,6 +303,10 @@ export function CommercialContractPreparationPanel({
                     location: String(fd.get("location") || ""),
                     scope: String(fd.get("scope") || ""),
                     executionConditions: String(fd.get("conditions") || ""),
+                    ...(fd.get("recurrence") === "recurring" || fd.get("recurrence") === "single" ? {
+                      recurrence: fd.get("recurrence") as "recurring" | "single",
+                      autoRenewalEnabled: fd.get("recurrence") === "recurring" ? fd.get("autoRenewalEnabled") === "on" : true,
+                    } : {}),
                     ...(service.service_channel === "led_panel" ? {
                       ledParameters: Object.fromEntries(LED_PARAMETER_FIELDS.map((key) => [key, String(fd.get("led_" + key) ?? "")])),
                     } : {}),
@@ -342,6 +348,20 @@ export function CommercialContractPreparationPanel({
                   </span>
                     <input type="text" name="location" maxLength={500} defaultValue={service.service_location ?? ""}
                       disabled={!canPrepare || pkg.status !== "draft"} />
+                  </label>
+                </div>
+                <div className="form-grid">
+                  <label className="form-field"><span className="field-label">Natureza do serviço (obrigatório)</span>
+                    <select name="recurrence" defaultValue={service.service_recurrence ?? ""} disabled={!canPrepare || pkg.status !== "draft"}>
+                      <option value="">Selecione…</option>
+                      <option value="recurring">Recorrente (renovação automática por prazo indeterminado)</option>
+                      <option value="single">Veiculação única (sem renovação automática)</option>
+                    </select>
+                  </label>
+                  <label className="form-field" style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                    <input type="checkbox" name="autoRenewalEnabled" defaultChecked={service.auto_renewal_enabled !== false}
+                      disabled={!canPrepare || pkg.status !== "draft"} />
+                    <span className="field-label">Renovação automática ativa (somente serviços recorrentes; desmarque para desativar)</span>
                   </label>
                 </div>
                 {service.service_channel === "led_panel" ? (() => {

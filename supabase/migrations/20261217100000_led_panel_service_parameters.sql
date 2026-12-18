@@ -11,6 +11,17 @@ alter table public.commercial_contract_services
   add constraint commercial_contract_services_parameters_object
   check (jsonb_typeof(service_parameters) = 'object');
 
+-- Natureza EXPLÍCITA do serviço (17/12/2026): recorrente x veiculação única, e chave de renovação automática por serviço.
+-- NULL = serviço anterior à classificação; precisa ser definido antes de ir à revisão jurídica (gatilho abaixo).
+alter table public.commercial_contract_services
+  add column if not exists service_recurrence text,
+  add column if not exists auto_renewal_enabled boolean not null default true;
+alter table public.commercial_contract_services
+  drop constraint if exists commercial_contract_services_recurrence_check;
+alter table public.commercial_contract_services
+  add constraint commercial_contract_services_recurrence_check
+  check (service_recurrence is null or service_recurrence in ('recurring','single'));
+
 -- Validação independente da aplicação: serviço LED só segue para revisão jurídica com todos os parâmetros válidos.
 create or replace function public.commercial_led_parameters_valid(p jsonb)
 returns boolean language plpgsql immutable set search_path = '' as $$
@@ -41,6 +52,10 @@ declare
   v_bad integer;
 begin
   if new.status = 'pending_legal_review' and old.status is distinct from 'pending_legal_review' then
+    if exists (select 1 from public.commercial_contract_services s where s.package_id = new.id and s.service_recurrence is null) then
+      raise exception 'Defina, para cada serviço, se é recorrente ou de veiculação única antes de enviar à revisão.'
+        using errcode = '23514';
+    end if;
     select count(*) into v_bad from public.commercial_contract_services s
      where s.package_id = new.id and s.service_channel = 'led_panel'
        and not public.commercial_led_parameters_valid(s.service_parameters);

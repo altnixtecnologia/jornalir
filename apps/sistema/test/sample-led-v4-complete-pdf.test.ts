@@ -46,6 +46,7 @@ const services = [{
   starts_on: "2027-01-05", ends_on: "2027-04-04", service_location: "Painel LED da Praça Central, Cidade Exemplo/SC",
   service_scope: "Divulgação da marca do cliente no painel LED", execution_conditions: "Material em vídeo MP4 1920x1080",
   service_parameters: { insertionSeconds: 15, frequencyCount: 12, frequencyUnit: "hour", operatingStart: "07:00", operatingEnd: "22:00", operatingDays: "todos os dias", panelWidthMeters: 4, panelHeightMeters: 2.25, includedArts: 2, includedChanges: 1, maxAdvertisers: 10 },
+  service_recurrence: "recurring", auto_renewal_enabled: true,
 }] as unknown as Array<CommercialServiceForPreview & { id: string }>;
 
 async function signatureImages(label: string): Promise<{ png: Buffer; jpg: Buffer }> {
@@ -111,6 +112,7 @@ test("PDF de exemplo completo: emissão → assinatura da contratada → assinat
   text = text.replace(/\s+/g, " ");
   assert.ok(pages >= 4);
   assert.match(text, /Duração de cada inserção: 15 segundos/);
+  assert.match(text, /Natureza do serviço: recorrente/);
   assert.match(text, /Máximo de anunciantes no ciclo de exibição: 10/);
   assert.match(text, /renova-se automaticamente, por prazo indeterminado/);
   assert.match(text, /Assinado por: Diretor Exemplo/);

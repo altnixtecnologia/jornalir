@@ -110,6 +110,9 @@ export interface CommercialContractTermsInput {
   executionConditions: string;
   /** Somente serviços de painel LED: parâmetros estruturados de veiculação (validados na revisão). */
   ledParameters?: Record<string, unknown>;
+  /** Natureza explícita do serviço e chave de renovação automática (padrão: ligada para recorrentes). */
+  recurrence?: "recurring" | "single";
+  autoRenewalEnabled?: boolean;
 }
 export async function updateCommercialContractTermsAction(
   packageId: string, saleId: string, input: CommercialContractTermsInput,
@@ -141,6 +144,8 @@ export async function updateCommercialContractTermsAction(
     const { data, error } = await client.from("commercial_contract_services")
       .update({
         ...(serviceParameters ? { service_parameters: serviceParameters } : {}),
+        ...(input.recurrence === "recurring" || input.recurrence === "single" ? { service_recurrence: input.recurrence } : {}),
+        ...(typeof input.autoRenewalEnabled === "boolean" ? { auto_renewal_enabled: input.recurrence === "single" ? true : input.autoRenewalEnabled } : {}),
         starts_on: startsOn, ends_on: endsOn,
         service_location: toText(input.location, 500),
         service_scope: toText(input.scope, 4000),
@@ -173,7 +178,7 @@ export async function reviewCommercialContractAction(
         .eq("commercial_sale_id", id(saleId)).eq("status", "draft").maybeSingle();
       if (pkgError || !pkg) throw new Error(pkgError?.message ?? "Contratação indisponível para revisão.");
       const { data: items, error: itemsError } = await client.from("commercial_contract_services")
-        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
+        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters,service_recurrence,auto_renewal_enabled")
         .eq("package_id", pkg.id).order("item_ordinal");
       if (itemsError) throw new Error(itemsError.message);
       const [sale, customer] = await Promise.all([
@@ -293,7 +298,7 @@ export async function previewCommercialContractAction(
       .eq("id", id(packageId)).eq("commercial_sale_id", id(saleId)).maybeSingle();
     if (pkgError || !pkg) throw new Error(pkgError?.message ?? "Contratação não encontrada.");
     const { data: services, error: listError } = await client.from("commercial_contract_services")
-      .select("item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
+      .select("item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters,service_recurrence,auto_renewal_enabled")
       .eq("package_id",pkg.id).order("item_ordinal");
     if (listError) throw new Error(listError.message);
     const [sale, customer] = await Promise.all([

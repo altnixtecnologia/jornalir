@@ -75,3 +75,35 @@ Gerado por `test/sample-led-v4-complete-pdf.test.ts` (`SAMPLE_PDF_DIR=<pasta>` g
 
 ### Ordem de publicação futura (só com autorização)
 Migrations `20261216100000`, `20261216110000`, `20261217100000`, `20261217110000` **antes** do deploy → deploy padrão. A v4 do modelo segue inativa até a aprovação jurídica.
+
+---
+
+## Complemento de 18/12/2026 — natureza explícita, ordem das migrations, compatibilidade e rollback
+
+### Natureza explícita por serviço
+- `commercial_contract_services.service_recurrence` (`recurring` | `single`, nulo = anterior à classificação) e `auto_renewal_enabled` (padrão **true**). A classificação explícita **prevalece** sobre a inferência por canal/periodicidade (que só vale para dados sem classificação).
+- Painel: campo obrigatório "Natureza do serviço" e caixa "Renovação automática ativa" (padrão ligada para recorrentes; desmarcar desativa só aquele serviço). Banco e conferência **bloqueiam a revisão jurídica** se algum serviço estiver sem natureza.
+- Cláusula 2 traz a linha "Natureza do serviço: recorrente | veiculação única". Renovação automática, `regra_renovacao` e aceite de continuidade só consideram serviços recorrentes com renovação ativa.
+
+### Ordem de aplicação (todas aditivas e independentes entre si; aplicar ANTES do deploy)
+1. `20261216100000_contract_template_led_v4` — insere o modelo v4 inativo e sem aprovação (nada alterado nos modelos existentes).
+2. `20261216110000_contract_terms_auto_renewal_indefinite` — política de condições e padrão (renovação ligada, aviso 0).
+3. `20261217100000_led_panel_service_parameters` — colunas `service_parameters`, `service_recurrence`, `auto_renewal_enabled`, funções e gatilho de revisão.
+4. `20261217110000_signature_delivery_schedule_prepared` — funções de reenfileiramento e job pg_cron **inativo**.
+
+### Compatibilidade com a produção atual (consulta somente leitura, 18/12/2026)
+- Nenhuma das quatro está no histórico de migrations; nenhuma coluna nova existe.
+- `commercial_contract_services` e `commercial_contract_packages`: **0 linhas** — nenhum rascunho existente é afetado pelas novas exigências.
+- Job `contract-%` no pg_cron: nenhum; fila de entrega (`contract_signature_delivery_outbox`): 0 linhas.
+- Código novo consulta as colunas novas: o deploy **só** depois da migration 3 (senão a conferência de contratos falha). A migration 3 é compatível com o código atual (colunas com default).
+- Validação: execução em Postgres descartável (aplicação, reaplicação idempotente, gatilhos, rollback). As migrations antigas ausentes do histórico (`20261210100000`, `20261212100000`, `20261213100000`, `20261214100000`) não têm relação com estas.
+
+### Rollback (arquivos em `supabase/rollback/`, executar na ordem inversa 4 → 1)
+- 4: `…110000…rollback.sql` — remove job e funções (não apaga fila nem auditoria).
+- 3: `…100000_led_panel…rollback.sql` — **recusa** se houver parâmetros/natureza em pacote já fora de rascunho; senão remove colunas, funções e gatilho.
+- 2: `…20261216110000…rollback.sql` — restaura política e padrão anteriores.
+- 1: `…20261216100000…rollback.sql` — remove a v4 **só** se nunca aprovada/ativada/referenciada.
+- Código: o deploy anterior (`dpl_2YSf9r33…`) segue como ponto de retorno via `vercel promote`.
+
+### Estado mantido
+v4 inativa e sem aprovação jurídica; entrega automática do PDF desligada (sem variável de ativação, job inativo); nenhuma migration aplicada, nenhum deploy.

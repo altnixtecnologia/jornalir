@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isRecurringService } from "./contractComposition";
+import { serviceRenewsAutomatically } from "./contractComposition";
 import type { ContractTerms } from "./commercialContractTerms";
 
 /**
@@ -12,10 +12,10 @@ export interface ContinuityStatement { text: string; sha256: string; cancellatio
 
 export function buildContinuityStatement(
   terms: Pick<ContractTerms, "autoRenewal" | "cancellationNoticeDays"> | null | undefined,
-  services: Array<{ service_channel: string; source_snapshot: Record<string, unknown> | null }>,
+  services: Array<{ service_channel: string; source_snapshot: Record<string, unknown> | null; service_recurrence?: string | null; auto_renewal_enabled?: boolean | null }>,
 ): ContinuityStatement | null {
   if (!terms?.autoRenewal) return null;
-  const recurring = services.filter((s) => isRecurringService(s.service_channel, s.source_snapshot?.periodicity));
+  const recurring = services.filter((s) => serviceRenewsAutomatically(s.service_channel, s.source_snapshot?.periodicity, s.service_recurrence, s.auto_renewal_enabled));
   if (!recurring.length) return null;
   const notice = terms.cancellationNoticeDays === 0
     ? "com aviso prévio de 0 (zero) dia, produzindo efeitos na data solicitada"

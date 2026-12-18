@@ -50,7 +50,7 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     const [{data:services,error:servicesError},{data:assignments,error:assignmentsError},client] =
       await Promise.all([
         supabase.from("commercial_contract_services")
-          .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
+          .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters,service_recurrence,auto_renewal_enabled")
           .eq("package_id",pkg.id).order("item_ordinal"),
         supabase.from("commercial_contract_template_assignments")
           .select("service_id,template_id,custom_values").eq("package_id",pkg.id),

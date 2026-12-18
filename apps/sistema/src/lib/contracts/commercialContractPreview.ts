@@ -11,6 +11,8 @@ export interface CommercialServiceForPreview {
   service_scope: string | null;
   execution_conditions: string | null;
   service_parameters?: unknown;
+  service_recurrence?: "recurring" | "single" | null;
+  auto_renewal_enabled?: boolean | null;
 }
 export interface CommercialPreviewInput {
   reference: string;
@@ -75,6 +77,7 @@ export function buildCommercialContractPreview(input: CommercialPreviewInput, op
     if (["led_panel", "equipment_rental"].includes(service.service_channel) && !normal(service.service_location)) {
       missing.push(label + ": local de prestação");
     }
+    if (service.service_recurrence === null) missing.push(label + ": defina se o serviço é recorrente ou de veiculação única");
     let ledLines: string[] = [];
     if (service.service_channel === "led_panel") {
       const led = validateLedParameters(service.service_parameters);

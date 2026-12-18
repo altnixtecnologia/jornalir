@@ -44,7 +44,7 @@ export async function continuityStatementForInvitation(invite:CommercialInvitati
  const [terms,services]=await Promise.all([
   admin.from("commercial_contract_package_terms").select("terms").eq("package_id",doc.package_id).maybeSingle(),
   (()=>{
-   let query=admin.from("commercial_contract_services").select("id,service_channel,source_snapshot").eq("package_id",doc.package_id);
+   let query=admin.from("commercial_contract_services").select("id,service_channel,source_snapshot,service_recurrence,auto_renewal_enabled").eq("package_id",doc.package_id);
    if(doc.service_id) query=query.eq("id",doc.service_id);
    return query;
   })(),
@@ -52,5 +52,5 @@ export async function continuityStatementForInvitation(invite:CommercialInvitati
  if(terms.error||services.error||!terms.data) return null;
  const checked=validateContractTerms((terms.data as {terms:unknown}).terms,undefined,{policy:false});
  if(!checked.ok) return null;
- return buildContinuityStatement(checked.value,(services.data??[]) as Array<{service_channel:string;source_snapshot:Record<string,unknown>|null}>);
+ return buildContinuityStatement(checked.value,(services.data??[]) as Array<{service_channel:string;source_snapshot:Record<string,unknown>|null;service_recurrence?:string|null;auto_renewal_enabled?:boolean|null}>);
 }
