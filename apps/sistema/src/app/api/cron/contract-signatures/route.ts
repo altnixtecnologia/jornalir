@@ -26,6 +26,9 @@ async function getHandler(request: NextRequest): Promise<NextResponse> {
     // incerto para revisão humana. Não presumir que não houve envio.
     const stale = await admin.rpc("mark_stale_contract_signature_deliveries");
     if (stale.error) throw new Error("Não foi possível conciliar entregas anteriores.");
+    // Falhas DEFINITIVAS (provedor recusou) voltam à fila até 3 tentativas, com espera crescente. "uncertain" nunca volta.
+    // Tolerante: sem a função (migration ainda não aplicada) apenas não reprocessa falhas.
+    await admin.rpc("requeue_failed_contract_signature_deliveries", { p_max_attempts: 3 });
     const claimed = await admin.rpc("claim_contract_signature_delivery", { p_limit: 4 });
     if (claimed.error) throw new Error("Não foi possível obter as notificações pendentes.");
     const rows = (claimed.data ?? []) as SignatureDeliveryJob[];

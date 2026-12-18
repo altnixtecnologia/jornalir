@@ -53,7 +53,7 @@ export async function compileCommercialDocuments(
   const [{data:services,error:serviceError},{data:bindings,error:bindingError},sale,customer] =
     await Promise.all([
       supabase.from("commercial_contract_services")
-        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions")
+        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
         .eq("package_id", pkg.id).order("item_ordinal"),
       supabase.from("commercial_contract_template_assignments")
         .select("service_id,template_id,custom_values").eq("package_id",pkg.id),

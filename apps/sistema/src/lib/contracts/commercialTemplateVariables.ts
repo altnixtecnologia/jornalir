@@ -148,7 +148,7 @@ export function commercialPredefinedVariables(input: {
       separateDocument: input.mode === "separate" && input.entries.length > 1,
     }),
     ...buildCommercialTermVariables(input.sale, scoped),
-    ...contractTermVariables(input.terms),
+    ...contractTermVariables(input.terms, servicesFromSaleSnapshots(scoped).map((service) => service.recurring === true)),
     ...(input.contractor.configured ? input.contractor.variables : {}),
   };
 }

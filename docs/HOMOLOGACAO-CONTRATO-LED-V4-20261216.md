@@ -39,3 +39,39 @@ Representante legal ativo com assinatura PNG: **sim**. Modelos ativos: **0** (v4
 
 ## 6. Pendências de decisão
 Revisão e aprovação jurídica da v4 · aceite expresso da renovação automática (a cláusula 8.1 é condicional: avaliar se o contrato precisa de destaque/aceite próprio) · campos estruturados do painel LED · ligar entrega final por e-mail (variável + cron) · aplicar as migrations e publicar.
+
+---
+
+## Complemento de 17/12/2026 (antes de qualquer publicação)
+
+Tudo abaixo está **somente no repositório local**. Nenhum push, deploy ou alteração no banco de produção foi feito.
+
+### 1. Parâmetros estruturados do painel LED
+- Migration `20261217100000_led_panel_service_parameters.sql` (+ rollback): coluna `commercial_contract_services.service_parameters` (jsonb objeto) e gatilho no banco que **bloqueia o envio à revisão jurídica** se algum serviço `led_panel` não tiver todos os parâmetros válidos.
+- Campos: duração da inserção (s), frequência (qtd por hora/dia), horário de funcionamento (início/término, dias opcional), dimensões (largura × altura em m), artes incluídas, trocas incluídas, máximo de anunciantes no ciclo. A **localização** continua em `service_location` (obrigatória no LED).
+- Módulo `ledPanelParameters.ts` (validação e texto determinístico). Os dados entram automaticamente na cláusula 2 (e no Anexo, quando existir) e na conferência (`missing` bloqueia a emissão). Sem parâmetros, a cláusula mostra "PENDENTE" e a emissão é bloqueada.
+- Imutabilidade: o serviço só é editável com o pacote em rascunho (gatilho existente); depois, parâmetros e texto emitido (hash) ficam congelados.
+- Atenção: pacotes LED **já em rascunho** passam a exigir o preenchimento antes de ir à revisão.
+
+### 2. Renovação automática só para serviço recorrente
+- `isRecurringService`: periodicidade mensal/trimestral/semestral/anual no snapshot; sem periodicidade informada, só painel LED e redes sociais. Locação, jornal, site, pacote e outros **não renovam automaticamente** (linha "Renovação: Sem renovação automática…").
+- `regra_renovacao` do documento: todos recorrentes → regra integral; nenhum → sem renovação; misto → regra limitada aos serviços recorrentes. Para serviço recorrente com renovação, "Encerramento" passa a ser "mediante solicitação do CONTRATANTE".
+- O padrão `auto_renewal=true` e aviso 0 (migration `20261216110000`) permanece como padrão do pacote, mas o efeito é por serviço.
+- Regra de recorrência inferida por canal/periodicidade: o cadastro de produtos ainda não tem campo "recorrente". Se o proprietário quiser classificação explícita por produto, é evolução futura.
+
+### 3. Aceite expresso de continuidade
+- Na página de assinatura, o CONTRATANTE vê item separado e obrigatório (texto gerado no servidor) quando há serviço recorrente com renovação. A ação revalida no servidor, grava em `audit_metadata.continuityAcceptance` (data/hora, texto, SHA-256, aviso) e imprime no comprovante. `consent_version` permanece `commercial-v1` (convites antigos intactos).
+
+### 4. Entrega automática do PDF assinado (preparada, DESLIGADA)
+- Migration `20261217110000_signature_delivery_schedule_prepared.sql` (+ rollback): reenfileira só falhas **definitivas** (máx. 3, espera crescente); `uncertain` nunca volta; função de "há trabalho?"; job pg_cron `contract-signature-delivery` criado **inativo**; segredo no Vault `contract_signature_cron_secret` (a cadastrar pelo proprietário, mesmo valor de `CRON_SECRET`).
+- Duplicidade: índice único (modalidade, canal, convite) + claim `skip locked`. Rota `/api/cron/contract-signatures` continua atrás de `SIGNATURE_DELIVERY_ENABLED`.
+- Checklist (nomes): `CRON_SECRET`, `BREVO_API_KEY`, `SIGNATURE_EMAIL_FROM`, `SIGNATURE_VERIFICATION_SECRET`, `SIGNATURE_VERIFICATION_BASE_URL`, `SIGNATURE_DELIVERY_ENABLED=true`. Ativação (decisão do proprietário): cadastrar segredo no Vault → definir variáveis → `select cron.alter_job(<jobid>, active := true)`. Antes disso, filas já criadas por conclusões ficam `pending`.
+
+### 5. Suíte completa
+`1375 testes: 1369 passam, 4 falham (pré-existentes e sem relação), 2 ignorados (skipped)`. Os 2 que faltavam na conta anterior são testes DANFSe de fontkit, ignorados por falta de fonte TTF livre no ambiente. As 4 falhas: rota de recebíveis, `window.confirm`, diálogo de confirmação, `usuarios-modal-cadastro-compacto`.
+
+### 6. PDF de exemplo
+Gerado por `test/sample-led-v4-complete-pdf.test.ts` (`SAMPLE_PDF_DIR=<pasta>` grava os arquivos). Também é teste de regressão.
+
+### Ordem de publicação futura (só com autorização)
+Migrations `20261216100000`, `20261216110000`, `20261217100000`, `20261217110000` **antes** do deploy → deploy padrão. A v4 do modelo segue inativa até a aprovação jurídica.

@@ -1,3 +1,6 @@
+## (89) 17/12/2026 — Complemento LED v4 (local, não publicado)
+Parâmetros estruturados LED (migration 20261217100000), renovação só para serviços recorrentes, aceite expresso de continuidade na assinatura, entrega do PDF assinado preparada e DESLIGADA (migration 20261217110000, job inativo), suíte 1375 (1369 ok, 4 falhas pré-existentes, 2 skipped), PDF de exemplo. Detalhes: docs/HOMOLOGACAO-CONTRATO-LED-V4-20261216.md. Nada aplicado/publicado.
+
 # Jornal IR — Status atual e passagem de contexto (HANDOFF)
 
 ## 16/12/2026 (88) — Contratos: modelo de painel LED v4, assinaturas empilhadas e homologação (LOCAL, sem push/deploy/migration em produção)

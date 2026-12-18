@@ -193,8 +193,28 @@ export function renewalRuleText(terms: Pick<ContractTerms, "autoRenewal" | "canc
   return `Ao término do período inicial, a vigência de cada serviço renova-se automaticamente, por prazo indeterminado, até que o CONTRATANTE solicite o encerramento, ${effect}.`;
 }
 
+/**
+ * Regra de renovação do DOCUMENTO conforme os serviços incluídos (17/12/2026): a renovação automática só vale para
+ * serviços recorrentes. Todos recorrentes => regra integral; nenhum => sem renovação; misto => a regra limitada aos
+ * serviços identificados como recorrentes na cláusula 2, e os demais sem renovação automática.
+ */
+export function renewalRuleForServices(
+  terms: Pick<ContractTerms, "autoRenewal" | "cancellationNoticeDays">, recurringFlags: boolean[],
+): string {
+  if (!terms.autoRenewal || recurringFlags.length === 0 || recurringFlags.every((flag) => !flag)) {
+    return renewalRuleText({ ...terms, autoRenewal: false });
+  }
+  if (recurringFlags.every(Boolean)) return renewalRuleText(terms);
+  const effect = terms.cancellationNoticeDays === 0
+    ? "que produzirá efeitos na data solicitada"
+    : `observado o aviso prévio de ${terms.cancellationNoticeDays} dias corridos`;
+  return `A renovação automática aplica-se somente aos serviços recorrentes cuja cláusula 2 indica a renovação: ao término do período inicial, a vigência de cada um deles renova-se automaticamente, por prazo indeterminado, até que o CONTRATANTE solicite o encerramento, ${effect}. Os demais serviços não se renovam automaticamente e qualquer renovação depende de novo ajuste escrito entre as partes.`;
+}
+
 /** Variáveis dos modelos a partir das condições ACORDADAS. Sem condições => nenhuma variável (a minuta bloqueia). */
-export function contractTermVariables(terms: ContractTerms | null | undefined): Record<string, string> {
+export function contractTermVariables(
+  terms: ContractTerms | null | undefined, recurringFlags?: boolean[],
+): Record<string, string> {
   if (!terms) return {};
   const variables: Record<string, string> = {
     encargos_inadimplencia: lateChargesText(terms),
@@ -203,7 +223,7 @@ export function contractTermVariables(terms: ContractTerms | null | undefined): 
     prazo_material_horas: String(terms.materialLeadHours),
     criterio_compensacao: terms.unavailabilityCompensation,
     comarca_foro: terms.jurisdiction,
-    regra_renovacao: renewalRuleText(terms),
+    regra_renovacao: recurringFlags ? renewalRuleForServices(terms, recurringFlags) : renewalRuleText(terms),
     cancelamento_parcial_pacote: terms.partialCancellationRule,
   };
   if (terms.rentalDeposit) variables.valor_caucao = terms.rentalDeposit;

@@ -73,7 +73,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
   const legacy = pkgRow?.formalization === "legacy";
   const termsResult = pkg
     ? await supabase.from("commercial_contract_services")
-      .select("id,item_ordinal,source_snapshot,service_channel,service_title,starts_on,ends_on,service_location,service_scope,execution_conditions")
+      .select("id,item_ordinal,source_snapshot,service_channel,service_title,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
       .eq("package_id", pkg.id).order("item_ordinal")
     : null;
   const [assignmentResult, templateResult] = pkg && (canPrepare.data === true || canReview.data === true)

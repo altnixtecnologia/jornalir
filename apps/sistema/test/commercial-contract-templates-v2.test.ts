@@ -147,6 +147,7 @@ const entries = (channels: string[]): Array<CommercialServiceForPreview & { id: 
   id: "s" + index, item_ordinal: index, service_title: "Serviço " + channel, service_channel: channel,
   source_snapshot: { quantity: 1, unitPrice: 500, totalAmount: 500, serviceChannel: channel },
   starts_on: "2026-12-01", ends_on: "2027-02-28", service_location: "Praça Central", service_scope: "Conforme proposta", execution_conditions: null,
+  ...(channel === "led_panel" ? { service_parameters: { insertionSeconds: 10, frequencyCount: 6, frequencyUnit: "hour", operatingStart: "07:00", operatingEnd: "22:00", panelWidthMeters: 3, panelHeightMeters: 2, includedArts: 2, includedChanges: 1, maxAdvertisers: 12 } } : {}),
 }));
 const sale = (over: Partial<{ commercialCondition: string; installmentsCount: number; amount: number; description: string }> = {}) =>
   ({ description: "Campanha de verão", commercialCondition: "installments", installmentsCount: 2, amount: 1000, ...over });

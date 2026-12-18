@@ -13,6 +13,8 @@ export interface ReceiptPdfInput {
   consentVersion?: string;
   sourceIsCumulative?: boolean;
   googleEvidence?: GoogleEvidenceSnapshot | null;
+  /** Aceite expresso de continuidade (renovação/cancelamento), quando aplicável ao documento. */
+  continuity?: { statementSha256: string; cancellationNoticeDays: number };
   jpegBytes: Buffer;
   jpegWidth: number;
   jpegHeight: number;
@@ -49,6 +51,11 @@ export function buildSignatureReceiptPdf(input: ReceiptPdfInput): Buffer {
       [45, 194, 9, "Google (adicional): e-mail confirmado " + input.googleEvidence.email],
       [45, 176, 9, "ID da conta (SHA-256): " + input.googleEvidence.subjectSha256.slice(0, 32)],
       [45, 158, 9, "Google confirma a conta; nao verifica CPF ou identidade civil."],
+    ] as Array<[number, number, number, string]> : []),
+    ...(input.continuity ? [
+      [45, 128, 9, "Aceite expresso das condicoes de continuidade: SIM (renovacao automatica por prazo indeterminado;"],
+      [45, 116, 9, "cancelamento a qualquer momento, aviso previo de " + input.continuity.cancellationNoticeDays + " dia(s))."],
+      [45, 104, 8, "SHA-256 do texto aceito: " + input.continuity.statementSha256],
     ] as Array<[number, number, number, string]> : []),
   ];
   const content = lines.map(([x, y, fontSize, text]) =>

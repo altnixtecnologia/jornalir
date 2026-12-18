@@ -10,6 +10,7 @@ const sample: CommercialPreviewInput = {
       source_snapshot: { totalAmount: 275, quantity: 1 },
       starts_on: "2026-11-01", ends_on: "2026-11-30", service_location: "Praça",
       service_scope: "Exibição LED", execution_conditions: "",
+      service_parameters: { insertionSeconds: 10, frequencyCount: 6, frequencyUnit: "hour", operatingStart: "07:00", operatingEnd: "22:00", panelWidthMeters: 3, panelHeightMeters: 2, includedArts: 2, includedChanges: 1, maxAdvertisers: 12 },
     },
     {
       item_ordinal: 0, service_title: "Locação de projetor", service_channel: "equipment_rental",

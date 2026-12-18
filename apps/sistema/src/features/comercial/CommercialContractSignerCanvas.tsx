@@ -8,8 +8,8 @@ import {
 } from "../../app/assinar-contrato-comercial/actions";
 
 export function CommercialContractSignerCanvas({
-  token, name, documentName, expiresAt,
-}: { token: string; name: string; documentName: string; expiresAt: string }): JSX.Element {
+  token, name, documentName, expiresAt, continuityText = null,
+}: { token: string; name: string; documentName: string; expiresAt: string; continuityText?: string | null }): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef(false);
   const [signed, setSigned] = useState(false);
@@ -19,6 +19,7 @@ export function CommercialContractSignerCanvas({
   const [otpCode, setOtpCode] = useState("");
   const [otpVerified, setOtpVerified] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [continuity, setContinuity] = useState(false);
   const [hasStroke, setHasStroke] = useState(false);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -80,6 +81,10 @@ export function CommercialContractSignerCanvas({
       setError("Confirme o código de e-mail antes de assinar.");
       return;
     }
+    if (continuityText && !continuity) {
+      setError("Marque o aceite expresso das condições de continuidade para assinar.");
+      return;
+    }
     if (!consent || !hasStroke || !fullName.trim() || !signerEmail.trim()) {
       setError("Confira o PDF, informe seu nome, desenhe sua assinatura e aceite o termo.");
       return;
@@ -90,6 +95,7 @@ export function CommercialContractSignerCanvas({
       try {
         const result = await completeCommercialSignatureAction({
           token, name: fullName, email: signerEmail, consent, imageDataUrl,
+          continuityAccepted: continuityText ? continuity : undefined,
           viewedBaseSha256: pdfPreview.sha256,
         });
         if ("error" in result) { setError(result.error); return; }
@@ -178,6 +184,13 @@ export function CommercialContractSignerCanvas({
           registrar minha assinatura eletrônica. O sistema guarda a data, o comprovante, a imagem
           da assinatura e informações técnicas de auditoria vinculadas ao PDF original.</span>
       </label>
+      {continuityText ? (
+        <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 12 }}>
+          <input type="checkbox" checked={continuity} onChange={(e) => setContinuity(e.target.checked)}
+            aria-describedby="continuity-text" />
+          <span id="continuity-text"><strong>Aceite expresso das condições de continuidade.</strong> {continuityText}</span>
+        </label>
+      ) : null}
       <p className="helper-text">
         Este método de assinatura comercial registra aceite eletrônico e evidências, mas não equivale automaticamente
         a uma assinatura digital qualificada ICP-Brasil.
@@ -185,7 +198,7 @@ export function CommercialContractSignerCanvas({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       <div className="form-actions">
         <button type="button" className="form-action-primary" onClick={submit}
-          disabled={pending || !otpVerified || !pdfPreview.sha256 || !consent || !hasStroke || !fullName.trim() || !signerEmail.trim()}>
+          disabled={pending || !otpVerified || !pdfPreview.sha256 || !consent || (Boolean(continuityText) && !continuity) || !hasStroke || !fullName.trim() || !signerEmail.trim()}>
           {pending ? "Registrando…" : "Confirmar assinatura eletrônica"}
         </button>
       </div>

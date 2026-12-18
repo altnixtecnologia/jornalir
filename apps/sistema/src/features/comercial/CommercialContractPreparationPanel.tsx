@@ -15,6 +15,7 @@ import {
   reopenCommercialLegalReviewAction,
 } from "../../app/sistema/publicidade/vendas/[id]/commercial-issuance-actions";
 import { notify } from "../../lib/feedback/notify";
+import { LED_PARAMETER_FIELDS } from "../../lib/contracts/ledPanelParameters";
 import { isTermVariableKey } from "../../lib/contracts/commercialContractTerms";
 import { CommercialTermsReview, type CommercialTermsReviewView } from "./CommercialTermsReview";
 
@@ -29,6 +30,7 @@ export interface CommercialContractServiceView {
   service_location: string | null;
   service_scope: string | null;
   execution_conditions: string | null;
+  service_parameters?: Record<string, unknown> | null;
 }
 export interface CommercialContractPackageView {
   id: string;
@@ -299,6 +301,9 @@ export function CommercialContractPreparationPanel({
                     location: String(fd.get("location") || ""),
                     scope: String(fd.get("scope") || ""),
                     executionConditions: String(fd.get("conditions") || ""),
+                    ...(service.service_channel === "led_panel" ? {
+                      ledParameters: Object.fromEntries(LED_PARAMETER_FIELDS.map((key) => [key, String(fd.get("led_" + key) ?? "")])),
+                    } : {}),
                   }), "Condições do serviço salvas.");
                 }}
               >
@@ -339,6 +344,42 @@ export function CommercialContractPreparationPanel({
                       disabled={!canPrepare || pkg.status !== "draft"} />
                   </label>
                 </div>
+                {service.service_channel === "led_panel" ? (() => {
+                  const led = (service.service_parameters ?? {}) as Record<string, unknown>;
+                  const off = !canPrepare || pkg.status !== "draft";
+                  const val = (key: string) => (led[key] === undefined || led[key] === null ? "" : String(led[key]));
+                  return (
+                    <fieldset className="form-section" disabled={off}>
+                      <legend>Parâmetros de veiculação do painel LED (integram a cláusula 2)</legend>
+                      <div className="form-grid">
+                        <label className="form-field"><span className="field-label">Duração de cada inserção (segundos)</span>
+                          <input type="number" name="led_insertionSeconds" min={1} max={600} defaultValue={val("insertionSeconds")} /></label>
+                        <label className="form-field"><span className="field-label">Frequência de exibição (inserções)</span>
+                          <input type="number" name="led_frequencyCount" min={1} defaultValue={val("frequencyCount")} /></label>
+                        <label className="form-field"><span className="field-label">Frequência por</span>
+                          <select name="led_frequencyUnit" defaultValue={val("frequencyUnit") || "hour"}>
+                            <option value="hour">hora</option><option value="day">dia</option></select></label>
+                        <label className="form-field"><span className="field-label">Funcionamento: início</span>
+                          <input type="time" name="led_operatingStart" defaultValue={val("operatingStart")} /></label>
+                        <label className="form-field"><span className="field-label">Funcionamento: término</span>
+                          <input type="time" name="led_operatingEnd" defaultValue={val("operatingEnd")} /></label>
+                        <label className="form-field"><span className="field-label">Dias de funcionamento (opcional)</span>
+                          <input type="text" name="led_operatingDays" maxLength={120} defaultValue={val("operatingDays")} /></label>
+                        <label className="form-field"><span className="field-label">Largura do painel (m)</span>
+                          <input type="text" inputMode="decimal" name="led_panelWidthMeters" defaultValue={val("panelWidthMeters")} /></label>
+                        <label className="form-field"><span className="field-label">Altura do painel (m)</span>
+                          <input type="text" inputMode="decimal" name="led_panelHeightMeters" defaultValue={val("panelHeightMeters")} /></label>
+                        <label className="form-field"><span className="field-label">Artes incluídas</span>
+                          <input type="number" name="led_includedArts" min={0} defaultValue={val("includedArts")} /></label>
+                        <label className="form-field"><span className="field-label">Trocas de arte incluídas</span>
+                          <input type="number" name="led_includedChanges" min={0} defaultValue={val("includedChanges")} /></label>
+                        <label className="form-field"><span className="field-label">Máximo de anunciantes no ciclo</span>
+                          <input type="number" name="led_maxAdvertisers" min={1} defaultValue={val("maxAdvertisers")} /></label>
+                      </div>
+                      <p className="helper-text">A localização do painel é o campo &ldquo;Local de prestação&rdquo; acima (obrigatório).</p>
+                    </fieldset>
+                  );
+                })() : null}
                 <label className="form-field"><span className="field-label">Objeto e entregas deste serviço</span>
                   <textarea name="scope" rows={3} maxLength={4000} defaultValue={service.service_scope ?? ""}
                     disabled={!canPrepare || pkg.status !== "draft"} />

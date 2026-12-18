@@ -226,3 +226,17 @@ export async function processSignatureDeliveryJob(admin: Admin, job: SignatureDe
 export function signatureDeliveryEnabled(): boolean {
   return process.env.SIGNATURE_DELIVERY_ENABLED === "true";
 }
+
+/**
+ * Checklist de configuração da entrega automática (somente NOMES e presença; nunca valores).
+ * `ready` exige todas as variáveis; a ativação em produção continua dependendo do interruptor
+ * SIGNATURE_DELIVERY_ENABLED e do job pg_cron (criado inativo) — decisões do proprietário.
+ */
+export function signatureDeliveryReadiness(env: Record<string, string | undefined> = process.env): {
+  required: Array<{ name: string; present: boolean }>; enabledFlag: boolean; ready: boolean;
+} {
+  const names = ["CRON_SECRET", "BREVO_API_KEY", "SIGNATURE_EMAIL_FROM", "SIGNATURE_VERIFICATION_SECRET", "SIGNATURE_VERIFICATION_BASE_URL"];
+  const required = names.map((name) => ({ name, present: Boolean(env[name]?.trim()) }));
+  const enabledFlag = env.SIGNATURE_DELIVERY_ENABLED === "true";
+  return { required, enabledFlag, ready: required.every((item) => item.present) };
+}

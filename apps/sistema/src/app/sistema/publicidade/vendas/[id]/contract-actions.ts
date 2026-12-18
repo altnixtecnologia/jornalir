@@ -13,6 +13,7 @@ import { renderCommercialLegalDraft } from "../../../../../lib/contracts/commerc
 import { CONTRACTOR_FIELDS } from "../../../../../lib/contracts/commercialPartyRequirements";
 import { loadCommercialTemplateContext } from "../../../../../lib/contracts/commercialTemplateContext";
 import { commercialDocumentSections, commercialPredefinedVariables } from "../../../../../lib/contracts/commercialTemplateVariables";
+import { LED_PARAMETER_FIELDS, validateLedParameters } from "../../../../../lib/contracts/ledPanelParameters";
 import type { SaleServiceSnapshotInput } from "../../../../../lib/contracts/contractComposition";
 import { commercialDocumentAmount } from "../../../../../lib/contracts/commercialDocumentAmount";
 import {
@@ -107,6 +108,8 @@ export interface CommercialContractTermsInput {
   location: string;
   scope: string;
   executionConditions: string;
+  /** Somente serviços de painel LED: parâmetros estruturados de veiculação (validados na revisão). */
+  ledParameters?: Record<string, unknown>;
 }
 export async function updateCommercialContractTermsAction(
   packageId: string, saleId: string, input: CommercialContractTermsInput,
@@ -124,8 +127,20 @@ export async function updateCommercialContractTermsAction(
       .select("id").eq("id", id(packageId)).eq("commercial_sale_id", id(saleId))
       .eq("status", "draft").maybeSingle();
     if (pkgError || !pkg) throw new Error(pkgError?.message ?? "Contratação não encontrada ou fechada para revisão.");
+    let serviceParameters: Record<string, unknown> | undefined;
+    if (input.ledParameters) {
+      const { data: row } = await client.from("commercial_contract_services")
+        .select("service_channel").eq("id", id(input.serviceId)).eq("package_id", pkg.id).maybeSingle();
+      if (row?.service_channel !== "led_panel") throw new Error("Parâmetros de painel LED só se aplicam a serviço de painel LED.");
+      const parsed = validateLedParameters(input.ledParameters);
+      // Rascunho aceita preenchimento parcial; a revisão jurídica exige o conjunto completo e válido.
+      serviceParameters = parsed.ok ? { ...parsed.value } : Object.fromEntries(
+        LED_PARAMETER_FIELDS.map((key) => [key, input.ledParameters?.[key]]).filter(([, v]) => v !== undefined && v !== ""),
+      );
+    }
     const { data, error } = await client.from("commercial_contract_services")
       .update({
+        ...(serviceParameters ? { service_parameters: serviceParameters } : {}),
         starts_on: startsOn, ends_on: endsOn,
         service_location: toText(input.location, 500),
         service_scope: toText(input.scope, 4000),
@@ -158,7 +173,7 @@ export async function reviewCommercialContractAction(
         .eq("commercial_sale_id", id(saleId)).eq("status", "draft").maybeSingle();
       if (pkgError || !pkg) throw new Error(pkgError?.message ?? "Contratação indisponível para revisão.");
       const { data: items, error: itemsError } = await client.from("commercial_contract_services")
-        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions")
+        .select("id,item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
         .eq("package_id", pkg.id).order("item_ordinal");
       if (itemsError) throw new Error(itemsError.message);
       const [sale, customer] = await Promise.all([
@@ -278,7 +293,7 @@ export async function previewCommercialContractAction(
       .eq("id", id(packageId)).eq("commercial_sale_id", id(saleId)).maybeSingle();
     if (pkgError || !pkg) throw new Error(pkgError?.message ?? "Contratação não encontrada.");
     const { data: services, error: listError } = await client.from("commercial_contract_services")
-      .select("item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions")
+      .select("item_ordinal,service_title,service_channel,source_snapshot,starts_on,ends_on,service_location,service_scope,execution_conditions,service_parameters")
       .eq("package_id",pkg.id).order("item_ordinal");
     if (listError) throw new Error(listError.message);
     const [sale, customer] = await Promise.all([

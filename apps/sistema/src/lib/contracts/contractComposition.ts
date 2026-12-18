@@ -4,6 +4,7 @@ import {
   type ContractTemplate,
   type ContractTemplateModality,
 } from "@ir/types";
+import { ledParameterLines, readLedParameters } from "./ledPanelParameters";
 
 /**
  * Montagem de contratação (Etapa 2 de Contratos, 08/11/2026): vários serviços
@@ -82,6 +83,44 @@ export interface CompositionServiceInput {
   /** Vindos do snapshot da venda (versões sem Anexo): local e condições adicionais negociadas, em linhas próprias. */
   location?: string;
   additionalConditions?: string;
+  /** Linhas estruturadas de veiculação (painel LED), já formatadas; vão logo após a entrega na cláusula 2 e no Anexo. */
+  parameterLines?: string[];
+  /**
+   * Serviço recorrente (renovação automática aplicável). `undefined` = origem sem essa informação (montagem
+   * institucional): comportamento anterior. `false` = serviço único/locação: nunca renova automaticamente.
+   */
+  recurring?: boolean;
+}
+
+export const NO_AUTO_RENEWAL_TEXT = "Sem renovação automática; depende de novo ajuste entre as partes.";
+
+/**
+ * Serviço recorrente: periodicidade mensal/trimestral/semestral/anual no snapshot; sem periodicidade informada, os
+ * canais de veiculação contínua (painel LED, redes sociais). Locação, edição única de jornal, site, pacote e "outro"
+ * NÃO renovam automaticamente (regra de 17/12/2026: a renovação não se aplica indiscriminadamente).
+ */
+export function isRecurringService(channel: string | undefined, periodicity?: unknown): boolean {
+  const ch = (channel ?? "").trim().toLowerCase();
+  if (ch === "equipment_rental") return false;
+  if (typeof periodicity === "string" && periodicity.trim()) {
+    return ["monthly", "quarterly", "semiannual", "annual"].includes(periodicity.trim().toLowerCase());
+  }
+  return ch === "led_panel" || ch === "social_media";
+}
+
+/** Serviço recorrente com renovação automática: o encerramento padrão é a solicitação do CONTRATANTE (sem contradizer a renovação). */
+function terminationLine(service: CompositionServiceInput, rental: boolean, defaultRenewal?: string): string {
+  if (service.terminationNote) return service.terminationNote;
+  if (service.recurring === true && !service.renewalNote && defaultRenewal?.includes("renova-se automaticamente")) {
+    return "Mediante solicitação de encerramento do CONTRATANTE, na forma da renovação acima, ou por aditivo escrito entre as partes.";
+  }
+  return `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`;
+}
+
+function renewalLine(service: CompositionServiceInput, defaultRenewal?: string): string {
+  if (service.renewalNote) return service.renewalNote;
+  if (service.recurring === false) return NO_AUTO_RENEWAL_TEXT;
+  return defaultRenewal ?? NO_AUTO_RENEWAL_TEXT;
 }
 
 /**
@@ -246,8 +285,9 @@ function serviceDetailLines(service: CompositionServiceInput, noun: string, rent
     ...(service.periodicity ? [`Periodicidade: ${PERIODICITY_LABELS[service.periodicity]}`] : []),
     `${rental ? "Período de locação" : "Vigência"}: ${formatDateBr(service.startsOn)} a ${formatDateBr(service.endsOn)}`,
     ...deliveryLines(service, rental),
-    `Renovação: ${service.renewalNote ?? defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
-    `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
+    ...(service.parameterLines ?? []),
+    `Renovação: ${renewalLine(service, defaultRenewal)}`,
+    `Encerramento: ${terminationLine(service, rental, defaultRenewal)}`,
   ];
 }
 
@@ -319,8 +359,9 @@ export function buildNumberedServiceClauses(
         : [rental
           ? `Entrega e uso: ${service.deliveryNote ?? "Conforme as cláusulas de entrega, retirada e logística deste contrato."}`
           : `Entrega/veiculação: ${service.deliveryNote ?? "Conforme especificação deste serviço."}`]),
-      `Renovação: ${service.renewalNote ?? options?.defaultRenewal ?? "Sem renovação automática; depende de novo ajuste entre as partes."}`,
-      `Encerramento: ${service.terminationNote ?? `Ao término do ${rental ? "período de locação" : "período"} acima ou por aditivo escrito entre as partes.`}`,
+      ...(service.parameterLines ?? []),
+      `Renovação: ${renewalLine(service, options?.defaultRenewal)}`,
+      `Encerramento: ${terminationLine(service, rental, options?.defaultRenewal)}`,
     ];
     return lines.join("\n");
   });
@@ -350,6 +391,8 @@ export interface SaleServiceSnapshotInput {
   service_location: string | null;
   service_scope: string | null;
   execution_conditions: string | null;
+  /** Parâmetros estruturados (painel LED). Ausente em consultas antigas. */
+  service_parameters?: unknown;
 }
 
 /**
@@ -386,6 +429,14 @@ export function servicesFromSaleSnapshots(entries: SaleServiceSnapshotInput[]): 
       // Usados somente pelas versões simplificadas (linhas próprias); v1/v2 continuam com `deliveryNote`.
       location: entry.service_location?.trim() || "",
       additionalConditions: entry.execution_conditions?.trim() || "",
+      ...(entry.service_channel === "led_panel"
+        ? (() => {
+            const led = readLedParameters(entry.service_parameters);
+            // Sem parâmetros válidos: linha explícita de pendência (a emissão já é bloqueada antes); nunca inventa dado.
+            return { parameterLines: led ? ledParameterLines(led, entry.service_location) : ["Parâmetros de veiculação do painel: PENDENTE"] };
+          })()
+        : {}),
+      recurring: isRecurringService(entry.service_channel, snapshot.periodicity),
     } satisfies CompositionServiceInput;
   });
 }

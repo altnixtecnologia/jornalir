@@ -182,7 +182,8 @@ test("Fluxos 3+4+5: proposta com 2 serviços de canais diferentes → aprovada �
   const services: Array<CommercialServiceForPreview & { id: string }> = [
     { id: "serv-1", item_ordinal: 0, service_title: "Painel LED", service_channel: "led_panel",
       source_snapshot: { totalAmount: 600, quantity: 1 }, starts_on: "2026-11-01", ends_on: "2026-11-15",
-      service_location: "Praia Grande/RS, Av. Beira-Mar", service_scope: "Exibição de anúncio em painel LED", execution_conditions: null },
+      service_location: "Praia Grande/RS, Av. Beira-Mar", service_scope: "Exibição de anúncio em painel LED", execution_conditions: null,
+      service_parameters: { insertionSeconds: 10, frequencyCount: 6, frequencyUnit: "hour", operatingStart: "07:00", operatingEnd: "22:00", panelWidthMeters: 3, panelHeightMeters: 2, includedArts: 2, includedChanges: 1, maxAdvertisers: 12 } },
     { id: "serv-2", item_ordinal: 1, service_title: "Publicidade impressa", service_channel: "newspaper",
       source_snapshot: { totalAmount: 700, quantity: 4 }, starts_on: "2026-11-06", ends_on: "2026-11-27",
       service_location: null, service_scope: "Meia página impressa em 4 edições", execution_conditions: null },

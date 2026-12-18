@@ -66,7 +66,8 @@ const services: Array<CommercialServiceForPreview & { id: string }> = [{
   id: "s1", item_ordinal: 0, service_title: "Painel LED — Praça Central", service_channel: "led_panel",
   source_snapshot: { quantity: 3, unitPrice: 500, totalAmount: 1500, serviceChannel: "led_panel" },
   starts_on: "2026-12-20", ends_on: "2027-03-19", service_location: "Painel LED da Praça Central, São João do Sul/SC",
-  service_scope: "Inserções de 15 segundos, 12 vezes por hora, das 7h às 22h, todos os dias", execution_conditions: "Material em vídeo MP4 1920x1080",
+  service_scope: "Divulgação da marca do cliente no painel LED", execution_conditions: "Material em vídeo MP4 1920x1080",
+  service_parameters: { insertionSeconds: 15, frequencyCount: 12, frequencyUnit: "hour", operatingStart: "07:00", operatingEnd: "22:00", operatingDays: "todos os dias", panelWidthMeters: 4, panelHeightMeters: 2.25, includedArts: 2, includedChanges: 1, maxAdvertisers: 10 },
 }] as never;
 
 function render(terms = OWNER_DEFAULT_TERMS) {
@@ -99,7 +100,7 @@ test("preenchimento automático: sem pendência; renovação por prazo indetermi
   assert.match(r.text, /foro da Comarca de Santa Rosa do Sul – SC/);
   assert.match(r.text, /\n2\. SERVIÇO CONTRATADO\n/);
   for (const expected of ["Painel LED — Praça Central", "Publicidade em painel LED", "Quantidade: 3", "Valor total deste serviço: R$ 1.500,00", "Vigência: 20/12/2026 a 19/03/2027",
-    "Local: Painel LED da Praça Central, São João do Sul/SC", "Inserções de 15 segundos, 12 vezes por hora", "Material em vídeo MP4 1920x1080", "Renovação:", "Encerramento:"]) {
+    "Local: Painel LED da Praça Central, São João do Sul/SC", "Duração de cada inserção: 15 segundos", "Frequência de exibição: 12 inserções por hora", "Horário de funcionamento do painel: 07h00 às 22h00 (todos os dias)", "Dimensões do painel: 4 m (largura) × 2,25 m (altura); localização: Painel LED da Praça Central", "Artes incluídas: 2; trocas de arte incluídas: 1", "Máximo de anunciantes no ciclo de exibição: 10", "Material em vídeo MP4 1920x1080", "Renovação:", "Encerramento:"]) {
     assert.ok(r.text.includes(expected), `cláusula 2 deve conter: ${expected}`);
   }
   assert.doesNotMatch(r.text, /ANEXO OPERACIONAL/);

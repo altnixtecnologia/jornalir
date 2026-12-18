@@ -5,7 +5,7 @@ import sharp from "sharp";
 import {createSupabaseServerClient} from "../../lib/supabase/server";
 import {createSupabaseAdminClient} from "../../lib/supabase/admin";
 import {
- commercialInvitationPending,commercialTokenHash,findCommercialInvitation,
+ commercialInvitationPending,commercialTokenHash,continuityStatementForInvitation,findCommercialInvitation,
 } from "../../lib/signatures/commercialSignatures";
 import {buildSignatureReceiptPdf} from "../../lib/signatures/signatureReceiptPdf";
 import {buildSignedContractPdf} from "../../lib/signatures/signedContractPdf";
@@ -64,6 +64,7 @@ export async function verifyCommercialSignatureOtpAction(token:string,code:strin
 
 export async function completeCommercialSignatureAction(input:{
  token:string;name:string;email:string;consent:boolean;imageDataUrl:string;viewedBaseSha256:string;
+ continuityAccepted?:boolean;
 }):Promise<Result<{completed:boolean}>> {
  if(!input.consent) return {error:"É obrigatório declarar consentimento para assinar."};
  if(!/^[a-f0-9]{64}$/.test(input.viewedBaseSha256)) return {error:"Abra o PDF antes de confirmar a assinatura."};
@@ -73,6 +74,11 @@ export async function completeCommercialSignatureAction(input:{
  if(normalized(input.name)!==normalized(person.signer_name) ||
     input.email.trim().toLowerCase()!==person.signer_email.toLowerCase()) {
   return {error:"Nome e e-mail devem corresponder ao convite."};
+ }
+ // Aceite expresso de continuidade: texto recalculado no servidor (nunca confia no texto enviado pelo navegador).
+ const continuity=person.signer_role==="contratante"?await continuityStatementForInvitation(invite):null;
+ if(continuity&&input.continuityAccepted!==true) {
+  return {error:"É obrigatório o aceite expresso das condições de continuidade (renovação e cancelamento)."};
  }
  const db=createSupabaseServerClient();
  const {data:user,error:userError}=await db.auth.getUser();
@@ -149,6 +155,7 @@ export async function completeCommercialSignatureAction(input:{
    consentVersion:"commercial-v1",sourceIsCumulative:true,
    jpegBytes:signatureBytes,jpegWidth:jpegInfo.width??640,jpegHeight:jpegInfo.height??240,
    googleEvidence,
+   continuity:continuity?{statementSha256:continuity.sha256,cancellationNoticeDays:continuity.cancellationNoticeDays}:undefined,
   });
   const receipt=await persistCommercialEvidence(admin,{
    bucket:BUCKET,path:receiptPath,format:"application/pdf",
@@ -191,6 +198,7 @@ export async function completeCommercialSignatureAction(input:{
    acceptedAt:signedAt,method:"verified-email-otp-and-graphical-consent",
    ipHash:ip?createHash("sha256").update(ip).digest("hex"):null,
    userAgent:(h.get("user-agent")??"").slice(0,300),
+   continuityAcceptance:continuity?{accepted:true,acceptedAt:signedAt,statementSha256:continuity.sha256,statementText:continuity.text,cancellationNoticeDays:continuity.cancellationNoticeDays}:null,
    googleEvidence:googleEvidence?{provider:"google",subjectSha256:googleEvidence.subjectSha256,verifiedAt:googleEvidence.verifiedAt}:null,
   };
   const final=await admin.rpc("finalize_commercial_signature",{

@@ -1,3 +1,4 @@
+import { ledParameterLines, validateLedParameters } from "./ledPanelParameters";
 /** Prévia de conferência comercial: NÃO constitui minuta jurídica final. */
 export interface CommercialServiceForPreview {
   item_ordinal: number;
@@ -9,6 +10,7 @@ export interface CommercialServiceForPreview {
   service_location: string | null;
   service_scope: string | null;
   execution_conditions: string | null;
+  service_parameters?: unknown;
 }
 export interface CommercialPreviewInput {
   reference: string;
@@ -73,6 +75,12 @@ export function buildCommercialContractPreview(input: CommercialPreviewInput, op
     if (["led_panel", "equipment_rental"].includes(service.service_channel) && !normal(service.service_location)) {
       missing.push(label + ": local de prestação");
     }
+    let ledLines: string[] = [];
+    if (service.service_channel === "led_panel") {
+      const led = validateLedParameters(service.service_parameters);
+      if (!led.ok) Object.values(led.errors).forEach((message) => missing.push(label + ": " + message));
+      else ledLines = ledParameterLines(led.value, service.service_location);
+    }
     const itemAmount = service.source_snapshot?.totalAmount;
     if (typeof itemAmount !== "number" || !Number.isFinite(itemAmount) || itemAmount < 0) {
       missing.push(label + ": valor negociado");
@@ -90,6 +98,7 @@ export function buildCommercialContractPreview(input: CommercialPreviewInput, op
       (rental ? "Local de uso/entrega: " : "Local: ") + (normal(service.service_location)
         || (["led_panel", "equipment_rental"].includes(service.service_channel) ? "A CONFIRMAR" : "não se aplica")),
       (rental ? "Descrição do equipamento: " : "Objeto e entregas: ") + (normal(service.service_scope) || "PENDENTE"),
+      ...ledLines,
       "Condições adicionais: " + (normal(service.execution_conditions) || "não há"),
     ].join("\n");
   });
