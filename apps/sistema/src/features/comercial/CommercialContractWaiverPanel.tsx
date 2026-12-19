@@ -25,12 +25,14 @@ function when(value: string): string {
  * casos venda, serviços e financeiro continuam exatamente iguais; só o novo documento formal deixa de ser emitido. */
 export function CommercialContractWaiverPanel({
   saleId, packageId, formalization, packageStatus, waivedAt, waivedByName, waiverReason, hasIssuedDocuments,
-  canReview, events, services,
+  canReview, events, services, nonMonetary = false,
 }: {
   saleId: string; packageId: string; formalization: "formal" | "waived" | "legacy";
   packageStatus: "draft" | "pending_legal_review" | "legal_approved";
   waivedAt: string | null; waivedByName: string | null; waiverReason: string | null;
   hasIssuedDocuments: boolean; canReview: boolean; events: WaiverEventView[]; services: ServiceFormalizationView[];
+  /** Venda sem cobrança (permuta, comodato ou cortesia): o texto não promete obrigações financeiras que não existem. */
+  nonMonetary?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -78,7 +80,9 @@ export function CommercialContractWaiverPanel({
           <p className="helper-text">
             {legacy
               ? "O cliente já possui contrato assinado anteriormente: não há emissão de novo contrato nem nova assinatura. A venda, os serviços e todas as obrigações financeiras continuam valendo normalmente (não é comodato, cortesia, permuta nem isenção)."
-              : "A venda, os serviços e as obrigações financeiras continuam valendo; apenas o documento formal não será emitido."}
+              : nonMonetary
+                ? "Venda sem cobrança (permuta, comodato ou cortesia): nenhum título, cobrança, aviso de vencimento ou suspensão financeira é gerado. A venda e os serviços continuam registrados; apenas o documento formal não será emitido. Registre no motivo acima a contrapartida combinada."
+                : "A venda, os serviços e as obrigações financeiras continuam valendo; apenas o documento formal não será emitido."}
           </p>
           {legacy ? (
             <p className="helper-text">

@@ -242,6 +242,7 @@ export default async function CommercialSaleDetailPage(props: { params: Promise<
           waiverReason={pkgRow?.waiver_reason ?? null}
           hasIssuedDocuments={(issuedDocumentsResult?.data ?? []).some(doc => !doc.addendum_id)}
           canReview={canReview.data === true}
+          nonMonetary={["trade", "bailment", "courtesy"].includes(sale.commercialCondition)}
           services={(formalizationResult?.data ?? []) as ServiceFormalizationView[]}
           events={(waiverEventsResult?.data ?? []).map((event) => ({
             id: event.id as string, event_type: event.event_type as WaiverEventView["event_type"], reason: event.reason as string,
