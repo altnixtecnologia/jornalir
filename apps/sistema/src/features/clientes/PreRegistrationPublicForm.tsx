@@ -10,7 +10,14 @@ import { applyCepResult, maskBrazilPhoneInput, maskCepInput, validatePreRegistra
 import { RelatedPeopleEditor, rowsToPeople, type PersonRow } from "./RelatedPeopleEditor";
 
 type Kind = "individual" | "company";
-interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; autoComplete?: string; placeholder?: string }
+interface FieldDef { key: keyof PreRegistrationData; label: string; kind?: Kind; required?: boolean; type?: string; inputMode?: "text" | "numeric" | "tel" | "email"; options?: ReadonlyArray<{ value: string; label: string }>; autoComplete?: string; placeholder?: string }
+
+const ICMS_OPTIONS = [
+  { value: "contribuinte", label: "Contribuinte" },
+  { value: "isento", label: "Contribuinte isento de inscrição estadual" },
+  { value: "nao_contribuinte", label: "Não contribuinte" },
+  { value: "pendente_conferencia", label: "Não sei informar (a equipe confere)" },
+] as const;
 
 const FIELDS: FieldDef[] = [
   { key: "full_name", label: "Nome completo", kind: "individual", required: true, autoComplete: "name" },
@@ -31,8 +38,13 @@ const FIELDS: FieldDef[] = [
   { key: "address_neighborhood", label: "Bairro" },
   { key: "address_city", label: "Cidade", autoComplete: "address-level2" },
   { key: "address_state", label: "UF", autoComplete: "address-level1", placeholder: "SC" },
+  { key: "icms_status", label: "Situação perante o ICMS", options: ICMS_OPTIONS },
+  { key: "state_registration", label: "Inscrição estadual" },
+  { key: "municipal_registration", label: "Inscrição municipal" },
+  { key: "fiscal_email", label: "E-mail fiscal (notas fiscais)", type: "email", inputMode: "email", placeholder: "Se vazio, usamos o e-mail acima" },
 ];
 
+const withoutStateRegistration = (status: string | undefined): boolean => status === "isento" || status === "nao_contribuinte";
 const isPhoneField = (key: keyof PreRegistrationData): boolean => key === "whatsapp" || key === "phone_primary";
 
 export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Element {
@@ -92,9 +104,19 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
           disabled={pending} onClick={() => setKind("company")}>Empresa</button>
       </div>
       <div className="pre-cadastro-grid">
-        {FIELDS.filter((field) => !field.kind || field.kind === kind).map((field) => (
+        {FIELDS.filter((field) => (!field.kind || field.kind === kind) && !(field.key === "state_registration" && withoutStateRegistration(values.icms_status))).map((field) => (
           <label key={field.key} className="form-field">
             <span className="field-label">{field.label}{field.required ? " *" : ""}</span>
+            {field.options ? (
+              <select disabled={pending} value={values[field.key] ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setValues({ ...values, [field.key]: next, ...(withoutStateRegistration(next) ? { state_registration: "" } : {}) });
+                }}>
+                <option value="">Não informar</option>
+                {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            ) : (
             <input type={field.type ?? "text"} inputMode={field.inputMode} autoComplete={field.autoComplete ?? "off"}
               placeholder={field.placeholder} required={field.required} maxLength={isPhoneField(field.key) ? 15 : field.key === "address_zip" ? 9 : 200} disabled={pending}
               value={values[field.key] ?? ""}
@@ -104,6 +126,7 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
                 const value = isPhoneField(field.key) ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw;
                 setValues({ ...values, [field.key]: value });
               }} />
+            )}
             {field.key === "address_zip" && CEP_STATUS_TEXT[cepStatus] ? <span className="helper-text" role="status">{CEP_STATUS_TEXT[cepStatus]}</span> : null}
           </label>
         ))}

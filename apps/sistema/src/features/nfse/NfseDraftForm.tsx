@@ -259,6 +259,9 @@ export function NfseDraftForm({
     tomadorCnpj: tomador.cnpj,
     tomadorCity: tomador.city,
     tomadorState: tomador.state,
+    tomadorIbgeCode: tomador.ibgeCode ?? "",
+    tomadorMunicipalRegistration: tomador.municipalRegistration,
+    tomadorEmail: tomador.email,
     serviceProfileId: serviceProfileId || undefined,
     cTribNac: fiscal.cTribNac,
     competencyDate,
@@ -557,6 +560,13 @@ export function NfseDraftForm({
               </ul>
             </div>
           )}
+          {validation.warnings?.length ? (
+            <ul className="helper-text">
+              {validation.warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          ) : null}
           <div className="form-actions">
             <button type="button" className="form-action-primary" onClick={handleSave} disabled={pending}>
               {pending ? "Salvando…" : "Salvar rascunho"}

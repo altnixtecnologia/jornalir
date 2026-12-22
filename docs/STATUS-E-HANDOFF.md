@@ -6038,3 +6038,6 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 - Pré-cadastro: CEP preenche o endereço (formulário público e conferência), manual preservado; texto do link corrigido (consome ao enviar).
 - Asaas: conta única com dois webhooks; sem duplicidade; mantidos até conciliar o legado (`docs/ASAAS-DIAGNOSTICO-20261214.md`).
 - Pendências manuais: rotação do token WhatsApp, backup portátil, e-mail de alerta no Asaas, deploy do pacote.
+
+## 22/12/2026 — (92) Dados fiscais no cadastro, pré-cadastro e NFS-e (local, sem publicação)
+Branch `feat/dados-fiscais-nfse-20261222` (base `0b74d80e`). Migration `20261222100000_pre_registration_fiscal_data.sql` (+ rollback) **não aplicada**; ICMS `pendente_conferencia`, IE/IM/e-mail fiscal no pré-cadastro e na conferência, e-mail fiscal ao lado do de contato, IE/IM/ICMS em uma linha, IE/IM/ICMS válidos para pessoa física, IM normalizada na DPS, avisos de IBGE no rascunho. 27 cenários SQL + e2e cadastro→DPS + testes automatizados. Detalhes e ordem de publicação em `docs/DADOS-FISCAIS-PRE-CADASTRO-NFSE-20261222.md`.

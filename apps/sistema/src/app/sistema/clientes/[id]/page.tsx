@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ClientNotFoundError } from "@ir/core";
-import { CLIENT_KIND_LABELS, CLIENT_ROLE_LABELS, clientDisplayName, computeReceivableDueFlag, CONTRACT_STATUS_LABELS, RECEIVABLE_SOURCE_TYPE_LABELS } from "@ir/types";
+import { CLIENT_ICMS_STATUS_LABELS, CLIENT_KIND_LABELS, CLIENT_ROLE_LABELS, clientDisplayName, computeReceivableDueFlag, CONTRACT_STATUS_LABELS, RECEIVABLE_SOURCE_TYPE_LABELS } from "@ir/types";
 import { ModuleHeader } from "../../../../components/admin/ModuleHeader";
 import { NFSE_AVAILABLE_IN_THIS_RELEASE } from "../../../../lib/release/releasePolicy";
 import { isRestrictedSefinEnvironment, restrictedSefinEnvironmentFromServer } from "../../../../lib/nfse/restrictedSefinGate";
@@ -233,6 +233,13 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
               <Field label="Nome completo" value={client.fullName} />
               <Field label="CPF" value={formatDoc("individual", client.cpf)} />
               <Field label="Data de nascimento" value={client.birthDate ? new Date(`${client.birthDate}T00:00:00`).toLocaleDateString("pt-BR") : undefined} />
+              {client.icmsStatus || client.stateRegistration || client.municipalRegistration ? (
+                <>
+                  <Field label="Situação ICMS" value={client.icmsStatus ? CLIENT_ICMS_STATUS_LABELS[client.icmsStatus] : undefined} />
+                  <Field label="Inscrição estadual" value={client.stateRegistration} />
+                  <Field label="Inscrição municipal" value={client.municipalRegistration} />
+                </>
+              ) : null}
             </>
           ) : (
             <>
@@ -242,7 +249,7 @@ export default async function ClienteDetailPage(props: { params: Promise<{ id: s
               <Field label="Inscrição estadual" value={client.stateRegistration} />
               <Field label="Inscrição municipal" value={client.municipalRegistration} />
               <Field label="Situação ICMS" value={client.icmsStatus
-                ? ({contribuinte:"Contribuinte",isento:"Isento",nao_contribuinte:"Não contribuinte"} as const)[client.icmsStatus] : undefined} />
+                ? CLIENT_ICMS_STATUS_LABELS[client.icmsStatus] : undefined} />
               <Field label="Responsável" value={client.responsibleName} />
               <Field label="CPF do responsável" value={formatDoc("individual", client.responsibleCpf)} />
             </>

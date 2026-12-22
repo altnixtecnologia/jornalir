@@ -136,7 +136,6 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
   const [payload, setPayload] = useState<ClientFormPayload>(() => payloadFromClient(client));
   const [selectInformativo, setSelectInformativo] = useState(false);
   const [rolesError, setRolesError] = useState<string | null>(null);
-  const [fiscalEmailSeparate, setFiscalEmailSeparate] = useState(Boolean(client?.fiscalEmail));
   const [pending, startTransition] = useTransition();
 
   const [cepStatus, setCepStatus] = useState<"idle" | "loading" | "error">("idle");
@@ -327,24 +326,26 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
       <section className="form-section">
         <h2>Contato</h2>
         <div className="cadastro-grid">
-          <label className="cadastro-field cadastro-field--span-2">
+          <label className="cadastro-field cadastro-field--span-4">
             <span className="field-label">Telefone principal <span className="field-optional">(opcional)</span></span>
             <PhoneField value={payload.phonePrimary} onChange={(v) => set("phonePrimary", v)} ariaLabel="Telefone principal, DDD e número" />
           </label>
-          <label className="cadastro-field cadastro-field--span-2">
+          <label className="cadastro-field cadastro-field--span-4">
             <span className="field-label">Telefone secundário <span className="field-optional">(opcional)</span></span>
             <PhoneField value={payload.phoneSecondary} onChange={(v) => set("phoneSecondary", v)} ariaLabel="Telefone secundário, DDD e número" />
           </label>
-          <label className="cadastro-field cadastro-field--span-2 cadastro-field--required">
+          <label className="cadastro-field cadastro-field--span-4 cadastro-field--required">
             <span className="field-label">WhatsApp</span>
             <PhoneField value={payload.whatsapp} onChange={(v) => set("whatsapp", v)} ariaLabel="WhatsApp, DDD e número" />
           </label>
-          {/* E-mail de contato: mesma linha dos telefones (telefones = span
-              2 cada, 6 no total; e-mail = span 6 = o resto da linha de
-              12). */}
+          {/* E-mail de contato e e-mail fiscal lado a lado (6 + 6 de 12 colunas). Fiscal vazio = o sistema usa o e-mail de contato. */}
           <label className="cadastro-field cadastro-field--span-6 cadastro-field--required">
             <span className="field-label">E-mail de contato</span>
             <input type="email" value={payload.email} onChange={(e) => set("email", e.target.value)} />
+          </label>
+          <label className="cadastro-field cadastro-field--span-6">
+            <span className="field-label">E-mail fiscal / NFS-e <span className="field-optional">(opcional)</span></span>
+            <input type="email" value={payload.fiscalEmail} onChange={(e) => set("fiscalEmail", e.target.value)} placeholder="Se vazio, usa o e-mail de contato" />
           </label>
         </div>
       </section>
@@ -425,69 +426,57 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
     </>
   );
 
+  const withoutStateRegistration = payload.icmsStatus === "isento" || payload.icmsStatus === "nao_contribuinte";
   const fiscalTab = (
     <>
-      {!isIndividual ? (
-        <section className="form-section form-section--first">
-          <h2>Dados fiscais da empresa</h2>
-          <div className="cadastro-grid">
-            <label className="cadastro-field cadastro-field--span-4">
-              <span className="field-label">Inscrição estadual <span className="field-optional">(opcional)</span></span>
-              <input type="text" value={payload.stateRegistration} onChange={(e) => set("stateRegistration", e.target.value)} />
-            </label>
-            <label className="cadastro-field cadastro-field--span-4">
-              <span className="field-label">Inscrição municipal <span className="field-optional">(opcional)</span></span>
-              <input type="text" value={payload.municipalRegistration} onChange={(e) => set("municipalRegistration", e.target.value)} />
-            </label>
-            <label className="cadastro-field cadastro-field--span-4">
-              <span className="field-label">Situação perante o ICMS <span className="field-optional">(opcional)</span></span>
-              <select value={payload.icmsStatus} onChange={(e) => set("icmsStatus", e.currentTarget.value as ClientFormPayload["icmsStatus"])}>
-                <option value="">Não informado</option>
-                {Object.entries(CLIENT_ICMS_STATUS_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="cadastro-field cadastro-field--span-8">
-              <span className="field-label">Nome do responsável <span className="field-optional">(opcional)</span></span>
-              <input type="text" value={payload.responsibleName} onChange={(e) => set("responsibleName", e.target.value)} />
-            </label>
-            <label className="cadastro-field cadastro-field--span-4">
-              <span className="field-label">CPF do responsável <span className="field-optional">(opcional)</span></span>
-              <input type="text" value={payload.responsibleCpf} onChange={(e) => set("responsibleCpf", e.target.value)} placeholder="000.000.000-00" />
-            </label>
-          </div>
-          <p className="helper-text">Inscrições e ICMS são opcionais. Dados de tributação de cada serviço pertencem à emissão fiscal, não à ficha do cliente.</p>
-        </section>
-      ) : (
-        <section className="form-section form-section--first">
-          <h2>Dados fiscais</h2>
-          <p className="helper-text">Para pessoa física, basta a identificação no CPF e os dados de contato. Outros dados são opcionais.</p>
-        </section>
-      )}
+      <section className="form-section form-section--first">
+        <h2>{isIndividual ? "Dados fiscais" : "Dados fiscais da empresa"}</h2>
+        <div className="cadastro-grid">
+          <label className="cadastro-field cadastro-field--span-4">
+            <span className="field-label">Situação do ICMS <span className="field-optional">(opcional)</span></span>
+            <select value={payload.icmsStatus} onChange={(e) => {
+              const next = e.currentTarget.value as ClientFormPayload["icmsStatus"];
+              setPayload((prev) => ({ ...prev, icmsStatus: next, stateRegistration: next === "isento" || next === "nao_contribuinte" ? "" : prev.stateRegistration }));
+            }}>
+              <option value="">Não informado</option>
+              {Object.entries(CLIENT_ICMS_STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+          <label className="cadastro-field cadastro-field--span-4">
+            <span className="field-label">Inscrição estadual <span className="field-optional">(opcional)</span></span>
+            <input type="text" value={payload.stateRegistration} disabled={withoutStateRegistration}
+              placeholder={withoutStateRegistration ? "Não se aplica" : ""} onChange={(e) => set("stateRegistration", e.target.value)} />
+          </label>
+          <label className="cadastro-field cadastro-field--span-4">
+            <span className="field-label">Inscrição municipal <span className="field-optional">(opcional)</span></span>
+            <input type="text" maxLength={30} value={payload.municipalRegistration} onChange={(e) => set("municipalRegistration", e.target.value)} />
+          </label>
+          {!isIndividual ? (
+            <>
+              <label className="cadastro-field cadastro-field--span-8">
+                <span className="field-label">Nome do responsável <span className="field-optional">(opcional)</span></span>
+                <input type="text" value={payload.responsibleName} onChange={(e) => set("responsibleName", e.target.value)} />
+              </label>
+              <label className="cadastro-field cadastro-field--span-4">
+                <span className="field-label">CPF do responsável <span className="field-optional">(opcional)</span></span>
+                <input type="text" value={payload.responsibleCpf} onChange={(e) => set("responsibleCpf", e.target.value)} placeholder="000.000.000-00" />
+              </label>
+            </>
+          ) : null}
+        </div>
+        <p className="helper-text">A situação do ICMS fica só no cadastro (não vai para a NFS-e). Inscrição municipal e e-mail fiscal alimentam a nota. “Isento” é o contribuinte isento de inscrição estadual.</p>
+      </section>
       <section className="form-section">
-        <h2>Município e comunicação fiscal</h2>
+        <h2>Município</h2>
         <div className="cadastro-grid">
           <label className="cadastro-field cadastro-field--span-3">
             <span className="field-label">Código IBGE do município <span className="field-optional">(opcional)</span></span>
             <input inputMode="numeric" type="text" maxLength={7} value={payload.addressIbgeCode} onChange={(e) => set("addressIbgeCode", e.target.value.replace(/\D/g,""))} placeholder="7 dígitos" />
           </label>
-          <div className="cadastro-field cadastro-field--span-9">
-            <span className="field-label">E-mail fiscal / NFS-e</span>
-            <button type="button" role="switch" aria-checked={!fiscalEmailSeparate} className={`switch-control${!fiscalEmailSeparate ? " is-on" : ""}`}
-              onClick={() => {setFiscalEmailSeparate((v) => !v);set("fiscalEmail", "");}}>
-              <span className="switch-track" aria-hidden="true"><span className="switch-thumb" /></span>
-              <span>Usar o mesmo e-mail de contato</span>
-            </button>
-          </div>
-          {fiscalEmailSeparate ? (
-            <label className="cadastro-field cadastro-field--span-6">
-              <span className="field-label">E-mail fiscal diferente <span className="field-optional">(opcional)</span></span>
-              <input type="email" value={payload.fiscalEmail} onChange={(e) => set("fiscalEmail", e.target.value)} placeholder="fiscal@empresa.com.br" />
-            </label>
-          ) : null}
         </div>
-        <p className="helper-text">O código IBGE pode ser preenchido automaticamente pelo CEP. Se não houver e-mail fiscal diferente, o sistema utiliza o e-mail de contato.</p>
+        <p className="helper-text">O código IBGE é preenchido automaticamente pelo CEP. O e-mail fiscal fica em Contato.</p>
       </section>
     </>
   );

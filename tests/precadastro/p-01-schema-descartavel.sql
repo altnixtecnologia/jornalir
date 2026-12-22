@@ -40,8 +40,11 @@ create table public.clients(
   address_zip text, address_street text, address_number text, address_complement text, address_neighborhood text,
   address_city text, address_state text, notes text, created_by uuid, created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(), founding_date date, family_members_confirmed_empty boolean not null default false,
+  fiscal_email text, municipal_registration text, address_ibge_code text, icms_status text,
   constraint clients_cnpj_format check ((cnpj is null) or (cnpj ~ '^[A-Z0-9]{12}[0-9]{2}$')),
   constraint clients_cpf_digits check ((cpf is null) or (cpf ~ '^[0-9]{11}$')),
+  constraint clients_address_ibge_code_digits check (address_ibge_code is null or address_ibge_code ~ '^[0-9]{7}$'),
+  constraint clients_icms_status_values check (icms_status is null or icms_status in ('contribuinte', 'isento', 'nao_contribuinte')),
   constraint clients_founding_date_only_company check ((founding_date is null) or (kind = 'company')),
   constraint clients_identity_by_kind check ((((kind = 'individual') and (full_name is not null) and (company_name is null) and (trade_name is null) and (cnpj is null)) or ((kind = 'company') and (company_name is not null) and (full_name is null) and (cpf is null) and (birth_date is null)))),
   constraint clients_kind_check check (kind in ('individual', 'company')),
@@ -81,3 +84,4 @@ create table public.commercial_contract_documents(id uuid primary key default ge
 \i supabase/migrations/20261215100000_client_pre_registration.sql
 \i supabase/migrations/20261215101000_client_pre_registration_whatsapp.sql
 \i supabase/migrations/20261215110000_commercial_legacy_contract.sql
+\i supabase/migrations/20261215130000_pre_registration_related_people.sql

@@ -36,6 +36,14 @@ export class DraftDuplicateOriginError extends Error {
 export interface DraftValidationResult {
   readyForFutureTransmission: boolean;
   missingFields: string[];
+  /** Avisos que NÃO bloqueiam a emissão (ex.: código IBGE do município do tomador ausente). */
+  warnings?: string[];
+}
+
+/** IM do tomador na DPS: letras/dígitos sem pontuação, 1 a 15 caracteres (TSInscMun). `undefined` = sem IM. */
+export function normalizeTomadorMunicipalRegistration(value: string | undefined | null): string | undefined {
+  const core = (value ?? "").replace(/[^0-9A-Za-z]/g, "");
+  return core ? core.toUpperCase() : undefined;
 }
 
 function trimOrUndefined(value: string | undefined | null): string | undefined {
@@ -129,6 +137,9 @@ export function validateNfseDraft(input: {
   tomadorCnpj?: string;
   tomadorCity?: string;
   tomadorState?: string;
+  tomadorIbgeCode?: string;
+  tomadorMunicipalRegistration?: string;
+  tomadorEmail?: string;
   serviceProfileId?: string;
   cTribNac?: string;
   competencyDate?: string;
@@ -151,6 +162,14 @@ export function validateNfseDraft(input: {
 
   if (!input.tomadorCity || !input.tomadorCity.trim()) missing.push("Município do tomador");
   if (!input.tomadorState || !input.tomadorState.trim()) missing.push("UF do tomador");
+  // Dados fiscais do cadastro que vão para a DPS: o XSD recusa IM com mais de 15 caracteres e e-mail com mais de 80.
+  const im = normalizeTomadorMunicipalRegistration(input.tomadorMunicipalRegistration);
+  if (im && im.length > 15) missing.push("Inscrição municipal do tomador (no máximo 15 caracteres)");
+  if (input.tomadorEmail && input.tomadorEmail.trim().length > 80) missing.push("E-mail do tomador (no máximo 80 caracteres)");
+  const warnings: string[] = [];
+  if (input.tomadorIbgeCode !== undefined && !/^[0-9]{7}$/.test(input.tomadorIbgeCode.trim())) {
+    warnings.push("Código IBGE do município do tomador ausente ou inválido (não bloqueia a nota; atualize o cadastro do cliente)");
+  }
   if (!input.serviceProfileId) missing.push("Perfil de serviço");
   if (!input.cTribNac || !input.cTribNac.trim()) missing.push("Código de tributação nacional (cTribNac)");
   if (!isValidNfseCompetencyDate(input.competencyDate)) missing.push("Competência (data válida)");
@@ -160,7 +179,7 @@ export function validateNfseDraft(input: {
   if (!input.serviceDescription || !input.serviceDescription.trim()) missing.push("Descrição do serviço");
   if (!input.issuerConfigured) missing.push("Configuração fiscal do prestador");
 
-  return { readyForFutureTransmission: missing.length === 0, missingFields: missing };
+  return { readyForFutureTransmission: missing.length === 0, missingFields: missing, ...(warnings.length ? { warnings } : {}) };
 }
 
 /**
@@ -238,6 +257,9 @@ export class DraftService {
       tomadorCnpj: draft.tomador.cnpj,
       tomadorCity: draft.tomador.city,
       tomadorState: draft.tomador.state,
+      tomadorIbgeCode: draft.tomador.ibgeCode ?? "",
+      tomadorMunicipalRegistration: draft.tomador.municipalRegistration,
+      tomadorEmail: draft.tomador.email,
       serviceProfileId: draft.serviceProfileId,
       cTribNac: draft.fiscal.cTribNac,
       competencyDate: draft.competencyDate,

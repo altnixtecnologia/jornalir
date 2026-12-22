@@ -28,7 +28,7 @@ export interface ClientInput {
   fiscalEmail?: string;
   municipalRegistration?: string;
   addressIbgeCode?: string;
-  icmsStatus?: "contribuinte" | "isento" | "nao_contribuinte";
+  icmsStatus?: "contribuinte" | "isento" | "nao_contribuinte" | "pendente_conferencia";
   address?: ClientAddress;
   notes?: string;
   roles?: ClientRole[];
@@ -65,7 +65,8 @@ function normalizeFields(input: ClientInput): Omit<NewClientRecord, "status" | "
     companyName: isIndividual ? undefined : trimOrUndefined(input.companyName),
     tradeName: isIndividual ? undefined : trimOrUndefined(input.tradeName),
     cnpj: isIndividual ? undefined : normalizeCnpj(input.cnpj) || undefined,
-    stateRegistration: isIndividual ? undefined : trimOrUndefined(input.stateRegistration),
+    // Dados fiscais valem para PF e PJ (produtor rural, profissional liberal): nada é descartado por tipo.
+    stateRegistration: trimOrUndefined(input.stateRegistration),
     responsibleName: isIndividual ? undefined : trimOrUndefined(input.responsibleName),
     responsibleCpf: isIndividual ? undefined : onlyDigits(input.responsibleCpf) || undefined,
     foundingDate: isIndividual ? undefined : input.foundingDate || undefined,
@@ -74,9 +75,9 @@ function normalizeFields(input: ClientInput): Omit<NewClientRecord, "status" | "
     whatsapp: onlyDigits(input.whatsapp) || undefined,
     email: trimOrUndefined(input.email)?.toLowerCase(),
     fiscalEmail: trimOrUndefined(input.fiscalEmail)?.toLowerCase(),
-    municipalRegistration: isIndividual ? undefined : trimOrUndefined(input.municipalRegistration),
+    municipalRegistration: trimOrUndefined(input.municipalRegistration),
     addressIbgeCode: onlyDigits(input.addressIbgeCode) || undefined,
-    icmsStatus: isIndividual ? undefined : input.icmsStatus || undefined,
+    icmsStatus: input.icmsStatus || undefined,
     address: normalizeAddress(input.address),
     notes: trimOrUndefined(input.notes),
     roles: input.roles ?? [],
@@ -105,8 +106,16 @@ function assertValidFiscalFields(record: ClientChanges): void {
   if (record.fiscalEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.fiscalEmail)) {
     throw new ClientValidationError("E-mail fiscal inválido.");
   }
-  if (record.icmsStatus && !["contribuinte", "isento", "nao_contribuinte"].includes(record.icmsStatus)) {
+  if (record.icmsStatus && !["contribuinte", "isento", "nao_contribuinte", "pendente_conferencia"].includes(record.icmsStatus)) {
     throw new ClientValidationError("Situação ICMS inválida.");
+  }
+  // Isento (contribuinte isento de IE) e não contribuinte não possuem inscrição estadual.
+  if ((record.icmsStatus === "isento" || record.icmsStatus === "nao_contribuinte") && record.stateRegistration) {
+    throw new ClientValidationError("Contribuinte isento ou não contribuinte do ICMS não possui inscrição estadual.");
+  }
+  // Inscrição municipal: o campo IM da NFS-e aceita até 15 caracteres (pontuação não conta).
+  if (record.municipalRegistration && record.municipalRegistration.replace(/[^0-9A-Za-z]/g, "").length > 15) {
+    throw new ClientValidationError("Inscrição municipal inválida (no máximo 15 caracteres).");
   }
 }
 

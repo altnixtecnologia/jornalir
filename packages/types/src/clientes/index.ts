@@ -5,13 +5,17 @@
 export type ClientKind = "individual" | "company";
 export type ClientStatus = "active" | "inactive";
 /** Situação perante o ICMS — opcional, foco atual é NFS-e (ISSQN). */
-export type ClientIcmsStatus = "contribuinte" | "isento" | "nao_contribuinte";
+export type ClientIcmsStatus = "contribuinte" | "isento" | "nao_contribuinte" | "pendente_conferencia";
 
 export const CLIENT_ICMS_STATUS_LABELS: Record<ClientIcmsStatus, string> = {
   contribuinte: "Contribuinte",
-  isento: "Isento",
+  isento: "Contribuinte isento de IE",
   nao_contribuinte: "Não contribuinte",
+  pendente_conferencia: "Pendente de conferência",
 };
+
+/** Situações em que o cadastro NÃO possui inscrição estadual (isento = contribuinte isento de IE). */
+export const CLIENT_ICMS_WITHOUT_STATE_REGISTRATION: readonly ClientIcmsStatus[] = ["isento", "nao_contribuinte"];
 
 /** Papéis que o mesmo cadastro pode acumular — nenhuma funcionalidade
  * específica de cada papel é implementada nesta fase, só o vínculo. */

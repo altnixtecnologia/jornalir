@@ -38,7 +38,15 @@ function when(value: string): string {
   return new Date(value).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
 }
 
-const REVIEW_FIELDS: Array<{ key: keyof PreRegistrationData; label: string; kind?: "individual" | "company"; type?: string }> = [
+const REVIEW_ICMS_OPTIONS = [
+  { value: "contribuinte", label: "Contribuinte" },
+  { value: "isento", label: "Contribuinte isento de IE" },
+  { value: "nao_contribuinte", label: "Não contribuinte" },
+  { value: "pendente_conferencia", label: "Pendente de conferência" },
+] as const;
+const reviewWithoutStateRegistration = (status: string | undefined): boolean => status === "isento" || status === "nao_contribuinte";
+
+const REVIEW_FIELDS: Array<{ key: keyof PreRegistrationData; label: string; kind?: "individual" | "company"; type?: string; options?: ReadonlyArray<{ value: string; label: string }> }> = [
   { key: "full_name", label: "Nome completo", kind: "individual" },
   { key: "cpf", label: "CPF", kind: "individual" },
   { key: "birth_date", label: "Data de nascimento", kind: "individual", type: "date" },
@@ -48,6 +56,7 @@ const REVIEW_FIELDS: Array<{ key: keyof PreRegistrationData; label: string; kind
   { key: "founding_date", label: "Data de fundação", kind: "company", type: "date" },
   { key: "responsible_name", label: "Responsável", kind: "company" },
   { key: "email", label: "E-mail", type: "email" },
+  { key: "fiscal_email", label: "E-mail fiscal (NFS-e)", type: "email" },
   { key: "phone_primary", label: "Telefone" },
   { key: "whatsapp", label: "WhatsApp" },
   { key: "address_zip", label: "CEP" },
@@ -57,6 +66,10 @@ const REVIEW_FIELDS: Array<{ key: keyof PreRegistrationData; label: string; kind
   { key: "address_neighborhood", label: "Bairro" },
   { key: "address_city", label: "Cidade" },
   { key: "address_state", label: "UF" },
+  { key: "address_ibge_code", label: "Código IBGE do município" },
+  { key: "icms_status", label: "Situação do ICMS", options: REVIEW_ICMS_OPTIONS },
+  { key: "state_registration", label: "Inscrição estadual" },
+  { key: "municipal_registration", label: "Inscrição municipal" },
 ];
 
 export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreRegistrationView; canEdit: boolean }): JSX.Element {
@@ -220,7 +233,14 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
             {REVIEW_FIELDS.filter((field) => !field.kind || field.kind === kind).map((field) => (
               <label key={field.key} className="form-field">
                 <span className="field-label">{field.label}</span>
-                <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending}
+                {field.options ? (
+                  <select value={review[field.key] ?? ""} disabled={pending}
+                    onChange={(e) => setReview({ ...review, [field.key]: e.target.value, ...(reviewWithoutStateRegistration(e.target.value) ? { state_registration: "" } : {}) })}>
+                    <option value="">Não informado</option>
+                    {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                ) : (
+                <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending || (field.key === "state_registration" && reviewWithoutStateRegistration(review.icms_status))}
                   inputMode={field.key === "whatsapp" || field.key === "phone_primary" ? "tel" : undefined}
                   maxLength={field.key === "whatsapp" || field.key === "phone_primary" ? 15 : undefined}
                   onChange={(e) => {
@@ -228,6 +248,7 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
                     const raw = e.target.value;
                     setReview({ ...review, [field.key]: field.key === "whatsapp" || field.key === "phone_primary" ? maskBrazilPhoneInput(raw) : field.key === "address_zip" ? maskCepInput(raw) : raw });
                   }} />
+                )}
                 {field.key === "address_zip" && CEP_STATUS_TEXT[cepStatus] ? <span className="helper-text" role="status">{CEP_STATUS_TEXT[cepStatus]}</span> : null}
               </label>
             ))}

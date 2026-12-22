@@ -170,6 +170,8 @@ export class TransmissionService {
       tomadorCnpj: draft.tomador.cnpj,
       tomadorCity: draft.tomador.city,
       tomadorState: draft.tomador.state,
+      tomadorMunicipalRegistration: draft.tomador.municipalRegistration,
+      tomadorEmail: draft.tomador.email,
       serviceProfileId: draft.serviceProfileId,
       cTribNac: draft.fiscal.cTribNac,
       competencyDate: draft.competencyDate,

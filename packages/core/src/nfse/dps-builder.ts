@@ -72,7 +72,9 @@ function buildPrest(issuer: DpsBuildInput["issuer"]): string {
 function buildToma(tomador: DpsBuildInput["tomador"]): string {
   return [
     federalInscriptionTag(tomador.kind, tomador.cpf, tomador.cnpj),
-    tag("IM", tomador.municipalRegistration),
+    // IM do tomador: só letras/dígitos (a pontuação do cadastro não vai para a DPS). A inscrição estadual NÃO faz parte do
+    // TCInfoPessoa; fica no snapshot do rascunho e no cadastro.
+    tag("IM", tomador.municipalRegistration?.replace(/[^0-9A-Za-z]/g, "").toUpperCase() || undefined),
     tag("xNome", tomador.name),
     tag("email", tomador.email),
   ].join("");

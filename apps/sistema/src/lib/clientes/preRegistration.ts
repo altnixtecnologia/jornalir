@@ -110,6 +110,7 @@ export const PRE_REGISTRATION_FIELDS = [
   "kind", "full_name", "company_name", "trade_name", "cpf", "cnpj", "birth_date", "founding_date", "responsible_name",
   "email", "phone_primary", "whatsapp", "address_zip", "address_street", "address_number", "address_complement",
   "address_neighborhood", "address_city", "address_state",
+  "state_registration", "municipal_registration", "fiscal_email", "icms_status", "address_ibge_code",
 ] as const;
 export type PreRegistrationField = (typeof PRE_REGISTRATION_FIELDS)[number];
 export type PreRegistrationData = Partial<Record<PreRegistrationField, string>>;
@@ -210,6 +211,19 @@ export function validateRelatedPeople(kind: PreRegistrationKind, rawPeople: unkn
   return { people, authorized: true };
 }
 
+export const PRE_REGISTRATION_ICMS_STATUSES = ["contribuinte", "isento", "nao_contribuinte", "pendente_conferencia"] as const;
+export type PreRegistrationIcmsStatus = (typeof PRE_REGISTRATION_ICMS_STATUSES)[number];
+const FISCAL_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Inscrições: aceita pontos, traços, barras e espaço como máscara; o que importa são 2–20 (IE) ou 1–15 (IM, limite do XSD da NFS-e) letras/dígitos. */
+export function normalizeRegistration(value: string, kind: "state" | "municipal"): string | null {
+  const clean = value.trim().replace(/\s+/g, " ").toUpperCase();
+  if (!/^[0-9A-Z./ -]{1,30}$/.test(clean)) return null;
+  const core = clean.replace(/[^0-9A-Z]/g, "");
+  if (kind === "state" ? !/^[0-9A-Z]{2,20}$/.test(core) : !/^[0-9A-Z]{1,15}$/.test(core)) return null;
+  return clean;
+}
+
 const UF = /^(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)$/;
 const COMPANY_ONLY: PreRegistrationField[] = ["company_name", "trade_name", "cnpj", "founding_date", "responsible_name"];
 const INDIVIDUAL_ONLY: PreRegistrationField[] = ["full_name", "cpf", "birth_date"];
@@ -266,6 +280,25 @@ export function validatePreRegistrationData(raw: unknown): { data: PreRegistrati
   if (out.address_state) {
     out.address_state = out.address_state.toUpperCase();
     if (!UF.test(out.address_state)) return { error: "UF inválida." };
+  }
+  if (out.icms_status && !(PRE_REGISTRATION_ICMS_STATUSES as readonly string[]).includes(out.icms_status)) return { error: "Situação perante o ICMS inválida." };
+  if (out.state_registration) {
+    const ie = normalizeRegistration(out.state_registration, "state");
+    if (!ie) return { error: "Inscrição estadual inválida." };
+    out.state_registration = ie;
+  }
+  if (out.municipal_registration) {
+    const im = normalizeRegistration(out.municipal_registration, "municipal");
+    if (!im) return { error: "Inscrição municipal inválida (no máximo 15 caracteres, sem contar pontos e traços)." };
+    out.municipal_registration = im;
+  }
+  if (out.fiscal_email) {
+    if (!FISCAL_EMAIL.test(out.fiscal_email) || out.fiscal_email.length > 80) return { error: "Informe um e-mail fiscal válido (até 80 caracteres)." };
+    out.fiscal_email = out.fiscal_email.toLowerCase();
+  }
+  if (out.address_ibge_code && !/^[0-9]{7}$/.test(out.address_ibge_code)) return { error: "Código IBGE do município inválido (7 dígitos)." };
+  if ((out.icms_status === "isento" || out.icms_status === "nao_contribuinte") && out.state_registration) {
+    return { error: "Contribuinte isento ou não contribuinte do ICMS não possui inscrição estadual. Remova a inscrição ou ajuste a situação." };
   }
   const people = validateRelatedPeople(out.kind as PreRegistrationKind, rawPeople, rawAuthorization);
   if ("error" in people) return people;
