@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { findMunicipalityIbgeCode } from "../src/features/aniversariantes/municipalityAutocomplete";
 import { applyCepResult, normalizeRegistration, validatePreRegistrationData } from "../src/lib/clientes/preRegistration";
 
 // Dados fiscais no pré-cadastro (22/12/2026). O banco repete as mesmas regras (migration 20261222100000, tests/precadastro/p-04).
@@ -29,6 +30,24 @@ test("isento não possui inscrição estadual; não contribuinte pode ter", () =
   const nao = validatePreRegistrationData({ ...pj, icms_status: "nao_contribuinte", state_registration: "123456" });
   assert.ok(!("error" in nao));
   if (!("error" in nao)) assert.equal(nao.data.state_registration, "123456");
+});
+
+test("município + UF resolvem o código IBGE oficial; nome ambíguo, UF errada ou inexistente não chutam", () => {
+  const rows = [
+    { id: 4216404, nome: "São João do Sul", "UF-sigla": "SC" },
+    { id: 4205407, nome: "Florianópolis", "UF-sigla": "SC" },
+    { id: 4100001, nome: "Santa Rosa", "UF-sigla": "PR" },
+    { id: 4200001, nome: "Santa Rosa", "UF-sigla": "SC" },
+    { id: 4200002, nome: "Duplicada", "UF-sigla": "SC" },
+    { id: 4200003, nome: "Duplicada", "UF-sigla": "SC" },
+  ];
+  assert.equal(findMunicipalityIbgeCode(rows, "sao joao do sul", "sc"), "4216404");
+  assert.equal(findMunicipalityIbgeCode(rows, "Santa Rosa", "PR"), "4100001");
+  assert.equal(findMunicipalityIbgeCode(rows, "Santa Rosa", "SC"), "4200001");
+  assert.equal(findMunicipalityIbgeCode(rows, "Duplicada", "SC"), null);
+  assert.equal(findMunicipalityIbgeCode(rows, "Florianópolis", "PR"), null);
+  assert.equal(findMunicipalityIbgeCode(rows, "Cidade Inexistente", "SC"), null);
+  assert.equal(findMunicipalityIbgeCode(rows, "Florianópolis", "SCX"), null);
 });
 
 test("CEP preenche o código IBGE sem sobrescrever o que a equipe digitou", () => {

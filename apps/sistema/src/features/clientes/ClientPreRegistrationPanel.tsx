@@ -6,7 +6,8 @@
 // enquanto o pré-cadastro estiver aberto.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { lookupMunicipalityIbge } from "../../lib/municipioIbge";
 import {
   approvePreRegistrationAction, revokePreRegistrationLinkAction, sendPreRegistrationWhatsappAction, updatePreRegistrationAction,
 } from "../../app/sistema/clientes/pre-cadastro/actions";
@@ -95,6 +96,18 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
   const touched = useRef<Set<string>>(new Set(Object.entries(view.submittedData ?? {}).filter(([key, value]) => key.startsWith("address_") && value).map(([key]) => key)));
   const lastCep = useRef<CepLookupResult | null>(null);
   const cepStatus = useCepAutofill(reviewOpen ? review.address_zip : undefined, (result) => { const previous = lastCep.current; lastCep.current = result; setReview((current) => applyCepResult(current, result, touched.current, previous)); });
+
+  // Conferência: sem código IBGE no pré-cadastro, identifica o município por nome + UF (a equipe vê e pode ajustar).
+  useEffect(() => {
+    if (!reviewOpen || review.address_ibge_code || (review.address_city ?? "").trim().length < 2 || (review.address_state ?? "").trim().length !== 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      lookupMunicipalityIbge(review.address_city ?? "", review.address_state ?? "", controller.signal).then((code) => {
+        if (code && !controller.signal.aborted) setReview((current) => (current.address_ibge_code ? current : { ...current, address_ibge_code: code }));
+      });
+    }, 600);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [reviewOpen, review.address_ibge_code, review.address_city, review.address_state]);
 
   function openSend(): void {
     // Um identificador por abertura do modal: confirmar de novo (ou a rede repetir) não envia outra mensagem.

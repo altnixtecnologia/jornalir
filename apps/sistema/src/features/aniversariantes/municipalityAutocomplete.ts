@@ -5,6 +5,7 @@
  * do serviço; nunca inventa UF nem completa cidade sem seleção explícita.
  */
 export interface IbgeMunicipality {
+  id?: unknown;
   nome?: unknown;
   "municipio-nome"?: unknown;
   "UF-sigla"?: unknown;
@@ -22,6 +23,25 @@ export function ibgeMunicipalityLabel(item: IbgeMunicipality): string | null {
     ?? item["regiao-imediata"]?.["regiao-intermediaria"]?.UF?.sigla;
   if (typeof rawUF !== "string" || !/^[A-Z]{2}$/.test(rawUF)) return null;
   return `${name.trim()} - ${rawUF}`;
+}
+
+/**
+ * Código IBGE (7 dígitos) do município pelo nome + UF. Só devolve quando há UM resultado exato (sem acentos/caixa);
+ * nome ambíguo ou inexistente devolve null — nunca chuta.
+ */
+export function findMunicipalityIbgeCode(rows: readonly IbgeMunicipality[], city: string, uf: string): string | null {
+  const wanted = normalizeMunicipalitySearch(city);
+  const state = uf.trim().toUpperCase();
+  if (!wanted || !/^[A-Z]{2}$/.test(state)) return null;
+  const codes = new Set<string>();
+  for (const row of rows) {
+    const label = ibgeMunicipalityLabel(row);
+    const code = typeof row.id === "number" ? String(row.id) : typeof row.id === "string" ? row.id : "";
+    if (!label || !/^[0-9]{7}$/.test(code) || !label.endsWith(` - ${state}`)) continue;
+    const name = label.slice(0, label.length - 5);
+    if (normalizeMunicipalitySearch(name) === wanted) codes.add(code);
+  }
+  return codes.size === 1 ? [...codes][0]! : null;
 }
 
 export function municipalityLabels(rows: readonly IbgeMunicipality[]): string[] {

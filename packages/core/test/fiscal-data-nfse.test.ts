@@ -4,7 +4,7 @@ import { buildTomadorSnapshotFromClient, clientDisplayName, type Client, type Dp
 import { ClientService } from "../src/clientes/client-service";
 import type { ClientRepository } from "../src/clientes/client-repository";
 import { validateNfseDraft, normalizeTomadorMunicipalRegistration, tomadorIbgeProblem } from "../src/nfse/draft-service";
-import { buildDpsXml } from "../src/nfse/dps-builder";
+import { buildDpsXml, NFSE_TOMADOR_IBGE_REQUIRED_BY_LAYOUT } from "../src/nfse/dps-builder";
 
 // Dados fiscais do cadastro (22/12/2026): ICMS/IE/IM/e-mail fiscal -> snapshot do tomador -> DPS. Dados sintéticos.
 function repo(): { db: ClientRepository; saved: () => Client | undefined } {
@@ -84,11 +84,11 @@ const draftBase = {
   serviceProfileId: "p1", cTribNac: "140619", competencyDate: "2026-12-01", serviceValue: 100, serviceDescription: "Veiculação", issuerConfigured: true,
 };
 
-test("IBGE: rascunho salva com aviso; transmissão (requireTomadorIbge) bloqueia ausente, malformado e de outra UF", () => {
+test("IBGE: aviso por padrão; quando o leiaute exigir (requireTomadorIbge) bloqueia ausente, malformado e de outra UF", () => {
   for (const code of ["", "123", "4216404x"]) {
     const draft = validateNfseDraft({ ...draftBase, tomadorIbgeCode: code });
     assert.equal(draft.readyForFutureTransmission, true);
-    assert.ok(draft.warnings?.some((w) => /IBGE/.test(w) && /bloqueada/.test(w)));
+    assert.ok(draft.warnings?.some((w) => /IBGE/.test(w) && /Não bloqueia/.test(w)));
     const tx = validateNfseDraft({ ...draftBase, tomadorIbgeCode: code, requireTomadorIbge: true });
     assert.equal(tx.readyForFutureTransmission, false);
     assert.ok(tx.missingFields.some((m) => /IBGE/.test(m)));
@@ -126,4 +126,7 @@ test("DPS: IM do tomador sem pontuação; inscrição estadual e ICMS não vão 
   assert.match(toma, /<email>nfse@example\.invalid<\/email>/);
   assert.doesNotMatch(xml, /255123456/, "inscrição estadual fica fora da DPS");
   assert.doesNotMatch(xml, /contribuinte/i);
+  // Leiaute atual: o endereço do tomador (toma/end/endNac/cMun) não vai na DPS, então o IBGE não é obrigatório.
+  assert.equal(NFSE_TOMADOR_IBGE_REQUIRED_BY_LAYOUT, false);
+  assert.doesNotMatch(toma, /<end>|<endNac>|<cMun>/);
 });

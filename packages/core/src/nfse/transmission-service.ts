@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { buildDpsId, isTransmissionEnvironmentAllowed, isValidDpsSeriesFormat, type NfseCertificateInfo, type NfseDraft, type NfseIssuedNote, type NfseTransmissionAttempt } from "@ir/types";
-import { buildDpsXml, extractEmbeddedDpsIdentity, extractNfseNumberAndIssuedAt, extractPrestadorCnpj, parseAuthorizationResponse, parseRejectionResponse, validateDpsXmlStructure } from "./dps-builder";
+import { NFSE_TOMADOR_IBGE_REQUIRED_BY_LAYOUT, buildDpsXml, extractEmbeddedDpsIdentity, extractNfseNumberAndIssuedAt, extractPrestadorCnpj, parseAuthorizationResponse, parseRejectionResponse, validateDpsXmlStructure } from "./dps-builder";
 import { signDpsXml } from "./signature";
 import { validateDpsAgainstOfficialXsd } from "./xsd-validator";
 import { checkHomologationReadiness } from "./readiness";
@@ -171,8 +171,8 @@ export class TransmissionService {
       tomadorCity: draft.tomador.city,
       tomadorState: draft.tomador.state,
       tomadorIbgeCode: draft.tomador.ibgeCode ?? "",
-      // Transmissão: município do tomador sem código IBGE válido bloqueia (no rascunho é só aviso).
-      requireTomadorIbge: true,
+      // IBGE do tomador só bloqueia quando o leiaute em uso o exige (hoje não: o endereço do tomador não vai na DPS).
+      requireTomadorIbge: NFSE_TOMADOR_IBGE_REQUIRED_BY_LAYOUT,
       tomadorMunicipalRegistration: draft.tomador.municipalRegistration,
       tomadorEmail: draft.tomador.email,
       serviceProfileId: draft.serviceProfileId,

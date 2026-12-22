@@ -69,6 +69,13 @@ function buildPrest(issuer: DpsBuildInput["issuer"]): string {
  * inicial não precisa (item 8: "não exigir campo opcional só porque
  * existe no schema"). Endereço do tomador fica fora da DPS por ora.
  */
+/**
+ * O código IBGE do município do tomador só é obrigatório no leiaute quando o endereço do tomador vai na DPS
+ * (`toma/end/endNac/cMun`). Hoje `end` NÃO é emitido (opcional no XSD TCInfoPessoa), então o IBGE não bloqueia a
+ * transmissão. Se `buildToma` passar a emitir o endereço, mude para true: a transmissão passa a exigir o código.
+ */
+export const NFSE_TOMADOR_IBGE_REQUIRED_BY_LAYOUT = false;
+
 function buildToma(tomador: DpsBuildInput["tomador"]): string {
   return [
     federalInscriptionTag(tomador.kind, tomador.cpf, tomador.cnpj),

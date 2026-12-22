@@ -12,6 +12,7 @@ import type { ClientFormPayload } from "./clientFormTypes";
 import { PhoneField } from "./PhoneField";
 import { Tabs, type TabItem } from "../../components/admin/Tabs";
 import { lookupCep } from "../../lib/cep";
+import { lookupMunicipalityIbge } from "../../lib/municipioIbge";
 import {
   findBirthdayCandidates, linkBirthdayEntryToClient,
 } from "../../app/sistema/aniversariantes/actions";
@@ -151,6 +152,18 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
     }));
     setRolesError(null);
   }
+
+  // Sem código IBGE (CEP genérico, sem CEP ou cidade digitada): identifica o município pelo nome + UF. Ninguém precisa digitar o código.
+  useEffect(() => {
+    if (payload.addressIbgeCode || payload.addressCity.trim().length < 2 || payload.addressState.trim().length !== 2) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      lookupMunicipalityIbge(payload.addressCity, payload.addressState, controller.signal).then((code) => {
+        if (code && !controller.signal.aborted) setPayload((prev) => (prev.addressIbgeCode ? prev : { ...prev, addressIbgeCode: code }));
+      });
+    }, 600);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [payload.addressIbgeCode, payload.addressCity, payload.addressState]);
 
   // CEP: completa endereço e código IBGE na mesma ficha. Permite correção manual.
   useEffect(() => {

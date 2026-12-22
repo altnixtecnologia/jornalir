@@ -1005,17 +1005,10 @@ test("tentativa pendente surgida durante o claim e revalidada antes da reserva",
   assert.equal(released, true);
 });
 
-test("IBGE do município do tomador ausente ou de outra UF bloqueia a transmissão antes de reservar DPS ou chamar o provider", async () => {
-  for (const ibgeCode of [undefined, "", "123", "3550308"]) {
-    const base = makeDraft();
-    const draft = { ...base, tomador: { ...base.tomador, ibgeCode } } as NfseDraft;
-    const { service, dpsSequences, attempts, issuedNotes } = makeService({ providerBehavior: "authorize", draft });
-    await assert.rejects(
-      () => service.transmit({ draftId: draft.id, isAdminOrOwner: true }),
-      (error: Error) => /IBGE/.test(error.message) || (error as { missingFields?: string[] }).missingFields?.some((m) => /IBGE/.test(m)) === true,
-    );
-    assert.equal(dpsSequences.calls, 0);
-    assert.equal(attempts.created.length, 0);
-    assert.equal(issuedNotes.created.length, 0);
-  }
+test("IBGE do tomador ausente NÃO bloqueia a transmissão enquanto a DPS não leva o endereço do tomador", async () => {
+  const base = makeDraft();
+  const draft = { ...base, tomador: { ...base.tomador, ibgeCode: undefined } } as NfseDraft;
+  const { service } = makeService({ providerBehavior: "authorize", draft });
+  const result = await service.transmit({ draftId: draft.id, isAdminOrOwner: true });
+  assert.equal(result.outcome, "authorized");
 });
