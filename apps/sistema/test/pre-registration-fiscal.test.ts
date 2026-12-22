@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeRegistration, validatePreRegistrationData } from "../src/lib/clientes/preRegistration";
+import { applyCepResult, normalizeRegistration, validatePreRegistrationData } from "../src/lib/clientes/preRegistration";
 
 // Dados fiscais no pré-cadastro (22/12/2026). O banco repete as mesmas regras (migration 20261222100000, tests/precadastro/p-04).
 const pf = { kind: "individual", full_name: "Maria da Silva Teste", cpf: "529.982.247-25", email: "Maria@Example.invalid" };
@@ -23,11 +23,19 @@ test("situação pendente de conferência e contribuinte sem IE são aceitos no 
   assert.ok("data" in validatePreRegistrationData({ ...pj, icms_status: "contribuinte" }));
 });
 
-test("isento e não contribuinte não possuem inscrição estadual", () => {
-  for (const icms_status of ["isento", "nao_contribuinte"]) {
-    const r = validatePreRegistrationData({ ...pj, icms_status, state_registration: "123456" });
-    assert.ok("error" in r && /inscrição estadual/i.test(r.error));
-  }
+test("isento não possui inscrição estadual; não contribuinte pode ter", () => {
+  const isento = validatePreRegistrationData({ ...pj, icms_status: "isento", state_registration: "123456" });
+  assert.ok("error" in isento && /inscrição estadual/i.test(isento.error));
+  const nao = validatePreRegistrationData({ ...pj, icms_status: "nao_contribuinte", state_registration: "123456" });
+  assert.ok(!("error" in nao));
+  if (!("error" in nao)) assert.equal(nao.data.state_registration, "123456");
+});
+
+test("CEP preenche o código IBGE sem sobrescrever o que a equipe digitou", () => {
+  const cep = { street: "Rua A", neighborhood: "Centro", city: "São João do Sul", state: "SC", ibgeCode: "4216404" };
+  assert.equal(applyCepResult({ ...pj }, cep, new Set()).address_ibge_code, "4216404");
+  assert.equal(applyCepResult({ ...pj, address_ibge_code: "4205407" }, cep, new Set()).address_ibge_code, "4205407");
+  assert.equal(applyCepResult({ ...pj }, cep, new Set(["address_ibge_code"])).address_ibge_code, undefined);
 });
 
 test("formatos inválidos são recusados", () => {

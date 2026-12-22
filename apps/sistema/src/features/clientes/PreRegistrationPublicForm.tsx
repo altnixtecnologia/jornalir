@@ -44,7 +44,6 @@ const FIELDS: FieldDef[] = [
   { key: "fiscal_email", label: "E-mail fiscal (notas fiscais)", type: "email", inputMode: "email", placeholder: "Se vazio, usamos o e-mail acima" },
 ];
 
-const withoutStateRegistration = (status: string | undefined): boolean => status === "isento" || status === "nao_contribuinte";
 const isPhoneField = (key: keyof PreRegistrationData): boolean => key === "whatsapp" || key === "phone_primary";
 
 export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Element {
@@ -104,14 +103,14 @@ export function PreRegistrationPublicForm({ token }: { token: string }): JSX.Ele
           disabled={pending} onClick={() => setKind("company")}>Empresa</button>
       </div>
       <div className="pre-cadastro-grid">
-        {FIELDS.filter((field) => (!field.kind || field.kind === kind) && !(field.key === "state_registration" && withoutStateRegistration(values.icms_status))).map((field) => (
+        {FIELDS.filter((field) => (!field.kind || field.kind === kind)).map((field) => (
           <label key={field.key} className="form-field">
             <span className="field-label">{field.label}{field.required ? " *" : ""}</span>
             {field.options ? (
               <select disabled={pending} value={values[field.key] ?? ""}
                 onChange={(e) => {
                   const next = e.target.value;
-                  setValues({ ...values, [field.key]: next, ...(withoutStateRegistration(next) ? { state_registration: "" } : {}) });
+                  setValues({ ...values, [field.key]: next });
                 }}>
                 <option value="">Não informar</option>
                 {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}

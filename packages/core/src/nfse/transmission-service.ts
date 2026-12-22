@@ -170,6 +170,9 @@ export class TransmissionService {
       tomadorCnpj: draft.tomador.cnpj,
       tomadorCity: draft.tomador.city,
       tomadorState: draft.tomador.state,
+      tomadorIbgeCode: draft.tomador.ibgeCode ?? "",
+      // Transmissão: município do tomador sem código IBGE válido bloqueia (no rascunho é só aviso).
+      requireTomadorIbge: true,
       tomadorMunicipalRegistration: draft.tomador.municipalRegistration,
       tomadorEmail: draft.tomador.email,
       serviceProfileId: draft.serviceProfileId,

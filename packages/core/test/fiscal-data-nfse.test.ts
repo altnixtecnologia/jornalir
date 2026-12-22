@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { buildTomadorSnapshotFromClient, clientDisplayName, type Client, type DpsBuildInput } from "@ir/types";
 import { ClientService } from "../src/clientes/client-service";
 import type { ClientRepository } from "../src/clientes/client-repository";
-import { validateNfseDraft, normalizeTomadorMunicipalRegistration } from "../src/nfse/draft-service";
+import { validateNfseDraft, normalizeTomadorMunicipalRegistration, tomadorIbgeProblem } from "../src/nfse/draft-service";
 import { buildDpsXml } from "../src/nfse/dps-builder";
 
 // Dados fiscais do cadastro (22/12/2026): ICMS/IE/IM/e-mail fiscal -> snapshot do tomador -> DPS. Dados sintéticos.
@@ -32,17 +32,18 @@ test("ClientService: pessoa física preserva IE, IM e situação do ICMS (nada �
   assert.equal(saved()?.municipalRegistration, "12.345");
 });
 
-test("ClientService: pendente de conferência é aceito; isento/não contribuinte com IE é recusado", async () => {
+test("ClientService: pendente de conferência é aceito; isento com IE é recusado; não contribuinte pode ter IE", async () => {
   const { db, saved } = repo();
   const service = new ClientService(db);
   await service.register({ kind: "company", status: "active", companyName: "Empresa Teste", cnpj: "11.222.333/0001-81", email: "e@example.invalid", icmsStatus: "pendente_conferencia", roles: ["cliente"] });
   assert.equal(saved()?.icmsStatus, "pendente_conferencia");
-  for (const icmsStatus of ["isento", "nao_contribuinte"] as const) {
-    await assert.rejects(
-      async () => service.register({ kind: "company", status: "active", companyName: "Empresa Teste", cnpj: "11.222.333/0001-81", email: "e@example.invalid", icmsStatus, stateRegistration: "123456", roles: ["cliente"] }),
-      /inscrição estadual/i,
-    );
-  }
+  await assert.rejects(
+    async () => service.register({ kind: "company", status: "active", companyName: "Empresa Teste", cnpj: "11.222.333/0001-81", email: "e@example.invalid", icmsStatus: "isento", stateRegistration: "123456", roles: ["cliente"] }),
+    /inscrição estadual/i,
+  );
+  await service.register({ kind: "company", status: "active", companyName: "Empresa Teste", cnpj: "11.222.333/0001-81", email: "e@example.invalid", icmsStatus: "nao_contribuinte", stateRegistration: "123456", roles: ["cliente"] });
+  assert.equal(saved()?.icmsStatus, "nao_contribuinte");
+  assert.equal(saved()?.stateRegistration, "123456");
   await assert.rejects(
     async () => service.register({ kind: "company", status: "active", companyName: "Empresa Teste", cnpj: "11.222.333/0001-81", email: "e@example.invalid", municipalRegistration: "1234567890123456", roles: ["cliente"] }),
     /municipal/i,
@@ -82,6 +83,22 @@ const draftBase = {
   clientId: "c1", tomadorKind: "company" as const, tomadorName: "EMPRESA", tomadorCnpj: "11222333000181", tomadorCity: "São João do Sul", tomadorState: "SC",
   serviceProfileId: "p1", cTribNac: "140619", competencyDate: "2026-12-01", serviceValue: 100, serviceDescription: "Veiculação", issuerConfigured: true,
 };
+
+test("IBGE: rascunho salva com aviso; transmissão (requireTomadorIbge) bloqueia ausente, malformado e de outra UF", () => {
+  for (const code of ["", "123", "4216404x"]) {
+    const draft = validateNfseDraft({ ...draftBase, tomadorIbgeCode: code });
+    assert.equal(draft.readyForFutureTransmission, true);
+    assert.ok(draft.warnings?.some((w) => /IBGE/.test(w) && /bloqueada/.test(w)));
+    const tx = validateNfseDraft({ ...draftBase, tomadorIbgeCode: code, requireTomadorIbge: true });
+    assert.equal(tx.readyForFutureTransmission, false);
+    assert.ok(tx.missingFields.some((m) => /IBGE/.test(m)));
+  }
+  const wrongUf = validateNfseDraft({ ...draftBase, tomadorState: "SC", tomadorIbgeCode: "3550308", requireTomadorIbge: true });
+  assert.equal(wrongUf.readyForFutureTransmission, false);
+  assert.ok(wrongUf.missingFields.some((m) => /UF/.test(m)));
+  assert.equal(tomadorIbgeProblem("4216404", "SC"), undefined);
+  assert.equal(validateNfseDraft({ ...draftBase, tomadorIbgeCode: "4216404", requireTomadorIbge: true }).readyForFutureTransmission, true);
+});
 
 test("rascunho: IBGE ausente só avisa; IM acima de 15 e e-mail acima de 80 bloqueiam (limites do XSD)", () => {
   const warn = validateNfseDraft({ ...draftBase, tomadorIbgeCode: "" });

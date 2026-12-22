@@ -129,6 +129,23 @@ function assertValid(record: Pick<NewDraftRecord, "clientId" | "competencyDate" 
  * estão preenchidos. CPF/CNPJ validados com os MESMOS utilitários já
  * usados em Clientes (isValidCpf/isValidCnpj) — nunca reimplementados.
  */
+/** Código IBGE da UF (2 primeiros dígitos do código do município). */
+const IBGE_UF_CODES: Record<string, string> = {
+  RO: "11", AC: "12", AM: "13", RR: "14", PA: "15", AP: "16", TO: "17", MA: "21", PI: "22", CE: "23", RN: "24", PB: "25",
+  PE: "26", AL: "27", SE: "28", BA: "29", MG: "31", ES: "32", RJ: "33", SP: "35", PR: "41", SC: "42", RS: "43",
+  MS: "50", MT: "51", GO: "52", DF: "53",
+};
+
+/** Motivo pelo qual o código IBGE do município do tomador não serve, ou undefined quando está válido. */
+export function tomadorIbgeProblem(code: string | undefined, state: string | undefined): string | undefined {
+  const value = (code ?? "").trim();
+  if (!value) return "ausente";
+  if (!/^[0-9]{7}$/.test(value)) return "inválido (deve ter 7 dígitos)";
+  const uf = IBGE_UF_CODES[(state ?? "").trim().toUpperCase()];
+  if (uf && !value.startsWith(uf)) return "não corresponde à UF do tomador";
+  return undefined;
+}
+
 export function validateNfseDraft(input: {
   clientId?: string;
   tomadorKind?: ClientKind;
@@ -138,6 +155,11 @@ export function validateNfseDraft(input: {
   tomadorCity?: string;
   tomadorState?: string;
   tomadorIbgeCode?: string;
+  /**
+   * true na TRANSMISSÃO: código IBGE do município do tomador ausente ou inválido (7 dígitos, prefixo coerente com a UF)
+   * passa a BLOQUEAR. Ao salvar/validar o rascunho fica false e vira só aviso de pendência.
+   */
+  requireTomadorIbge?: boolean;
   tomadorMunicipalRegistration?: string;
   tomadorEmail?: string;
   serviceProfileId?: string;
@@ -167,8 +189,12 @@ export function validateNfseDraft(input: {
   if (im && im.length > 15) missing.push("Inscrição municipal do tomador (no máximo 15 caracteres)");
   if (input.tomadorEmail && input.tomadorEmail.trim().length > 80) missing.push("E-mail do tomador (no máximo 80 caracteres)");
   const warnings: string[] = [];
-  if (input.tomadorIbgeCode !== undefined && !/^[0-9]{7}$/.test(input.tomadorIbgeCode.trim())) {
-    warnings.push("Código IBGE do município do tomador ausente ou inválido (não bloqueia a nota; atualize o cadastro do cliente)");
+  if (input.tomadorIbgeCode !== undefined || input.requireTomadorIbge) {
+    const ibgeProblem = tomadorIbgeProblem(input.tomadorIbgeCode, input.tomadorState);
+    if (ibgeProblem) {
+      if (input.requireTomadorIbge) missing.push(`Código IBGE do município do tomador (${ibgeProblem}); atualize o CEP/município no cadastro do cliente`);
+      else warnings.push(`Código IBGE do município do tomador ${ibgeProblem}. O rascunho pode ser salvo, mas a transmissão fica bloqueada até corrigir o cadastro do cliente (o CEP preenche o código)`);
+    }
   }
   if (!input.serviceProfileId) missing.push("Perfil de serviço");
   if (!input.cTribNac || !input.cTribNac.trim()) missing.push("Código de tributação nacional (cTribNac)");

@@ -35,10 +35,13 @@ select public.t_ok((select (metadata->>'fiscal_data_informed')::boolean from pub
 -- F3 isento / não contribuinte não possui IE
 select public.f_mk('iso', '48999991003');
 select public.t_ok(public.f_submit('iso', '{"kind":"company","company_name":"Isento Teste Ltda","cnpj":"45.723.174/0001-10","email":"iso@example.invalid","icms_status":"isento","state_registration":"123456"}') = '22023', 'F3 isento com IE recusado');
-select public.t_ok(public.f_submit('iso', '{"kind":"company","company_name":"Isento Teste Ltda","cnpj":"45.723.174/0001-10","email":"iso@example.invalid","icms_status":"nao_contribuinte","state_registration":"123456"}') = '22023', 'F3 não contribuinte com IE recusado');
 select public.t_ok(public.f_submit('iso', '{"kind":"company","company_name":"Isento Teste Ltda","cnpj":"45.723.174/0001-10","email":"iso@example.invalid","icms_status":"isento"}') = '', 'F3 isento sem IE aceito');
 select public.t_ok(public.f_approve('iso', (select submitted_data::text from public.client_pre_registrations where client_id=(select v::uuid from public.t_vars where k='c_iso'))) = '', 'F3 isento aprovado');
 select public.t_ok((select icms_status='isento' and state_registration is null from public.clients where id=(select v::uuid from public.t_vars where k='c_iso')), 'F3 isento gravado como contribuinte isento de IE');
+select public.f_mk('nc', '48999991009');
+select public.t_ok(public.f_submit('nc', '{"kind":"company","company_name":"Nao Contribuinte Teste Ltda","cnpj":"56.028.316/0001-46","email":"nc@example.invalid","icms_status":"nao_contribuinte","state_registration":"123456"}') = '', 'F3 não contribuinte com IE aceito');
+select public.t_ok(public.f_approve('nc', (select submitted_data::text from public.client_pre_registrations where client_id=(select v::uuid from public.t_vars where k='c_nc'))) = '', 'F3 não contribuinte com IE aprovado');
+select public.t_ok((select icms_status='nao_contribuinte' and state_registration='123456' from public.clients where id=(select v::uuid from public.t_vars where k='c_nc')), 'F3 não contribuinte mantém a inscrição estadual');
 
 -- F4 contribuinte sem IE: envio aceito, aprovação recusada; pendente de conferência é permitido
 select public.f_mk('pen', '48999991004');
@@ -65,5 +68,5 @@ select public.t_ok((select municipal_registration='999888' and icms_status='isen
 
 -- F7 pré-cadastros antigos (sem chaves fiscais) continuam válidos e a restrição original segue valendo
 select public.t_ok(public.t_try($q$update public.clients set icms_status='qualquer' where cnpj='07526557000100'$q$, '00000000-0000-4000-8000-0000000000a1') = '23514', 'F7 restrição do banco recusa valor fora da lista');
-select public.t_ok((select count(*) from public.t_result where label like 'F%') = 27, 'F todos os 27 cenários registrados (nenhum abortado)');
+select public.t_ok((select count(*) from public.t_result where label like 'F%') = 29, 'F todos os 29 cenários registrados (nenhum abortado)');
 select 'F-FIM' as resultado, count(*) filter (where ok) as ok, count(*) filter (where not ok) as falhas from public.t_result where label like 'F%';

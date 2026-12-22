@@ -426,7 +426,7 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
     </>
   );
 
-  const withoutStateRegistration = payload.icmsStatus === "isento" || payload.icmsStatus === "nao_contribuinte";
+  const isentoWithStateRegistration = payload.icmsStatus === "isento" && payload.stateRegistration.trim() !== "";
   const fiscalTab = (
     <>
       <section className="form-section form-section--first">
@@ -436,7 +436,8 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
             <span className="field-label">Situação do ICMS <span className="field-optional">(opcional)</span></span>
             <select value={payload.icmsStatus} onChange={(e) => {
               const next = e.currentTarget.value as ClientFormPayload["icmsStatus"];
-              setPayload((prev) => ({ ...prev, icmsStatus: next, stateRegistration: next === "isento" || next === "nao_contribuinte" ? "" : prev.stateRegistration }));
+              // Trocar a classificação nunca apaga a inscrição estadual já informada.
+              setPayload((prev) => ({ ...prev, icmsStatus: next }));
             }}>
               <option value="">Não informado</option>
               {Object.entries(CLIENT_ICMS_STATUS_LABELS).map(([value, label]) => (
@@ -446,8 +447,8 @@ export function ClientForm({ mode, client, canSelectInformativo = false }: Clien
           </label>
           <label className="cadastro-field cadastro-field--span-4">
             <span className="field-label">Inscrição estadual <span className="field-optional">(opcional)</span></span>
-            <input type="text" value={payload.stateRegistration} disabled={withoutStateRegistration}
-              placeholder={withoutStateRegistration ? "Não se aplica" : ""} onChange={(e) => set("stateRegistration", e.target.value)} />
+            <input type="text" value={payload.stateRegistration} onChange={(e) => set("stateRegistration", e.target.value)} />
+            {isentoWithStateRegistration ? <span className="helper-text" role="status">Contribuinte isento de IE não possui inscrição estadual: limpe o campo ou ajuste a situação para salvar.</span> : null}
           </label>
           <label className="cadastro-field cadastro-field--span-4">
             <span className="field-label">Inscrição municipal <span className="field-optional">(opcional)</span></span>

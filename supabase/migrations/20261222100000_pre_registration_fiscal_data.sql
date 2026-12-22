@@ -150,9 +150,10 @@ begin
   if v_out ? 'address_ibge_code' and (v_out->>'address_ibge_code') !~ '^[0-9]{7}$' then
     raise exception 'Código IBGE do município inválido (7 dígitos).' using errcode = '22023';
   end if;
-  -- Isento e não contribuinte não possuem inscrição estadual: dado contraditório nunca entra calado.
-  if (v_out->>'icms_status') in ('isento', 'nao_contribuinte') and v_out ? 'state_registration' then
-    raise exception 'Contribuinte isento ou não contribuinte do ICMS não possui inscrição estadual. Remova a inscrição ou ajuste a situação.' using errcode = '22023';
+  -- Contribuinte isento de IE não possui inscrição estadual: dado contraditório nunca entra calado. Não contribuinte
+  -- PODE ter inscrição estadual (ex.: cadastro mantido); a classificação nunca apaga a inscrição.
+  if (v_out->>'icms_status') = 'isento' and v_out ? 'state_registration' then
+    raise exception 'Contribuinte isento de inscrição estadual não possui inscrição estadual. Remova a inscrição ou ajuste a situação.' using errcode = '22023';
   end if;
 
   -- Familiares / pessoas vinculadas (opcional).
@@ -258,7 +259,7 @@ begin
   end if;
 
   -- Dados fiscais: o que a conferência não informa preserva o cadastro atual (nunca apaga). Resultado final coerente:
-  -- contribuinte exige inscrição estadual; isento e não contribuinte não podem ter inscrição estadual informada agora.
+  -- contribuinte exige inscrição estadual; isento não pode ter inscrição estadual informada agora (não contribuinte pode).
   select state_registration, icms_status into v_current from public.clients where id = p_client;
   v_ie := coalesce(v_clean->>'state_registration', v_current.state_registration);
   v_icms := coalesce(v_clean->>'icms_status', v_current.icms_status);

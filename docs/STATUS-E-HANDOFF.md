@@ -6041,3 +6041,5 @@ Código permanece no GitHub, ainda não sincronizado ao VS Code Windows. **Próx
 
 ## 22/12/2026 — (92) Dados fiscais no cadastro, pré-cadastro e NFS-e (local, sem publicação)
 Branch `feat/dados-fiscais-nfse-20261222` (base `0b74d80e`). Migration `20261222100000_pre_registration_fiscal_data.sql` (+ rollback) **não aplicada**; ICMS `pendente_conferencia`, IE/IM/e-mail fiscal no pré-cadastro e na conferência, e-mail fiscal ao lado do de contato, IE/IM/ICMS em uma linha, IE/IM/ICMS válidos para pessoa física, IM normalizada na DPS, avisos de IBGE no rascunho. 27 cenários SQL + e2e cadastro→DPS + testes automatizados. Detalhes e ordem de publicação em `docs/DADOS-FISCAIS-PRE-CADASTRO-NFSE-20261222.md`.
+
+Ajustes de 22/12 (mesma branch, ainda local): não contribuinte pode ter IE (só isento recusa; trocar a classificação nunca apaga IE), IBGE vem do CEP também no pré-cadastro, rascunho/cadastro salvam com aviso e a transmissão da NFS-e é bloqueada sem IBGE válido (`requireTomadorIbge`). Testes: SQL 29 cenários OK + rollback, core 290/290, sistema 1355/1361 (4 falhas antigas), `tsc` limpo.

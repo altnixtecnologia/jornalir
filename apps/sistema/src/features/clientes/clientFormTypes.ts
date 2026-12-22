@@ -60,7 +60,7 @@ export function validateClientPayload(payload: ClientFormPayload): string | null
   if (payload.fiscalEmail.trim() && !EMAIL_RE.test(payload.fiscalEmail.trim())) return "E-mail fiscal inválido.";
   if (payload.addressIbgeCode.trim() && !/^[0-9]{7}$/.test(payload.addressIbgeCode.trim())) return "Código IBGE do município inválido.";
   if (payload.icmsStatus && !["contribuinte", "isento", "nao_contribuinte", "pendente_conferencia"].includes(payload.icmsStatus)) return "Situação ICMS inválida.";
-  if ((payload.icmsStatus === "isento" || payload.icmsStatus === "nao_contribuinte") && payload.stateRegistration.trim()) return "Contribuinte isento ou não contribuinte do ICMS não possui inscrição estadual.";
+  if (payload.icmsStatus === "isento" && payload.stateRegistration.trim()) return "Contribuinte isento de inscrição estadual não possui inscrição estadual. Limpe o campo ou ajuste a situação.";
   if (payload.municipalRegistration.replace(/[^0-9A-Za-z]/g, "").length > 15) return "Inscrição municipal inválida (no máximo 15 caracteres).";
   if (payload.addressState.trim() && onlyDigits(payload.addressState).length > 0) return "UF deve conter só letras.";
   if (payload.roles.length === 0) return "Selecione ao menos um papel.";

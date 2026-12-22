@@ -30,7 +30,7 @@ function makeDraft(overrides: Partial<NfseDraft> = {}): NfseDraft {
     id: "draft-1",
     reference: "IR-NFSE-2026-000001",
     clientId: "client-1",
-    tomador: { sourceClientId: "client-1", kind: "individual", name: "Maria Souza", cpf: "11144477735", city: "São João do Sul", state: "SC" },
+    tomador: { sourceClientId: "client-1", kind: "individual", name: "Maria Souza", cpf: "11144477735", city: "São João do Sul", state: "SC", ibgeCode: "4216404" },
     serviceProfileId: "profile-1",
     fiscal: { sourceServiceProfileId: "profile-1", cTribNac: "010101" },
     competencyDate: "2026-10-01",
@@ -1003,4 +1003,19 @@ test("tentativa pendente surgida durante o claim e revalidada antes da reserva",
   await assert.rejects(() => service.transmit({ draftId: "draft-1", isAdminOrOwner: true }), UnresolvedUncertainAttemptError);
   assert.equal(sequences.calls, 0);
   assert.equal(released, true);
+});
+
+test("IBGE do município do tomador ausente ou de outra UF bloqueia a transmissão antes de reservar DPS ou chamar o provider", async () => {
+  for (const ibgeCode of [undefined, "", "123", "3550308"]) {
+    const base = makeDraft();
+    const draft = { ...base, tomador: { ...base.tomador, ibgeCode } } as NfseDraft;
+    const { service, dpsSequences, attempts, issuedNotes } = makeService({ providerBehavior: "authorize", draft });
+    await assert.rejects(
+      () => service.transmit({ draftId: draft.id, isAdminOrOwner: true }),
+      (error: Error) => /IBGE/.test(error.message) || (error as { missingFields?: string[] }).missingFields?.some((m) => /IBGE/.test(m)) === true,
+    );
+    assert.equal(dpsSequences.calls, 0);
+    assert.equal(attempts.created.length, 0);
+    assert.equal(issuedNotes.created.length, 0);
+  }
 });

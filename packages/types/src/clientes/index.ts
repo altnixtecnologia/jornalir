@@ -14,8 +14,8 @@ export const CLIENT_ICMS_STATUS_LABELS: Record<ClientIcmsStatus, string> = {
   pendente_conferencia: "Pendente de conferência",
 };
 
-/** Situações em que o cadastro NÃO possui inscrição estadual (isento = contribuinte isento de IE). */
-export const CLIENT_ICMS_WITHOUT_STATE_REGISTRATION: readonly ClientIcmsStatus[] = ["isento", "nao_contribuinte"];
+/** Situação em que o cadastro NÃO possui inscrição estadual (isento = contribuinte isento de IE). Não contribuinte pode ter IE. */
+export const CLIENT_ICMS_WITHOUT_STATE_REGISTRATION: readonly ClientIcmsStatus[] = ["isento"];
 
 /** Papéis que o mesmo cadastro pode acumular — nenhuma funcionalidade
  * específica de cada papel é implementada nesta fase, só o vínculo. */

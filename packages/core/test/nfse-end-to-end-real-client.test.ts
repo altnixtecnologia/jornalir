@@ -42,7 +42,7 @@ function makeDraft(overrides: Partial<NfseDraft> = {}): NfseDraft {
     id: "draft-1",
     reference: "IR-NFSE-2026-000001",
     clientId: "client-1",
-    tomador: { sourceClientId: "client-1", kind: "individual", name: "Maria Souza", cpf: "11144477735", city: "São João do Sul", state: "SC" },
+    tomador: { sourceClientId: "client-1", kind: "individual", name: "Maria Souza", cpf: "11144477735", city: "São João do Sul", state: "SC", ibgeCode: "4216404" },
     serviceProfileId: "profile-1",
     fiscal: { sourceServiceProfileId: "profile-1", cTribNac: "010101" },
     competencyDate: "2026-10-01",

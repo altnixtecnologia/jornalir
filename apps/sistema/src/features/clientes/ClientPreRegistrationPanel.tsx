@@ -44,7 +44,6 @@ const REVIEW_ICMS_OPTIONS = [
   { value: "nao_contribuinte", label: "Não contribuinte" },
   { value: "pendente_conferencia", label: "Pendente de conferência" },
 ] as const;
-const reviewWithoutStateRegistration = (status: string | undefined): boolean => status === "isento" || status === "nao_contribuinte";
 
 const REVIEW_FIELDS: Array<{ key: keyof PreRegistrationData; label: string; kind?: "individual" | "company"; type?: string; options?: ReadonlyArray<{ value: string; label: string }> }> = [
   { key: "full_name", label: "Nome completo", kind: "individual" },
@@ -235,12 +234,12 @@ export function ClientPreRegistrationPanel({ view, canEdit }: { view: ClientPreR
                 <span className="field-label">{field.label}</span>
                 {field.options ? (
                   <select value={review[field.key] ?? ""} disabled={pending}
-                    onChange={(e) => setReview({ ...review, [field.key]: e.target.value, ...(reviewWithoutStateRegistration(e.target.value) ? { state_registration: "" } : {}) })}>
+                    onChange={(e) => setReview({ ...review, [field.key]: e.target.value })}>
                     <option value="">Não informado</option>
                     {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 ) : (
-                <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending || (field.key === "state_registration" && reviewWithoutStateRegistration(review.icms_status))}
+                <input type={field.type ?? "text"} value={review[field.key] ?? ""} disabled={pending}
                   inputMode={field.key === "whatsapp" || field.key === "phone_primary" ? "tel" : undefined}
                   maxLength={field.key === "whatsapp" || field.key === "phone_primary" ? 15 : undefined}
                   onChange={(e) => {

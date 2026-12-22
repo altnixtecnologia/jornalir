@@ -69,13 +69,13 @@ export function maskCepInput(value: string | null | undefined): string {
  * a consulta anterior (`previous`) preencheu: trocar o CEP atualiza o endereço sem perder correções manuais.
  * Função pura (o React pode executá-la duas vezes): não altera nenhum de seus argumentos.
  */
-type CepAddress = { street: string; neighborhood: string; city: string; state: string };
+type CepAddress = { street: string; neighborhood: string; city: string; state: string; ibgeCode?: string };
 export function applyCepResult(
   current: PreRegistrationData, result: CepAddress, touched: ReadonlySet<string>, previous: CepAddress | null = null,
 ): PreRegistrationData {
   const next: PreRegistrationData = { ...current };
   const before: Partial<Record<PreRegistrationField, string>> = previous
-    ? { address_street: previous.street, address_neighborhood: previous.neighborhood, address_city: previous.city, address_state: previous.state.toUpperCase() }
+    ? { address_street: previous.street, address_neighborhood: previous.neighborhood, address_city: previous.city, address_state: previous.state.toUpperCase(), address_ibge_code: previous.ibgeCode ?? "" }
     : {};
   const fill = (key: PreRegistrationField, value: string) => {
     if (!value || touched.has(key)) return;
@@ -86,6 +86,7 @@ export function applyCepResult(
   fill("address_neighborhood", result.neighborhood);
   fill("address_city", result.city);
   fill("address_state", result.state.toUpperCase());
+  fill("address_ibge_code", (result.ibgeCode ?? "").replace(/\D/g, ""));
   return next;
 }
 /** Exibição de contato salvo (dígitos ou já formatado). Valor fora do padrão é mostrado como veio. */
@@ -297,8 +298,8 @@ export function validatePreRegistrationData(raw: unknown): { data: PreRegistrati
     out.fiscal_email = out.fiscal_email.toLowerCase();
   }
   if (out.address_ibge_code && !/^[0-9]{7}$/.test(out.address_ibge_code)) return { error: "Código IBGE do município inválido (7 dígitos)." };
-  if ((out.icms_status === "isento" || out.icms_status === "nao_contribuinte") && out.state_registration) {
-    return { error: "Contribuinte isento ou não contribuinte do ICMS não possui inscrição estadual. Remova a inscrição ou ajuste a situação." };
+  if (out.icms_status === "isento" && out.state_registration) {
+    return { error: "Contribuinte isento de inscrição estadual não possui inscrição estadual. Remova a inscrição ou ajuste a situação." };
   }
   const people = validateRelatedPeople(out.kind as PreRegistrationKind, rawPeople, rawAuthorization);
   if ("error" in people) return people;
