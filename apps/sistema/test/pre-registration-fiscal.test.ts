@@ -48,6 +48,10 @@ test("município + UF resolvem o código IBGE oficial; nome ambíguo, UF errada 
   assert.equal(findMunicipalityIbgeCode(rows, "Florianópolis", "PR"), null);
   assert.equal(findMunicipalityIbgeCode(rows, "Cidade Inexistente", "SC"), null);
   assert.equal(findMunicipalityIbgeCode(rows, "Florianópolis", "SCX"), null);
+  // Formato real da API do IBGE (view=nivelado): o código vem em "municipio-id".
+  const nivelado = [{ "municipio-id": 4205407, "municipio-nome": "Florianópolis", "UF-sigla": "SC" }, { "municipio-id": 4216404, "municipio-nome": "São João do Sul", "UF-sigla": "SC" }];
+  assert.equal(findMunicipalityIbgeCode(nivelado, "Florianopolis", "SC"), "4205407");
+  assert.equal(findMunicipalityIbgeCode(nivelado, "são joão do sul", "sc"), "4216404");
 });
 
 test("CEP preenche o código IBGE sem sobrescrever o que a equipe digitou", () => {

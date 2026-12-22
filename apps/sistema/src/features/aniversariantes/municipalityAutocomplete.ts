@@ -6,6 +6,7 @@
  */
 export interface IbgeMunicipality {
   id?: unknown;
+  "municipio-id"?: unknown;
   nome?: unknown;
   "municipio-nome"?: unknown;
   "UF-sigla"?: unknown;
@@ -36,7 +37,9 @@ export function findMunicipalityIbgeCode(rows: readonly IbgeMunicipality[], city
   const codes = new Set<string>();
   for (const row of rows) {
     const label = ibgeMunicipalityLabel(row);
-    const code = typeof row.id === "number" ? String(row.id) : typeof row.id === "string" ? row.id : "";
+    // Formato nivelado do IBGE: "municipio-id"; formato hierárquico: "id".
+    const rawCode = row["municipio-id"] ?? row.id;
+    const code = typeof rawCode === "number" ? String(rawCode) : typeof rawCode === "string" ? rawCode : "";
     if (!label || !/^[0-9]{7}$/.test(code) || !label.endsWith(` - ${state}`)) continue;
     const name = label.slice(0, label.length - 5);
     if (normalizeMunicipalitySearch(name) === wanted) codes.add(code);
