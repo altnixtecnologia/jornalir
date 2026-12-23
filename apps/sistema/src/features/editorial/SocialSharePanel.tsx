@@ -126,8 +126,10 @@ function FacebookShareContent({ article, card, history, integration, canShare, i
   const homologationLink = homologation ? integration.homologationLink : null;
   const markdown = useMemo(() => hasMarkdownMarks(message), [message]);
   const editingScheduled = active?.status === "scheduled";
-  const blocked = !integration.installed || integration.mode === "off" || !canShare
-    || active?.status === "processing" || active?.status === "uncertain"
+  // Trava geral (permissão, integração desligada, pedido em andamento): vale para qualquer tipo de publicação, inclusive para o seletor.
+  const baseBlocked = !integration.installed || integration.mode === "off" || !canShare
+    || active?.status === "processing" || active?.status === "uncertain";
+  const blocked = baseBlocked
     || (photoKind && picked.length === 0)
     || (homologation && (photoKind ? !integration.credentials : (!published || !integration.credentials || !homologationLink)));
 
@@ -251,6 +253,7 @@ function FacebookShareContent({ article, card, history, integration, canShare, i
       </div>
       <p className="helper-text social-share-detail">{socialStateDetail(latest, state, article)}</p>
       {notReady ? <p className="social-share-notice" role="status">{notReady}</p> : null}
+      {homologation && !photoKind && canShare ? <p className="helper-text">Para publicar só a imagem (sem link), escolha “1 foto” ou “Várias fotos” em “O que publicar”.</p> : null}
       {!canShare ? <p className="social-share-notice">Seu perfil não tem a permissão “Publicar no Facebook”. Peça a um administrador para liberá-la em Usuários.</p> : null}
 
       {latest && (latest.status === "failed" || latest.status === "uncertain" || latest.status === "published") ? (
@@ -268,7 +271,7 @@ function FacebookShareContent({ article, card, history, integration, canShare, i
 
       <div className="social-share-grid">
         <div className="social-share-form">
-          <fieldset className="social-share-when" disabled={blocked || pending}>
+          <fieldset className="social-share-when" disabled={baseBlocked || pending}>
             <legend className="field-label">O que publicar</legend>
             <div className="social-share-choices">
               {([["link", "Matéria normal"], ["photo", "1 foto"], ["photos", "Várias fotos"]] as const).map(([value, label]) => (

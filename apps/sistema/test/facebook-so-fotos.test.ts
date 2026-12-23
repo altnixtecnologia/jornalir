@@ -171,6 +171,12 @@ test("painel: chave de 3 modos (matéria normal por padrão), fotos sem link e p
   assert.match(panel, /homologation && !photoKind\s*\n\s*\? \[/);
 });
 
+test("painel: o seletor de tipo só trava por permissão/estado, nunca pelo bloqueio do link", () => {
+  const panel = read("../src/features/editorial/SocialSharePanel.tsx");
+  assert.match(panel, /const baseBlocked = !integration\.installed/);
+  assert.match(panel, /<fieldset className="social-share-when" disabled=\{baseBlocked \|\| pending\}>\s*\n\s*<legend className="field-label">O que publicar<\/legend>/);
+});
+
 test("migration 'só fotos': aditiva, valida fotos da matéria, libera programar em homologação só para photos", () => {
   const sql = read("../../../supabase/migrations/20261223100000_facebook_so_fotos.sql");
   assert.match(sql, /v_photos boolean := coalesce\(p_preview->>'kind', ''\) = 'photos'/);
