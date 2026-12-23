@@ -24,7 +24,7 @@ import {
   SOCIAL_MESSAGE_MAX,
   suggestSocialMessage,
 } from "../../lib/social/socialText";
-import type { SocialIntegrationMode, SocialPublicationRow, SocialShareMode } from "../../lib/social/socialTypes";
+import { SOCIAL_PHOTOS_MAX, type SocialIntegrationMode, type SocialPublicationRow, type SocialShareMode } from "../../lib/social/socialTypes";
 import { InstagramSharePanel, INSTAGRAM_STATUS_TEXT, type InstagramPanelData } from "./InstagramSharePanel";
 import { SocialNetworkIcon, SocialNetworkModal } from "./SocialNetworkModal";
 
@@ -62,6 +62,8 @@ export interface SocialSharePanelProps {
 }
 
 type Choice = "on_publish" | "scheduled" | "manual" | "later";
+/** link = matéria normal (cartão do portal); photo = só 1 foto; photos = só várias fotos (sem link, sem cartão). */
+type PostKind = "link" | "photo" | "photos";
 
 function newKey(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -83,7 +85,7 @@ const STATUS_TEXT: Record<SocialPublicationRow["status"], string> = {
  * Conteúdo do Facebook (dentro do modal "Postar no Facebook"). Independente do formulário da matéria: salvar aqui não
  * altera a matéria, e salvar a matéria não cria postagem. Página oficial, publicação de link com cartão nativo.
  */
-function FacebookShareContent({ article, card, history, integration, canShare }: Omit<SocialSharePanelProps, "instagram">): JSX.Element {
+function FacebookShareContent({ article, card, history, integration, canShare, instagram }: SocialSharePanelProps): JSX.Element {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const published = article.status === "published";
@@ -101,6 +103,22 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
       ? "scheduled"
       : published ? "manual" : "on_publish";
   const [choice, setChoice] = useState<Choice>(initialChoice);
+  // "Só fotos": uma foto ou várias da própria matéria, sem link, sem cartão e sem depender do domínio novo.
+  const photoList = instagram?.photos ?? [];
+  const [kind, setKind] = useState<PostKind>("link");
+  const [picked, setPicked] = useState<string[]>(() => photoList.filter((photo) => photo.cover).map((photo) => photo.mediaId).slice(0, 1).concat(photoList.length && !photoList.some((photo) => photo.cover) ? [photoList[0].mediaId] : []));
+  const photoKind = kind !== "link";
+  function changeKind(next: PostKind): void {
+    setKind(next);
+    if (next === "photo") setPicked((current) => (current.length ? [current[0]] : photoList.slice(0, 1).map((photo) => photo.mediaId)));
+    if (next === "photos") setPicked(photoList.slice(0, SOCIAL_PHOTOS_MAX).map((photo) => photo.mediaId));
+    // O modo de envio válido muda com o tipo (link em homologação = só "agora"; fotos podem programar).
+    setChoice(next === "link" ? (homologation ? "manual" : initialChoice) : published ? (choice === "scheduled" ? "scheduled" : "manual") : (choice === "scheduled" ? "scheduled" : "on_publish"));
+  }
+  function togglePhoto(id: string): void {
+    if (kind === "photo") { setPicked([id]); return; }
+    setPicked((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length >= SOCIAL_PHOTOS_MAX ? current : [...current, id]);
+  }
   // Texto opcional e vazio por padrão: só o link com o cartão nativo. "Usar título e resumo" preenche quando desejado.
   const [message, setMessage] = useState(active?.message ?? "");
   const [scheduledFor, setScheduledFor] = useState(toDatetimeLocalValue(active?.scheduled_for ?? undefined));
@@ -110,7 +128,8 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
   const editingScheduled = active?.status === "scheduled";
   const blocked = !integration.installed || integration.mode === "off" || !canShare
     || active?.status === "processing" || active?.status === "uncertain"
-    || (homologation && (!published || !integration.credentials || !homologationLink));
+    || (photoKind && picked.length === 0)
+    || (homologation && (photoKind ? !integration.credentials : (!published || !integration.credentials || !homologationLink)));
 
   const notReady: string | null = !integration.installed
     ? "O compartilhamento ainda não foi instalado no banco de dados (migration pendente)."
@@ -118,7 +137,9 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
       ? "Compartilhamento no Facebook ainda não liberado."
       : !integration.credentials
         ? "Credenciais da Página do Facebook ainda não configuradas no servidor."
-        : homologation
+        : photoKind
+          ? null
+          : homologation
           ? (!published
             ? "Homologação: só é possível compartilhar matérias já publicadas."
             : !homologationLink
@@ -150,7 +171,9 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
     if (mode === "manual" && !confirmRepublish) {
       const ok = await confirmDialog({
         title: homologation ? "Compartilhar agora no Facebook (homologação)?" : "Compartilhar agora no Facebook?",
-        description: homologation
+        description: photoKind
+          ? `Publicação REAL na Página oficial: ${picked.length === 1 ? "1 foto" : picked.length + " fotos"}${message.trim() ? ", com a legenda informada" : ", sem texto"} e sem link.`
+          : homologation
           ? `Publicação REAL na Página oficial${message.trim() ? ", com o texto informado" : ", só com o link"} e o cartão de ${homologationLink}.`
           : `A publicação será feita na Página oficial${message.trim() ? " com o texto informado e" : " só com"} o cartão da matéria.`,
         confirmLabel: "Compartilhar",
@@ -160,6 +183,7 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
     startTransition(async () => {
       const result = await requestSocialShare({
         articleId: article.id, mode, message, scheduledFor: iso, requestKey, confirmRepublish,
+        photoMediaIds: photoKind ? picked : undefined,
       });
       if (!result.ok && result.needsRepublishConfirm) {
         const again = await confirmDialog({
@@ -203,7 +227,7 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
     startTransition(async () => { handleResult(await retrySocialShare(row.id, article.id, confirmNotPublished)); });
   }
 
-  const choices: { value: Choice; label: string }[] = homologation
+  const choices: { value: Choice; label: string }[] = homologation && !photoKind
     ? [{ value: "manual", label: "Agora (homologação)" }]
     : published
     ? [{ value: "manual", label: "Agora" }, { value: "scheduled", label: "Em data e horário" }]
@@ -244,16 +268,54 @@ function FacebookShareContent({ article, card, history, integration, canShare }:
 
       <div className="social-share-grid">
         <div className="social-share-form">
+          <fieldset className="social-share-when" disabled={blocked || pending}>
+            <legend className="field-label">O que publicar</legend>
+            <div className="social-share-choices">
+              {([["link", "Matéria normal"], ["photo", "1 foto"], ["photos", "Várias fotos"]] as const).map(([value, label]) => (
+                <label key={value} className={`social-choice${kind === value ? " is-active" : ""}`}>
+                  <input type="radio" name="social-kind" value={value} checked={kind === value} onChange={() => changeKind(value)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+            {photoKind ? (
+              <p className="helper-text">Só as imagens vão para a Página: sem link, sem cartão do portal{homologation ? " e sem depender do domínio novo" : ""}. A legenda é opcional.</p>
+            ) : null}
+          </fieldset>
+          {photoKind ? (
+            <div className="form-field">
+              <span className="field-label" id="fb-pick-label">{kind === "photo" ? "Escolha a foto" : `Fotos escolhidas (${picked.length} de ${photoList.length})`}</span>
+              {photoList.length ? (
+                <ul className="ig-pick" aria-labelledby="fb-pick-label">
+                  {photoList.map((photo, index) => {
+                    const on = picked.includes(photo.mediaId);
+                    const full = !on && kind === "photos" && picked.length >= SOCIAL_PHOTOS_MAX;
+                    return (
+                      <li key={photo.mediaId} className={`ig-pick-item${on ? " is-on" : ""}${full ? " is-unavailable" : ""}`}>
+                        <label title={full ? `Limite de ${SOCIAL_PHOTOS_MAX} fotos` : on ? "Incluída" : "Fora"}>
+                          <input type={kind === "photo" ? "radio" : "checkbox"} name="fb-photo" checked={on} disabled={full || blocked || pending}
+                            onChange={() => togglePhoto(photo.mediaId)} aria-label={`Foto ${index + 1}${photo.cover ? " (capa)" : ""}`} />
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={photo.url} alt={photo.alt ?? ""} loading="lazy" />
+                          <span className="ig-pick-number">{photo.cover ? "Capa" : index + 1}</span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : <p className="social-share-notice" role="status">A matéria não tem fotos para publicar.</p>}
+            </div>
+          ) : null}
           <div className="form-field">
             <div className="social-share-label-row">
-              <label htmlFor="social-message" className="field-label">Texto da publicação <span className="field-optional">(opcional)</span></label>
+              <label htmlFor="social-message" className="field-label">{photoKind ? "Legenda" : "Texto da publicação"} <span className="field-optional">(opcional)</span></label>
               <button type="button" className="social-link-button" disabled={blocked || pending}
                 onClick={() => setMessage(suggestSocialMessage({ title: article.title, subtitle: article.subtitle }))}>
                 Usar título e resumo
               </button>
             </div>
             <textarea id="social-message" rows={5} maxLength={SOCIAL_MESSAGE_MAX} value={message} disabled={blocked || pending}
-              placeholder="Em branco, a publicação mostra só o link com o cartão da matéria."
+              placeholder={photoKind ? "Em branco, a publicação mostra só a imagem." : "Em branco, a publicação mostra só o link com o cartão da matéria."}
               onChange={(event) => setMessage(event.target.value)} />
             <div className="social-share-meta-row">
               <span className="helper-text">Opcional. Texto simples, independente da matéria. O link vai no cartão.</span>

@@ -7,7 +7,7 @@ import { checkModuleAction } from "../../../../lib/permissions/checkModuleAction
 import { kickSocialPublicationsAfterResponse } from "../../../../lib/social/socialKick.server";
 import { runSocialPublicationsOnce, socialIntegrationConfigStatus } from "../../../../lib/social/socialPublicationRunner.server";
 import { normalizeSocialMessage, socialCardDescription, validateSocialMessage } from "../../../../lib/social/socialText";
-import type { SocialShareMode } from "../../../../lib/social/socialTypes";
+import { SOCIAL_PHOTOS_MAX, type SocialShareMode } from "../../../../lib/social/socialTypes";
 
 const LIST_PATH = "/sistema/editorial/materias";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -62,11 +62,20 @@ export async function requestSocialShare(input: {
   scheduledFor?: string;
   requestKey: string;
   confirmRepublish?: boolean;
+  /** Modo "só fotos": ids das fotos da matéria (1 = uma foto; várias = um post com várias). Sem link e sem cartão. */
+  photoMediaIds?: string[];
 }): Promise<SocialActionResult> {
   const permission = await checkModuleAction("editorial", "facebook_publicar");
   if (permission) return { ok: false, error: permission };
   if (!UUID.test(input.articleId) || !UUID.test(input.requestKey)) return { ok: false, error: "Requisição inválida." };
   if (!["on_publish", "scheduled", "manual"].includes(input.mode)) return { ok: false, error: "Modalidade inválida." };
+  const photoIds = input.photoMediaIds;
+  if (photoIds !== undefined) {
+    if (!Array.isArray(photoIds) || photoIds.length < 1 || photoIds.length > SOCIAL_PHOTOS_MAX
+        || photoIds.some((id) => typeof id !== "string" || !UUID.test(id)) || new Set(photoIds).size !== photoIds.length) {
+      return { ok: false, error: `Escolha de 1 a ${SOCIAL_PHOTOS_MAX} fotos da matéria.` };
+    }
+  }
   const messageError = validateSocialMessage(input.message);
   if (messageError) return { ok: false, error: messageError };
   let scheduledFor: string | null = null;
@@ -90,6 +99,12 @@ export async function requestSocialShare(input: {
       description: socialCardDescription(article.subtitle, article.body),
       coverMediaId: article.media.find((item) => item.role === "cover")?.mediaAssetId ?? null,
     };
+    if (photoIds) {
+      // As fotos precisam ser da própria matéria (conferido aqui e de novo no banco).
+      const own = new Set(article.media.map((item) => item.mediaAssetId));
+      if (photoIds.some((id) => !own.has(id))) return { ok: false, error: "Alguma foto escolhida não pertence a esta matéria." };
+      preview = { ...preview, kind: "photos", mediaIds: photoIds };
+    }
   } catch {
     return { ok: false, error: "Matéria não encontrada." };
   }

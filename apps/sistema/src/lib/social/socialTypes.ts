@@ -52,6 +52,18 @@ export interface SocialPublicationRow {
   last_error: string | null;
   created_at: string;
   updated_at: string;
+  /** Presente nas linhas reservadas pelo worker (`select *`): tipo do pedido e fotos (preview.kind = 'photos'). */
+  preview?: Record<string, unknown> | null;
+}
+
+/** Pedido "só fotos": fotos da própria matéria, sem link nem cartão (preview.kind = 'photos' + preview.mediaIds). */
+export const SOCIAL_PHOTOS_MAX = 10;
+export function socialPhotoMediaIds(preview: unknown): string[] | null {
+  if (!preview || typeof preview !== "object") return null;
+  const record = preview as Record<string, unknown>;
+  if (record.kind !== "photos" || !Array.isArray(record.mediaIds)) return null;
+  const ids = record.mediaIds.filter((id): id is string => typeof id === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id));
+  return ids.length >= 1 && ids.length <= SOCIAL_PHOTOS_MAX && ids.length === record.mediaIds.length ? ids : null;
 }
 
 /** Colunas lidas pelo sistema (nunca há token na tabela). */
@@ -72,4 +84,6 @@ export interface SocialPublisher {
   refreshLinkPreview(link: string): Promise<{ kind: "ok" } | { kind: "retry" | "failed"; errorKind: SocialErrorKind; message: string }>;
   /** Publica o texto com o link (cartão nativo da rede). */
   publishLink(input: { message: string; link: string }): Promise<SocialPublishOutcome>;
+  /** Publica só as imagens (URLs públicas https), com legenda opcional e sem link. Uma foto = post de foto; várias = um post com várias fotos. */
+  publishPhotos(input: { caption: string; urls: string[] }): Promise<SocialPublishOutcome>;
 }

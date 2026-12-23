@@ -47,7 +47,7 @@ test("interface: só dois botões na seção; tudo dentro dos modais; nenhum dad
   assert.match(main, /socialPublishSummary\(instagram\.history\)/);
   assert.doesNotMatch(panel, /\.from\(|fetch\(|setInterval/, "sem consultas nem polling no componente");
   // Lógica de compartilhamento do Facebook inalterada (mesmas chamadas)
-  assert.match(panel, /await requestSocialShare\(\{\n\s+articleId: article\.id, mode, message, scheduledFor: iso, requestKey, confirmRepublish,\n\s+\}\)/);
+  assert.match(panel, /await requestSocialShare\(\{\n\s+articleId: article\.id, mode, message, scheduledFor: iso, requestKey, confirmRepublish,\n\s+photoMediaIds: photoKind \? picked : undefined,\n\s+\}\)/);
   assert.match(panel, /retrySocialShare\(row\.id, article\.id, confirmNotPublished\)/);
   // Histórico completo nos modais: usuário, data/hora, situação, link, republicação e motivo da falha
   for (const source of [panel, read("../src/features/editorial/InstagramSharePanel.tsx")]) {

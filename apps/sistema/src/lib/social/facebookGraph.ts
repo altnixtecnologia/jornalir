@@ -119,13 +119,56 @@ export function createFacebookPublisher(config: FacebookConfig, fetchImpl: Fetch
 
     async publishLink({ message, link }) {
       const text = message.trim();
-      const { response, body, networkError } = await post(`/${config.pageId}/feed`, text ? { message: text, link } : { link });
+      return interpretPublish(await post(`/${config.pageId}/feed`, text ? { message: text, link } : { link }));
+    },
+
+    async publishPhotos({ caption, urls }) {
+      const text = caption.trim();
+      if (!urls.length || urls.some((url) => !/^https:\/\/[^\s]+$/.test(url))) {
+        return { kind: "failed", errorKind: "rejected", message: "Foto sem endereço público válido (https)." };
+      }
+      if (urls.length === 1) {
+        // Uma foto: a própria chamada publica (published=true). Resposta inconclusiva = incerto.
+        return interpretPublish(await post(`/${config.pageId}/photos`, text ? { url: urls[0], caption: text, published: "true" } : { url: urls[0], published: "true" }), true);
+      }
+      // Várias: 1) envia cada foto SEM publicar (nada aparece na Página; falhar aqui é seguro repetir); 2) um único post com todas.
+      const attached: Record<string, string> = {};
+      for (let index = 0; index < urls.length; index++) {
+        const staged = await post(`/${config.pageId}/photos`, { url: urls[index], published: "false", temporary: "true" });
+        const stagedError = staged.body?.error as GraphError | undefined;
+        const stagedId = typeof staged.body?.id === "string" ? staged.body.id : "";
+        if (staged.networkError || !staged.response) {
+          return { kind: "retry", errorKind: "temporary", message: sanitizeSocialError("Sem resposta da Meta ao enviar a foto " + (index + 1) + ": " + staged.networkError, secrets) };
+        }
+        if (stagedError) {
+          const verdict = classifyGraphError(stagedError, "scrape");
+          const kind = verdict.outcome === "failed" ? "failed" : "retry";
+          return { kind, errorKind: verdict.kind, message: sanitizeSocialError("Foto " + (index + 1) + ": " + friendlyGraphMessage(verdict.kind, stagedError), secrets) };
+        }
+        if (!staged.response.ok || !/^\d+$/.test(stagedId)) {
+          return { kind: "retry", errorKind: "temporary", message: `Foto ${index + 1}: resposta HTTP ${staged.response.status} da Meta.` };
+        }
+        attached[`attached_media[${index}]`] = JSON.stringify({ media_fbid: stagedId });
+      }
+      return interpretPublish(await post(`/${config.pageId}/feed`, { ...(text ? { message: text } : {}), ...attached }));
+    },
+  };
+
+  /** Resposta da chamada que PUBLICA: sucesso só com id; qualquer dúvida é "incerto" (nunca reenviar sozinho). */
+  function interpretPublish(
+    result: { response: Response | null; body: Record<string, unknown> | null; networkError?: string },
+    photoEndpoint = false,
+  ): SocialPublishOutcome {
+    const { response, body, networkError } = result;
+    {
       if (networkError || !response) {
         // Tempo esgotado/conexão caída depois do envio: a Meta pode ter criado o post.
         return { kind: "uncertain", errorKind: "uncertain", message: sanitizeSocialError("Sem resposta da Meta ao publicar (" + networkError + "). Confira a Página.", secrets) };
       }
       const error = body?.error as GraphError | undefined;
-      const id = typeof body?.id === "string" ? body.id : "";
+      // Foto publicada devolve {id: foto, post_id: publicação}; o link do post usa o post_id.
+      const postId = photoEndpoint && typeof body?.post_id === "string" ? body.post_id : "";
+      const id = postId || (typeof body?.id === "string" ? body.id : "");
       if (response.ok && !error && /^\d+_\d+$|^\d+$/.test(id)) {
         return { kind: "published", externalId: id, externalUrl: `https://www.facebook.com/${id}` };
       }
@@ -135,6 +178,6 @@ export function createFacebookPublisher(config: FacebookConfig, fetchImpl: Fetch
       }
       // 5xx, 2xx sem id ou corpo ilegível: não dá para afirmar que não publicou.
       return { kind: "uncertain", errorKind: "uncertain", message: `Resposta inesperada da Meta (HTTP ${response.status}). A publicação pode ter sido criada; confira a Página.` };
-    },
-  };
+    }
+  }
 }

@@ -1,4 +1,4 @@
-import type { SocialErrorKind, SocialPublicationRow, SocialPublisher } from "./socialTypes";
+import { socialPhotoMediaIds, type SocialErrorKind, type SocialPublicationRow, type SocialPublisher } from "./socialTypes";
 import { articlePublicUrl } from "./publicSiteUrl";
 import {
   inspectPublicPage,
@@ -47,6 +47,8 @@ export interface SocialWorkerDeps {
   baseUrl: string | null;
   /** Hosts autorizados para homologação (social_publication_settings.homologation_hosts). */
   homologationHosts?: string[];
+  /** Modo "só fotos": URLs públicas (https) das fotos escolhidas, na ordem do pedido; vazio/incompleto = indisponível. */
+  loadPhotoUrls?(articleId: string, mediaIds: string[]): Promise<string[]>;
   now?: () => Date;
 }
 
@@ -87,6 +89,31 @@ export async function processSocialPublications(deps: SocialWorkerDeps, limit = 
         } else {
           await deps.finish(row.id, { outcome: "retry", errorKind: "site_unavailable", error: "A matéria não está publicada no portal.", retryAt: new Date(now().getTime() + 60 * 60_000).toISOString() });
           report.retried++;
+        }
+        continue;
+      }
+
+      // "Só fotos": sem link, sem prova de página, sem domínio — só as imagens da própria matéria na Página.
+      if (row.preview && (row.preview as Record<string, unknown>).kind === "photos") {
+        const mediaIds = socialPhotoMediaIds(row.preview);
+        const urls = mediaIds && deps.loadPhotoUrls ? await deps.loadPhotoUrls(row.article_id, mediaIds) : [];
+        if (!mediaIds || urls.length !== mediaIds.length) {
+          await deps.finish(row.id, { outcome: "failed", errorKind: "rejected", error: "As fotos escolhidas não estão mais disponíveis na matéria. Refaça a seleção." });
+          report.failed++;
+          continue;
+        }
+        const posted = await deps.publisher.publishPhotos({ caption: row.message, urls });
+        if (posted.kind === "published") {
+          await deps.finish(row.id, { outcome: "published", externalPostId: posted.externalId, externalUrl: posted.externalUrl });
+          report.published++;
+        } else if (posted.kind === "retry") {
+          await retryOrFail(posted.errorKind, posted.message);
+        } else if (posted.kind === "uncertain") {
+          await deps.finish(row.id, { outcome: "uncertain", errorKind: posted.errorKind, error: posted.message });
+          report.uncertain++;
+        } else {
+          await deps.finish(row.id, { outcome: "failed", errorKind: posted.errorKind, error: posted.message });
+          report.failed++;
         }
         continue;
       }

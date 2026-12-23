@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseAdminClient, hasServiceRoleKey } from "../supabase/admin";
 import { createFacebookPublisher, facebookConfigFromEnv } from "./facebookGraph";
+import { loadInstagramPhotos } from "./instagramRunner.server";
 import { resolvePublicSiteBaseUrl } from "./publicSiteUrl";
 import { createPublicPageChecker, processSocialPublications, type SocialWorkerReport } from "./socialPublicationWorker";
 import type { SocialIntegrationMode, SocialPublicationRow } from "./socialTypes";
@@ -89,6 +90,12 @@ export async function runSocialPublicationsOnce(limit = 5): Promise<SocialRunRes
       });
       if (error) throw new Error("Falha ao registrar o resultado do compartilhamento.");
       if (input.outcome === "failed" && isCredentialRejection(input.errorKind)) rejection = input.error ?? "Autorização recusada pela Meta.";
+    },
+    async loadPhotoUrls(articleId, mediaIds) {
+      // Mesmas fotos da matéria usadas no Instagram; só entram as escolhidas, na ordem escolhida, com endereço https.
+      const photos = await loadInstagramPhotos(db, articleId);
+      const byId = new Map(photos.map((photo) => [photo.mediaId, photo.url]));
+      return mediaIds.map((id) => byId.get(id)).filter((url): url is string => typeof url === "string" && /^https:\/\/[^\s]+$/.test(url));
     },
     checkPublicPage: createPublicPageChecker(),
     publisher: createFacebookPublisher(config),

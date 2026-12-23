@@ -131,11 +131,12 @@ test("worker: endereço avulso fora dos hosts ou fora da homologação é recusa
 
 test("interface e servidor: homologação só 'agora', endereço automático (nunca do navegador), texto opcional", () => {
   const panel = read("../src/features/editorial/SocialSharePanel.tsx");
-  assert.match(panel, /homologation\s*\?\s*\[\{ value: "manual", label: "Agora \(homologação\)" \}\]/);
+  assert.match(panel, /homologation\s*&&\s*!photoKind\s*\?\s*\[\{ value: "manual", label: "Agora \(homologação\)" \}\]/);
   // 03/12/2026: sem campo de endereço nem botão "Conferir endereço"; o operador só clica em "Compartilhar agora".
   assert.doesNotMatch(panel, /id="social-link"|Conferir endereço|checkSocialHomologationLink/);
   assert.match(panel, /const homologationLink = homologation \? integration\.homologationLink : null;/);
-  assert.match(panel, /\(homologation && \(!published \|\| !integration\.credentials \|\| !homologationLink\)\)/);
+  // Link em homologação continua exigindo matéria publicada, credenciais e endereço; "só fotos" exige só credenciais.
+  assert.match(panel, /\(homologation && \(photoKind \? !integration\.credentials : \(!published \|\| !integration\.credentials \|\| !homologationLink\)\)\)/);
   assert.match(panel, /useState\(active\?\.message \?\? ""\)/, "texto vazio por padrão");
   assert.match(panel, /Usar título e resumo/);
   const actions = read("../src/app/sistema/editorial/materias/socialActions.ts");
