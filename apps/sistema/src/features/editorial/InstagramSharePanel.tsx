@@ -322,13 +322,17 @@ export function InstagramSharePanel({ article, data, canShare, inModal = false }
         <p className="helper-text">Quadros 1080 × 1350 (4:5), JPEG, gerados só ao compartilhar. Fotos inteiras sobre fundo branco, sem cortes, textos ou filtros; os arquivos do portal não mudam.</p>
       </div>
 
-      <fieldset className="form-field" disabled={blocked || pending}>
+      <fieldset className="social-share-when" disabled={blocked || pending}>
         <legend className="field-label">Quando publicar</legend>
-        <label><input type="radio" name="ig-when" checked={when === "manual"} disabled={!published} onChange={() => setWhen("manual")} /> Agora</label>
-        <label><input type="radio" name="ig-when" checked={when === "scheduled"} onChange={() => setWhen("scheduled")} /> Em data e horário</label>
+        <div className="social-share-choices">
+          <label className={`social-choice${when === "manual" ? " is-active" : ""}`}><input type="radio" name="ig-when" checked={when === "manual"} disabled={!published} onChange={() => setWhen("manual")} /> Agora</label>
+          <label className={`social-choice${when === "scheduled" ? " is-active" : ""}`}><input type="radio" name="ig-when" checked={when === "scheduled"} onChange={() => setWhen("scheduled")} /> Em data e horário</label>
+        </div>
         {when === "scheduled" ? (
-          <input type="datetime-local" aria-label="Data e hora da publicação no Instagram" value={scheduledFor}
-            min={toDatetimeLocalValue(new Date(Date.now() + 3 * 60_000).toISOString())} onChange={(event) => setScheduledFor(event.target.value)} />
+          <div className="compact-datetime social-share-datetime">
+            <input type="datetime-local" aria-label="Data e hora da publicação no Instagram" value={scheduledFor}
+              min={toDatetimeLocalValue(new Date(Date.now() + 3 * 60_000).toISOString())} onChange={(event) => setScheduledFor(event.target.value)} />
+          </div>
         ) : null}
         <p className="helper-text">Legenda e fotos ficam guardadas no pedido; as imagens e o envio à Meta acontecem só na hora marcada.</p>
       </fieldset>
