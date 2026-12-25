@@ -188,10 +188,10 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
   }
 
   const socialIcons = [
-    { href: socialLinks.facebook, label: "Facebook", icon: "/brand/social-facebook.png" },
-    { href: socialLinks.instagram, label: "Instagram", icon: "/brand/social-instagram.png" },
-    { href: socialLinks.youtube, label: "YouTube", icon: "/brand/social-youtube.png" },
-    { href: socialLinks.whatsapp, label: "WhatsApp", icon: "/brand/social-whatsapp.png" },
+    { href: socialLinks.facebook, label: "Facebook", icon: "/brand/social-facebook.webp" },
+    { href: socialLinks.instagram, label: "Instagram", icon: "/brand/social-instagram.webp" },
+    { href: socialLinks.youtube, label: "YouTube", icon: "/brand/social-youtube.webp" },
+    { href: socialLinks.whatsapp, label: "WhatsApp", icon: "/brand/social-whatsapp.webp" },
   ];
 
   const classifiedLink = sectionLinks.find(isClassificados) ?? CLASSIFICADOS_FALLBACK;
@@ -216,7 +216,7 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
       <div className="site-shell hidden h-[76px] items-center justify-between gap-4 lg:flex">
         <div className="flex min-w-0 items-center gap-5 xl:gap-7">
           <Link href="/" aria-label="Informativo Regional" className="shrink-0 inline-flex items-center">
-            <img src="/brand/logo-escrita.png" alt="Informativo Regional" style={{ height: 72, width: "auto" }} />
+            <img src="/brand/logo-escrita.webp" alt="Informativo Regional" style={{ height: 72, width: "auto" }} />
           </Link>
 
           <nav className="flex min-w-0 items-center gap-3 xl:gap-4" aria-label="Navegação principal">
@@ -352,7 +352,7 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
         </div>
 
         <Link href="/" aria-label="Informativo Regional" className="ir-mobile-header-logo">
-          <img src="/brand/logo-ir.png" alt="IR" />
+          <img src="/brand/logo-ir.webp" alt="IR" />
         </Link>
 
         <div className="ir-mobile-header-actions">
@@ -388,7 +388,7 @@ export function SiteHeader({ emphasized = false }: { active?: string; emphasized
 
         <div id="ir-mobile-menu-panel" ref={mobilePanelRef} className="ir-mobile-menu" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="ir-mobile-menu-brand">
-            <img src="/brand/logo-escrita.png" alt="Informativo Regional" />
+            <img src="/brand/logo-escrita.webp" alt="Informativo Regional" />
             <div className="ir-mobile-menu-brand-actions">
               {/* Fechar fica só no botão do header (hambúrguer/X) — um
                   segundo X dentro do painel duplicava o controle

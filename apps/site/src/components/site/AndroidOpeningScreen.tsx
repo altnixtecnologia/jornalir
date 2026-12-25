@@ -68,7 +68,7 @@ export function AndroidOpeningScreen(): JSX.Element | null {
          style={{ height: "100dvh", paddingTop: "max(68px, env(safe-area-inset-top, 0px))", paddingBottom: "max(56px, env(safe-area-inset-bottom, 0px))" }}
          role="status" aria-label="Iniciando Jornal IR" aria-live="off">
       <div className="flex w-full flex-1 items-center justify-center">
-        <img src="/brand/logo-ir.png" alt="Logotipo completo do Jornal IR"
+        <img src="/brand/logo-ir.webp" alt="Logotipo completo do Jornal IR"
              className="block h-auto w-[min(60vw,240px)] max-h-[27vh] object-contain"
              draggable={false} />
       </div>

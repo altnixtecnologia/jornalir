@@ -22,7 +22,7 @@ export default async function AplicativoPage(): Promise<JSX.Element> {
         <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border bg-white shadow-sm" style={{ borderColor: "var(--site-line)" }}>
           <div className="px-6 py-8 text-white sm:px-10 sm:py-10" style={{ background: "linear-gradient(135deg,#23234d,#3d3d70)" }}>
             <div className="mb-4 flex items-center gap-3">
-              <img src="/brand/logo-ir.png" alt="Jornal IR" className="h-11 w-auto object-contain" />
+              <img src="/brand/logo-ir.webp" alt="Jornal IR" className="h-11 w-auto object-contain" />
               <span className="rounded-full border border-white/40 px-3 py-1 text-xs font-semibold">Aplicativo Jornal IR · Android</span>
             </div>
             <h1 className="font-editorial text-3xl font-bold sm:text-4xl">Jornal IR no seu celular</h1>

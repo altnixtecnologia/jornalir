@@ -13,6 +13,8 @@ import { ArticleShareActions } from "../../../../components/site/ArticleShareAct
 import { PublicReadAlsoCard } from "../../../../components/site/public/PublicReadAlsoCard";
 import { SiteHeader } from "../../../../components/site/SiteHeader";
 import { estimateReadingMinutes, readingTimeLabel } from "../../../../components/site/readingTime";
+import { buildNewsArticleJsonLd, serializeJsonLd } from "../../../../lib/public/articleJsonLd";
+import { siteBaseUrl } from "../../../../lib/public/portalFeeds";
 import { getCachedArticle, getCachedReadAlso, getCachedSiteAds } from "../../../../lib/public/cachedPublicContent";
 
 // Módulo 1 (cache inteligente): ISR por matéria. Publicar/editar/despublicar/arquivar/trocar fotos avisa o portal
@@ -89,6 +91,7 @@ export default async function NoticiaDetalhePage({ params }: { params: Promise<{
 
   return (
     <main className="min-h-screen">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildNewsArticleJsonLd(current, siteBaseUrl())) }} />
       <SiteHeader active="noticias" />
 
       <article className="site-shell py-7">

@@ -220,7 +220,7 @@ export function PublicFeaturedHero({ items }: { items: PublicArticle[] }): JSX.E
         <div className="hero-safe-logo site-shell pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start">
           <Link href="/" aria-label="Informativo Regional" className="pointer-events-auto inline-flex">
             <img
-              src="/brand/logo-escrita.png"
+              src="/brand/logo-escrita.webp"
               alt="Informativo Regional"
               className="h-auto w-[190px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)] sm:w-[220px] md:w-[250px]"
             />

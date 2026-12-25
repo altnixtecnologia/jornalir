@@ -20,7 +20,7 @@ export async function SiteFooter(): Promise<JSX.Element> {
     <footer className="site-footer">
       <div className="site-shell grid grid-cols-2 gap-x-6 gap-y-8 py-8 md:grid-cols-5">
         <div className="col-span-2 md:col-span-1">
-          <img src="/brand/logo-ir.png" alt="Informativo Regional" style={{ height: 28, width: "auto", display: "block" }} />
+          <img src="/brand/logo-ir.webp" alt="Informativo Regional" style={{ height: 28, width: "auto", display: "block" }} />
           {/* max-w-[200px] só faz sentido quando esta coluna É estreita
               (1/5 do grid, a partir de md) — no mobile ela ocupa a largura
               cheia (col-span-2) e o limite deixava o texto encolhido/
@@ -62,10 +62,10 @@ export async function SiteFooter(): Promise<JSX.Element> {
           <a href={socialLinks.whatsapp} target="_blank" rel="noreferrer" className="footer-link">{contactInfo.phoneLabel}</a>
           <div className="mt-2 flex gap-2">
             {[
-              { href: socialLinks.facebook, icon: "/brand/social-facebook.png", label: "Facebook" },
-              { href: socialLinks.instagram, icon: "/brand/social-instagram.png", label: "Instagram" },
-              { href: socialLinks.youtube, icon: "/brand/social-youtube.png", label: "YouTube" },
-              { href: socialLinks.whatsapp, icon: "/brand/social-whatsapp.png", label: "WhatsApp" }
+              { href: socialLinks.facebook, icon: "/brand/social-facebook.webp", label: "Facebook" },
+              { href: socialLinks.instagram, icon: "/brand/social-instagram.webp", label: "Instagram" },
+              { href: socialLinks.youtube, icon: "/brand/social-youtube.webp", label: "YouTube" },
+              { href: socialLinks.whatsapp, icon: "/brand/social-whatsapp.webp", label: "WhatsApp" }
             ].map((social) => (
               <a
                 key={social.label}

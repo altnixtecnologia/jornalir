@@ -47,7 +47,7 @@ export default function SobrePage(): JSX.Element {
 
             <div className="hidden rounded-xl bg-white/95 p-4 md:block">
               <img
-                src="/brand/logo-escrita.png"
+                src="/brand/logo-escrita.webp"
                 alt="Informativo Regional"
                 className="h-auto w-[230px]"
               />

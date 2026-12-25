@@ -50,7 +50,7 @@ export function WhatsAppFloatingButton(): JSX.Element {
       aria-label="Falar no WhatsApp"
       className={`whatsapp-float ${nearFooter ? "is-hidden" : ""}`}
     >
-      <img src="/brand/social-whatsapp.png" alt="" />
+      <img src="/brand/social-whatsapp.webp" alt="" />
     </a>
   );
 }
