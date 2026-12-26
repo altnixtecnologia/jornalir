@@ -9,6 +9,7 @@ import type { AdSlot } from "../../../../components/site/adSlots";
 import { GlobalAdRotation } from "../../../../components/site/GlobalAdRotation";
 import { buildSponsorPool, buildSponsorPositions } from "../../../../components/site/sponsorConveyor";
 import { ArticleMediaViewer } from "../../../../components/site/ArticleMediaViewer";
+import { ArticleCopyNotice } from "../../../../components/site/ArticleCopyNotice";
 import { ArticleShareActions } from "../../../../components/site/ArticleShareActions";
 import { PublicReadAlsoCard } from "../../../../components/site/public/PublicReadAlsoCard";
 import { SiteHeader } from "../../../../components/site/SiteHeader";
@@ -114,7 +115,8 @@ export default async function NoticiaDetalhePage({ params }: { params: Promise<{
                 fora, podendo se esticar mais largo que o resto do texto em
                 telas largas (xl/2xl), quebrando a leitura em dois larguras
                 diferentes. */}
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-3xl" data-copy-notice>
+              <ArticleCopyNotice />
               <p className="kicker">{current.sectionName}</p>
               <h1 className="article-title mt-3 font-editorial text-[clamp(28px,4.6vw,52px)] font-bold leading-[1.08] text-[color:var(--site-text)]">
                 {current.title}

@@ -61,3 +61,31 @@ test("rotas: falha vira 503 no-store e sitemap/feed não usam Vercel para montar
   assert.match(read("../src/app/robots.ts"), /disallow: \["\/api\/"/);
   assert.match(read("../src/app/(public)/noticias/[slug]/page.tsx"), /application\/ld\+json/);
 });
+
+import { COPY_NOTICE_SNOOZE_MS, isInsideCopyScope, shouldShowCopyNotice } from "../src/lib/public/copyNotice";
+
+test("aviso de cópia: aparece na primeira vez e depois só após o prazo; relógio inválido não esconde para sempre", () => {
+  const now = 1_800_000_000_000;
+  assert.equal(shouldShowCopyNotice(null, now), true);
+  assert.equal(shouldShowCopyNotice(now - 1000, now), false);
+  assert.equal(shouldShowCopyNotice(now - COPY_NOTICE_SNOOZE_MS, now), true);
+  assert.equal(shouldShowCopyNotice(now + 60_000, now), true);
+  assert.equal(shouldShowCopyNotice(Number.NaN, now), true);
+});
+
+test("aviso de cópia: só vale dentro da área da matéria", () => {
+  const inside = { nodeType: 3, parentNode: { nodeType: 1, matches: (s: string) => s === "[data-copy-notice]", parentNode: null } };
+  const outside = { nodeType: 3, parentNode: { nodeType: 1, matches: () => false, parentNode: null } };
+  assert.equal(isInsideCopyScope(inside as unknown as Node), true);
+  assert.equal(isInsideCopyScope(outside as unknown as Node), false);
+  assert.equal(isInsideCopyScope(null), false);
+});
+
+test("aviso de cópia: modal acessível, não bloqueia a cópia e está ligado na matéria", () => {
+  const src = read("../src/components/site/ArticleCopyNotice.tsx");
+  assert.match(src, /role="dialog" aria-modal="true"/);
+  assert.doesNotMatch(src, /preventDefault\(\);\s*\n?\s*setOpen/);
+  assert.doesNotMatch(src, /clipboardData\.setData/);
+  assert.match(src, /Ok, entendi/);
+  assert.match(read("../src/app/(public)/noticias/[slug]/page.tsx"), /<ArticleCopyNotice \/>/);
+});
