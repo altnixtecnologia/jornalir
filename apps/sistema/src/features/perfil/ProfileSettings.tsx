@@ -177,7 +177,7 @@ export function ProfileSettings(): JSX.Element {
           ) : null}
 
           <div className="form-actions" style={{ gridColumn: "1 / -1" }}>
-            <button type="submit" className="form-action-primary" disabled={namePending}>
+            <button type="submit" className="form-action-primary" disabled={namePending || name.trim() === (profile?.name ?? "").trim()} title={name.trim() === (profile?.name ?? "").trim() ? "Nenhuma alteração para salvar" : undefined}>
               {namePending ? "Salvando…" : "Salvar alterações"}
             </button>
           </div>

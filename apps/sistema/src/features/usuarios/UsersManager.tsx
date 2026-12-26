@@ -336,6 +336,11 @@ export function UsersManager(): JSX.Element {
     }
   }
 
+  // Nada a salvar enquanto nome e e-mail continuam iguais aos do cadastro aberto.
+  const editingUnchanged = editingTarget
+    ? editingName.trim() === (hasRealStaffName(editingTarget.name, userEmail(editingTarget.id)) ? editingTarget.name : "").trim() && editingEmail.trim().toLowerCase() === userEmail(editingTarget.id).trim().toLowerCase()
+    : true;
+
   function openUserEditor(target: UserRow): void {
     if (pending || !canManage(target)) return;
     setEditingTarget(target);
@@ -898,7 +903,7 @@ export function UsersManager(): JSX.Element {
           {editError ? <p className="form-error" role="alert">{editError}</p> : null}
           <div className="usuarios-edit-actions">
             <button type="button" onClick={closeUserEditor} disabled={pending}>Cancelar</button>
-            <button type="submit" className="form-action-primary" disabled={pending || !editingName.trim() || !editingEmail.trim()}>
+            <button type="submit" className="form-action-primary" disabled={pending || !editingName.trim() || !editingEmail.trim() || editingUnchanged} title={editingUnchanged ? "Nenhuma alteração para salvar" : undefined}>
               {pending ? "Salvando…" : "Salvar alterações"}
             </button>
           </div>
